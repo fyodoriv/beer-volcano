@@ -43,3 +43,5 @@ Success — All known public refs pass history checks. Zero broad credentials in
 Pivot — Stop publication on a failed gate, identity mismatch or missing provenance. Preserve existing history. Keep distribution source-only unless a different release format is approved.
 
 Anchor — GitHub Actions secure use reference, https://docs.github.com/en/actions/reference/security/secure-use
+
+Local result — Full-history and staged-file scans, the six image pins, offline Docker setup, WebKit checks and extracted app signature passed. The update test rejected five invalid fixtures and accepted one verified fixture. Hosted checks and release provenance are recorded in GitHub Actions for each main change.

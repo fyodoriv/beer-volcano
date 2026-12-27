@@ -57,3 +57,9 @@ These controls appear in the Mac window opened by Pastafarian Play. They add con
 See [installation and verification](INSTALL.md) and [how to report a problem](CONTRIBUTING.md). Use only content you have permission to download.
 
 Inspired by the Church of the Flying Spaghetti Monster. This independent project by **fyodoriv** has no affiliation with the Church, Plex or NordVPN. R’Amen.
+
+## Releases and reuse
+
+[Verify the latest source release](INSTALL.md#verify-an-update) before building. Installation is manual. See the [security policy](SECURITY.md) for private reporting and dependency updates.
+
+Read the [reuse and third-party notice](NOTICE.md). The public source has no general open-source license.

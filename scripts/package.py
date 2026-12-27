@@ -1,5 +1,6 @@
 """Build a clean archive from one signed app and a standalone local guide."""
 import base64
+from pins import pins
 import json
 import plistlib
 from pathlib import Path
@@ -7,6 +8,9 @@ import re
 import subprocess
 import tempfile
 import zipfile
+
+if not __debug__:
+    raise SystemExit("Run checks without Python optimization")
 
 root = Path(__file__).resolve().parents[1]
 app = Path((root / "build/latest").read_text().strip())
@@ -22,6 +26,9 @@ assert {str(p.relative_to(app / "Contents")) for p in app.rglob("*") if p.is_fil
 assert all(not p.is_symlink() for p in app.rglob("*"))
 for resource in ("panel.html", "images.json", "setup.py", "Requests.html", "title.js", "requests_bridge.py", "Guide.html"):
     data=(app / "Contents/Resources" / resource).read_bytes()
+    if resource=="images.json":
+        assert json.loads(data)==pins()
+        continue
     if resource in ("Guide.html","panel.html"):
         icon = re.search(rb'data:image/png;base64,([A-Za-z0-9+/=]+)',data)
         assert icon and base64.b64decode(icon[1],validate=True).startswith(b"\x89PNG")

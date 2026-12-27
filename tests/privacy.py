@@ -5,16 +5,21 @@ import plistlib
 import re
 import subprocess
 
+if not __debug__:
+    raise SystemExit("Run checks without Python optimization")
+
 root = Path(__file__).resolve().parents[1]
 allowed = {
     "app/PlexWindow.swift", "resources/Requests.html", "resources/title.js", "resources/requests_bridge.py", "tests/test_requests.py",
     ".gitignore", "AGENTS.md", "Agentfile.yaml", "CONTRIBUTING.md", "INSTALL.md",
     "PLAN.md", "README.md", "app/Info.plist", "app/Session.swift", "app/main.swift",
     "art/Menu.svg", "art/PastafarianPlay.png", "commands/pastafarian-play.md",
-    "resources/Guide.html", "resources/images.json", "resources/panel.html", "resources/setup.py",
+    "resources/Guide.html", "resources/Dockerfile", "resources/panel.html", "resources/setup.py",
     "scripts/build.sh", "scripts/check.sh", "scripts/doctor.sh", "scripts/icons.py",
     "scripts/offline.sh", "scripts/package.py", "scripts/setup.sh", "tests/main.swift",
-    "tests/privacy.py",
+    "tests/privacy.py", ".github/dependabot.yml", ".github/workflows/ci.yml",
+    "scripts/update.sh", "scripts/history.sh", "scripts/pins.py", "tests/test_delivery.py",
+    "SECURITY.md", "NOTICE.md",
 }
 paths = set(subprocess.check_output(["git", "ls-files"], text=True).splitlines())
 assert paths == allowed, "Review unexpected or missing files before archiving."
@@ -32,7 +37,7 @@ assert bundle["CFBundleIdentifier"] == "dev.fyodoriv.PastafarianPlay"
 assert bundle["CFBundleExecutable"] == "PastafarianPlay"
 assert bundle["CFBundleIconFile"] == "PastafarianPlay.icns"
 assert "art/PastafarianPlay.png" in (root / "README.md").read_text()
-images = json.loads((root / "resources/images.json").read_text())
+images = json.loads(subprocess.check_output(["python3","scripts/pins.py"]))
 assert set(images) == {"vpn","transmission","radarr","sonarr","bazarr","prowlarr"}
 assert all(re.fullmatch(r"(qmcgaw/gluetun|lscr.io/linuxserver/[a-z]+)@sha256:[0-9a-f]{64}", pin)
            for pin in images.values())

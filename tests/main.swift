@@ -13,6 +13,19 @@ func check() throws {
     }
     let spec=try trial.spec(false)
     precondition(!String(decoding:spec,as:UTF8.self).contains("test-only"))
+    if CommandLine.arguments.dropFirst()==["--spec-only"] {
+        let data=try trial.spec(true)
+        let doc=try JSONSerialization.jsonObject(with:data) as! JSON
+        let services=doc["services"] as! [String:JSON]
+        precondition(services["vpn"]?["network_mode"] as? String=="none")
+        precondition(services.count==6)
+        for worker in trial.workers {
+            precondition(services[worker]?["network_mode"] as? String=="service:vpn")
+            precondition(services[worker]?["ports"]==nil)
+        }
+        print("PASS isolated service configuration and private settings")
+        return
+    }
     try trial.compose(["config","-q"])
     precondition(trial.invoke("guard")["state"]=="off")
     try trial.write(Data("{}".utf8),"compose.json")

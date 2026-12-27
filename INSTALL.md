@@ -7,6 +7,18 @@
 - A NordVPN subscription with [manual setup service credentials](https://support.nordvpn.com/hc/en-us/articles/19685514639633-How-to-find-your-service-credentials-for-manual-NordVPN-setup).
 - To build, install Xcode Command Line Tools, Python 3 and `rsvg-convert`. Homebrew provides the last tool through `brew install librsvg`.
 
+## Verify an update
+
+Use **Watch → Custom → Releases** on GitHub for notifications. From a trusted copy of this repository, use a current [GitHub CLI](https://cli.github.com/) signed in to GitHub and Python 3.
+
+~~~sh
+bash scripts/update.sh
+~~~
+
+The command checks the latest immutable release, the archive's GitHub provenance, its commit on the main workflow and its SHA-256 checksum. It extracts verified source into a new folder in Downloads. It never executes the download or changes your installed app. If verification fails, keep your current copy and check [security guidance](SECURITY.md).
+
+Review the changes and run the build commands below from the verified folder. The attached source ZIP is the verified asset. GitHub also generates separate, generic source archives.
+
 ## Build from source
 
 From the extracted source folder or a Git checkout, run the following.
@@ -29,7 +41,7 @@ When updating, stop the media apps and quit the menu before replacing the app. K
 
 ## Verify a build
 
-Run `bash scripts/doctor.sh` for a quick check. For the full gate, use a Git checkout. Review [the pinned images](resources/images.json) and ensure Docker has each one locally. The first session fetches missing images. To prepare an offline test without signing in, pull the listed image references with Docker Desktop.
+Run `bash scripts/doctor.sh` for a quick check. For the full gate, use a full Git checkout with Gitleaks 8.30.1 or newer. Review [the pinned images](resources/Dockerfile) and ensure Docker has each one locally. The first session fetches missing images. To prepare an offline test without signing in, run `python3 scripts/pins.py` and pull the printed image references with Docker Desktop.
 
 ~~~sh
 bash scripts/check.sh

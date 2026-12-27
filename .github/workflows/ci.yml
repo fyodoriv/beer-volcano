@@ -1,0 +1,143 @@
+name: Verify and release
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  schedule:
+    - cron: '23 8 * * 2'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  privacy:
+    name: Source and history
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check full history with a verified scanner
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl --proto '=https' --proto-redir '=https' -fsSL --retry 3 --max-time 90 \
+            https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz -o scanner.tgz
+          echo '551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  scanner.tgz' | sha256sum -c -
+          tar xzf scanner.tgz gitleaks
+          cd "$GITHUB_WORKSPACE"
+          PATH="$RUNNER_TEMP:$PATH" bash scripts/history.sh
+      - name: Check distribution policy and request handling
+        run: |
+          python3 tests/privacy.py
+          python3 tests/test_delivery.py
+          python3 tests/test_requests.py
+          for f in scripts/*.sh; do bash -n "$f"; done
+          node --check resources/title.js
+
+  mac:
+    name: Apple silicon build
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build and test the app and extracted package
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+        run: |
+          test "$(uname -m)" = arm64
+          command -v rsvg-convert || brew install librsvg
+          bash scripts/build.sh
+          python3 scripts/package.py
+          bash scripts/offline.sh --spec-only
+
+  services:
+    name: Service image pins
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check that every pinned image is available for Apple silicon
+        run: |
+          set -euo pipefail
+          python3 scripts/pins.py > "$RUNNER_TEMP/images.json"
+          for ref in $(jq -r '.[]' "$RUNNER_TEMP/images.json"); do
+            docker pull --quiet --platform linux/arm64 "$ref"
+            test "$(docker image inspect "$ref" --format '{{.Architecture}}')" = arm64
+          done
+          docker run --rm --pull never --network none --cap-drop ALL --read-only \
+            --entrypoint /lsiopy/bin/python3 "$(jq -r .bazarr "$RUNNER_TEMP/images.json")" -B -c 'import json, sqlite3, urllib.request'
+
+  publish:
+    name: Publish verified source
+    needs: [privacy, mac, services]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'fyodoriv/pastafarian-play'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - name: Archive the tested commit without running repository code
+        id: archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          version=$(python3 -I -c 'import plistlib;print(plistlib.load(open("app/Info.plist","rb"))["CFBundleShortVersionString"])')
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          tag="v$version-build.$GITHUB_RUN_NUMBER"
+          asset="Pastafarian-Play-$tag-source.zip"
+          mkdir "$RUNNER_TEMP/release"
+          git archive --format=zip -o "$RUNNER_TEMP/release/$asset" "$GITHUB_SHA"
+          cd "$RUNNER_TEMP/release"
+          unzip -tq "$asset"
+          sha256sum "$asset" > SHA256SUMS
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "asset=$asset" >> "$GITHUB_OUTPUT"
+      - name: Attest the archive
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: ${{ runner.temp }}/release/*.zip
+      - name: Publish once without overwriting an existing tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.archive.outputs.tag }}
+          ASSET: ${{ steps.archive.outputs.asset }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/release"
+          repo="$GITHUB_REPOSITORY"
+          if gh release view "$TAG" -R "$repo" >/dev/null 2>&1; then
+            test "$(gh api "repos/$repo/commits/$TAG" --jq .sha)" = "$GITHUB_SHA"
+            gh release verify-asset "$TAG" "$ASSET" -R "$repo"
+            exit 0
+          fi
+          latest=false
+          if [[ $(gh api "repos/$repo/branches/main" --jq .commit.sha) == "$GITHUB_SHA" ]]; then latest=true; fi
+          cat > "$RUNNER_TEMP/notes.md" <<EOF
+          Build the Mac app from the attached **$ASSET** using [INSTALL.md](https://github.com/$repo/blob/$GITHUB_SHA/INSTALL.md).
+          The attached archive has a SHA-256 checksum and a GitHub build attestation. This source beta includes no prebuilt app or media.
+
+          [Review the tested commit](https://github.com/$repo/commit/$GITHUB_SHA)
+
+          ---
+          _🤖 Written by an agent, not Fyodor. Ping me if this looks off._
+          EOF
+          gh release create "$TAG" -R "$repo" --target "$GITHUB_SHA" --latest="$latest" \
+            --title "Pastafarian Play $TAG" --notes-file "$RUNNER_TEMP/notes.md" "$ASSET" SHA256SUMS
