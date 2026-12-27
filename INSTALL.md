@@ -7,6 +7,26 @@
 - A NordVPN subscription with [manual setup service credentials](https://support.nordvpn.com/hc/en-us/articles/19685514639633-How-to-find-your-service-credentials-for-manual-NordVPN-setup).
 - To build, install Xcode Command Line Tools, Python 3 and `rsvg-convert`. Homebrew provides the last tool through `brew install librsvg`.
 
+## Verify your first download
+
+Download the named source ZIP from the [latest release](https://github.com/fyodoriv/pastafarian-play/releases/latest). Use the current [GitHub CLI](https://cli.github.com/) signed in to GitHub. In the download folder, run these commands together. They verify the exact release asset and the workflow that built it.
+
+~~~sh
+(
+  set -eu
+  repo=fyodoriv/pastafarian-play
+  tag=$(gh api "repos/$repo/releases/latest" --jq 'select(.immutable) | .tag_name')
+  test -n "$tag"
+  asset="Pastafarian-Play-$tag-source.zip"
+  gh release verify-asset "$tag" "$asset" -R "$repo"
+  gh attestation verify "$asset" --repo "$repo" --deny-self-hosted-runners \
+    --signer-workflow "$repo/.github/workflows/ci.yml" --source-ref refs/heads/main \
+    --source-digest "$(gh api "repos/$repo/commits/$tag" --jq .sha)"
+)
+~~~
+
+Extract the archive only if both checks pass. Continue with [Build from source](#build-from-source).
+
 ## Verify an update
 
 Use **Watch → Custom → Releases** on GitHub for notifications. From a trusted copy of this repository, use a current [GitHub CLI](https://cli.github.com/) signed in to GitHub and Python 3.

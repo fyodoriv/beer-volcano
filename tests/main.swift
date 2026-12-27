@@ -13,6 +13,22 @@ func check() throws {
     }
     let spec=try trial.spec(false)
     precondition(!String(decoding:spec,as:UTF8.self).contains("test-only"))
+    let liveSpec=try JSONSerialization.jsonObject(with:spec) as! JSON
+    let services=liveSpec["services"] as! [String:JSON]
+    let gateway=services["vpn"]!
+    let env=gateway["environment"] as! [String:String]
+    precondition(env["FIREWALL"]=="on" && env["VPN_SERVICE_PROVIDER"]=="nordvpn")
+    let ports=gateway["ports"] as! [String]
+    precondition(ports.count==trial.workers.count && ports.allSatisfy{$0.hasPrefix("127.0.0.1:")})
+    precondition(services.count==6 && services.values.allSatisfy{$0["restart"] as? String=="no"})
+    for worker in trial.workers {
+        let service=services[worker]!
+        precondition(service["network_mode"] as? String=="service:vpn")
+        precondition(service["ports"]==nil && service["secrets"]==nil)
+        let dependencies=service["depends_on"] as! [String:[String:String]]
+        precondition(dependencies["vpn"]?["condition"]=="service_healthy")
+    }
+    print("PASS VPN firewall, local ports, manual startup and worker isolation")
     if CommandLine.arguments.dropFirst()==["--spec-only"] {
         let data=try trial.spec(true)
         let doc=try JSONSerialization.jsonObject(with:data) as! JSON

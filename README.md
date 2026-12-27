@@ -11,7 +11,7 @@ Browse Plex, download a movie or show, and follow its progress from one Mac wind
 
 ## Get started
 
-[Download the source](https://github.com/fyodoriv/pastafarian-play/archive/refs/heads/main.zip) and open the extracted folder. See [Install or update](INSTALL.md) for prerequisites. To set up with Claude Code, paste this prompt.
+Choose the attached **Pastafarian-Play-…-source.zip** from the [latest release](https://github.com/fyodoriv/pastafarian-play/releases/latest). [Verify it](INSTALL.md#verify-your-first-download) before you extract it. To set up with Claude Code, paste this prompt.
 
 ~~~text
 Set up Pastafarian Play from this folder. Follow INSTALL.md. Ask whether I want to use or contribute. Check local commands before merging changes. Run the doctor and explain each failed check. Start /pastafarian-play and guide me through first run. Keep downloads off until I ask. Offer to draft an issue or PR for problems.
