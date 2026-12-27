@@ -44,18 +44,19 @@ class Delivery(unittest.TestCase):
         # Simulate registry rate limits. This shell never calls a real registry.
         fixture = """
 set -euo pipefail
-ref=fixture
+ref=lscr.io/linuxserver/bazarr@sha256:fixture
 attempts=0
 sleep() { true; }
 docker() {
   if [[ $1 == pull ]]; then
     attempts=$((attempts+1))
+    if [[ $limit == -1 && ${!#} != docker.io/linuxserver/bazarr@sha256:fixture ]]; then return 1; fi
     if ((attempts <= limit)); then echo toomanyrequests >&2; return 1; fi
   elif [[ $1 == image ]]; then echo arm64
   else return 1; fi
 }
 """
-        for failures, expected in [(0, 0), (2, 0), (10, 1)]:
+        for failures, expected in [(0, 0), (2, 0), (10, 1), (-1, 0)]:
             result = subprocess.run(["bash", "-c", fixture + commands], timeout=3, capture_output=True,
                                     env={"limit": str(failures)})
             self.assertEqual(result.returncode, expected, result.stderr)

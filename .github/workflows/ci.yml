@@ -74,12 +74,16 @@ jobs:
             for delay in 5 15 45 0; do
               if docker pull --quiet --platform linux/arm64 "$ref"; then break; fi
               if [[ "$delay" == 0 ]]; then exit 1; fi
+              # LinuxServer publishes identical manifests on Docker Hub.
+              # Only the registry may change. Keep the exact SHA-256 digest.
+              if [[ "$ref" == lscr.io/linuxserver/* ]]; then ref="docker.io/${ref#lscr.io/}"; fi
               sleep "$delay"
             done
             test "$(docker image inspect "$ref" --format '{{.Architecture}}')" = arm64
+            if [[ "$ref" == */linuxserver/bazarr@* ]]; then bazarr="$ref"; fi
           done
           docker run --rm --pull never --network none --cap-drop ALL --read-only \
-            --entrypoint /lsiopy/bin/python3 "$(jq -r .bazarr "$RUNNER_TEMP/images.json")" -B -c 'import json, sqlite3, urllib.request'
+            --entrypoint /lsiopy/bin/python3 "$bazarr" -B -c 'import json, sqlite3, urllib.request'
 
   publish:
     name: Publish verified source

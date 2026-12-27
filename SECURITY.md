@@ -12,4 +12,4 @@ Dependabot checks the service image manifest daily and GitHub Actions weekly. Re
 
 Pull requests run read-only checks. A push to main must pass history and source checks, the Apple silicon build and the service image checks before the publishing job can run. Only that job can write releases and request build provenance. GitHub locks published release assets. Fixes ship under a new tag.
 
-The full local test also runs services on an isolated Docker network without live credentials. Hosted builds check the generated configuration and image availability separately. Neither test establishes that a live provider is connected. Keep the app's VPN guard enabled. Stop the services if the VPN check fails.
+The full local test also runs services on an isolated Docker network without live credentials. Hosted builds check the generated configuration and image availability separately. If the LinuxServer registry is unavailable, CI can fetch the identical digest from its Docker Hub mirror. The app keeps the configured registry. Neither test establishes that a live provider is connected. Keep the app's VPN guard enabled. Stop the services if the VPN check fails.
