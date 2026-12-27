@@ -1,5 +1,7 @@
 """Replay the public examples using the request tests' in-memory media services."""
+from base64 import b64encode
 from datetime import date
+from hashlib import sha256
 import json
 from pathlib import Path
 import re
@@ -65,6 +67,16 @@ Run `python3 tests/docs.py` to replay [the examples](tests/docs.py) and compare 
 </details>"""
 
 
+def check_guide():
+    guide = (root / "resources/Guide.html").read_text()
+    script, = re.findall(r"<script>(.*?)</script>", guide, re.S)
+    digest = b64encode(sha256(script.encode()).digest()).decode()
+    for expected in ("default-src 'none'", "form-action 'none'", "script-src 'sha256-" + digest + "'",
+                     'id="community"', 'id="message"', "noodly-invitation.txt"):
+        if expected not in guide:
+            raise SystemExit("Check the offline guide and its content security policy")
+
+
 def check_links():
     for page in root.glob("*.md"):
         text = page.read_text()
@@ -96,4 +108,5 @@ if __name__ == "__main__":
     if result["writes"] != measured or readme.read_text().split(start)[1].split(end)[0].strip() != proof(result):
         raise SystemExit("README examples differ from the saved results")
     check_links()
+    check_guide()
     print("PASS README request counts, local links and headings")

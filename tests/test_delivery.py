@@ -38,6 +38,10 @@ class Delivery(unittest.TestCase):
             self.assertRegex(action, r"^actions/(checkout|attest)@[0-9a-f]{40}$")
         self.assertEqual(workflow.count("actions/checkout@"), workflow.count("persist-credentials: false"))
 
+    def test_named_source_archive(self):
+        for name in ("scripts/update.sh", ".github/workflows/ci.yml", "INSTALL.md"):
+            self.assertIn('Noodly-Play-$tag-source.zip', (ROOT / name).read_text())
+
     def test_image_pull_retries(self):
         workflow = (ROOT / ".github/workflows/ci.yml").read_text()
         commands = workflow.split("for ref in ", 1)[1].split("; do\n", 1)[1].split("\n          done", 1)[0]
@@ -66,7 +70,7 @@ docker() {
             with self.subTest(fault=fault), tempfile.TemporaryDirectory() as tmp:
                 folder = Path(tmp)
                 tag = "v1.0.0-build.1"
-                out = folder / ("Pastafarian-Play-" + tag)
+                out = folder / ("Noodly-Play-" + tag)
                 asset = folder / (out.name + "-source.zip")
                 with zipfile.ZipFile(asset, "w") as archive:
                     archive.comment = b"b" * 40 if fault == "commit" else b"a" * 40

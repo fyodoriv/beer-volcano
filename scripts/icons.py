@@ -15,9 +15,9 @@ def render(art, width, output):
 def build(resources):
     resources.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory() as tmp:
-        images=Path(tmp)/'PastafarianPlay.iconset'
+        images=Path(tmp)/'NoodlyPlay.iconset'
         images.mkdir()
-        face=ART/'PastafarianPlay.png'
+        face=ART/'NoodlyPlay.png'
         for size in (16,32,128,256,512):
             for scale,suffix in [(1,''),(2,'@2x')]:
                 output=images/f'icon_{size}x{size}{suffix}.png'
@@ -28,9 +28,9 @@ def build(resources):
         for page in ('Guide.html','panel.html'):
             dest=resources/page
             template=dest.read_text()
-            assert template.count("../art/PastafarianPlay.png")==1
-            dest.write_text(template.replace("../art/PastafarianPlay.png","data:image/png;base64,"+badge))
-        target=resources/'PastafarianPlay.icns'
+            assert template.count("../art/NoodlyPlay.png")==1
+            dest.write_text(template.replace("../art/NoodlyPlay.png","data:image/png;base64,"+badge))
+        target=resources/'NoodlyPlay.icns'
         run(['iconutil','-c','icns','-o',str(target),str(images)],check=True)
         check=Path(tmp)/'check.iconset'
         run(['iconutil','-c','iconset','-o',str(check),str(target)],check=True)

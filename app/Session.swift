@@ -25,8 +25,16 @@ struct Session {
             "setup":"Set up NordVPN","library":"Media folders","help":"Guide"]) {a,_ in a}
     }
     init(home:URL = FileManager.default.homeDirectoryForCurrentUser, trial:String?=nil) {
-        root=home.appendingPathComponent("Library/Application Support/Pastafarian Play")
-        media=home.appendingPathComponent("Movies/Pastafarian Play")
+        // Keep an existing installation together. Compose mounts depend on these paths.
+        let support=home.appendingPathComponent("Library/Application Support")
+        let movies=home.appendingPathComponent("Movies")
+        let previous="Pastafarian Play", current="Noodly Play"
+        let legacy=files.fileExists(atPath:support.appendingPathComponent(previous).path) ||
+            (!files.fileExists(atPath:support.appendingPathComponent(current).path) &&
+             files.fileExists(atPath:movies.appendingPathComponent(previous).path))
+        let folder=legacy ? previous : current
+        root=support.appendingPathComponent(folder)
+        media=movies.appendingPathComponent(folder)
         project=trial ?? "pastafarianplay\(getuid())"
     }
     func path(_ name:String)->URL { root.appendingPathComponent(name) }

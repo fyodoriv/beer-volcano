@@ -6,4 +6,4 @@ The public source is available for inspection. No general open-source license ha
 
 The source archive contains the app's source, artwork, documentation and build tools. It does not distribute Plex, NordVPN, Docker Desktop, container images or media. Separate terms and licenses apply to those services and programs. The [image manifest](resources/Dockerfile) identifies the exact external images. Review upstream licenses before redistributing any of them.
 
-Pastafarian Play is independent of Plex, NordVPN and Docker. The software grants no rights to any media. Use only authorized sources and material you have permission to download and share. Follow applicable laws and service terms. Do not use this software for copyright infringement or to bypass access controls.
+Noodly Play is independent of the Church of the Flying Spaghetti Monster, Plex, NordVPN and Docker. Local events are run by their organizers. The software grants no rights to any media. Use only authorized sources and material you have permission to download and share. Follow applicable laws and service terms. Do not use this software for copyright infringement or to bypass access controls.

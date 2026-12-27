@@ -16,12 +16,12 @@ root = Path(__file__).resolve().parents[1]
 app = Path((root / "build/latest").read_text().strip())
 dist = root / "dist"
 dist.mkdir(exist_ok=True)
-files = {"Info.plist", "MacOS/PastafarianPlay", "_CodeSignature/CodeResources"}
+files = {"Info.plist", "MacOS/NoodlyPlay", "_CodeSignature/CodeResources"}
 files |= {"Resources/" + name for name in (
-    "PastafarianPlay.icns", "panel.html", "Guide.html", "images.json", "setup.py",
+    "NoodlyPlay.icns", "panel.html", "Guide.html", "images.json", "setup.py",
     "Requests.html", "requests_bridge.py",
     "SwitchOff.png", "SwitchOn.png", "SwitchOff@2x.png", "SwitchOn@2x.png")}
-assert app.name == "Pastafarian Play.app" and not app.is_symlink()
+assert app.name == "Noodly Play.app" and not app.is_symlink()
 assert {str(p.relative_to(app / "Contents")) for p in app.rglob("*") if p.is_file()} == files
 assert all(not p.is_symlink() for p in app.rglob("*"))
 for resource in ("panel.html", "images.json", "setup.py", "Requests.html", "requests_bridge.py", "Guide.html"):
@@ -32,11 +32,11 @@ for resource in ("panel.html", "images.json", "setup.py", "Requests.html", "requ
     if resource in ("Guide.html","panel.html"):
         icon = re.search(rb'data:image/png;base64,([A-Za-z0-9+/=]+)',data)
         assert icon and base64.b64decode(icon[1],validate=True).startswith(b"\x89PNG")
-        data=data[:icon.start()]+b"../art/PastafarianPlay.png"+data[icon.end():]
+        data=data[:icon.start()]+b"../art/NoodlyPlay.png"+data[icon.end():]
     assert data == (root / "resources" / resource).read_bytes()
 subprocess.run(["codesign", "--verify", "--strict", str(app)], check=True)
 version = plistlib.loads((app / "Contents/Info.plist").read_bytes())["CFBundleShortVersionString"]
-name = f"Pastafarian-Play-{version}-beta-arm64.zip"
+name = f"Noodly-Play-{version}-beta-arm64.zip"
 def clean(data):
     assert str(Path.home()).encode() not in data
     assert not re.search(rb"/Users/[^/\s\x00]+/|-----BEGIN [A-Z ]*PRIVATE KEY-----|github_pat_[A-Za-z0-9_]+|ghp_[A-Za-z0-9]{30,}|X-Plex-Token=.", data)
@@ -54,7 +54,7 @@ with tempfile.TemporaryDirectory(dir=dist) as tmp:
     subprocess.run(["ditto", "-x", "-k", str(archive), tmp], check=True)
     restored = Path(tmp) / app.name
     subprocess.run(["codesign", "--verify", "--strict", "--deep", str(restored)], check=True)
-    binary = restored / "Contents/MacOS/PastafarianPlay"
+    binary = restored / "Contents/MacOS/NoodlyPlay"
     actions = json.loads(subprocess.check_output([str(binary), "--action", "actions"]))
     assert {"setup", "start", "stop", "status", "help", "library"} <= actions.keys()
     assert not any(b"/Users/" in x for x in subprocess.check_output(["otool", "-L", str(binary)]).splitlines()[1:])

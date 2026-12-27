@@ -85,3 +85,5 @@ Success — One consistent public name in app, command, docs and release asset. 
 Pivot — Do not publish if the original library is lost, the guide contacts an external service by itself or the app requires community participation. Keep the repository address and bundle identifier stable by default.
 
 Anchor — https://www.spaghettimonster.org/about/ and the app’s existing Guide action.
+
+Local result — Noodly Play passed the fresh and legacy folder checks, WebKit controls, isolated service setup and extracted ZIP verification. The local invitation editor rejected blank input and exported the expected text with zero external requests in four browser checks. The menu action list stayed unchanged.

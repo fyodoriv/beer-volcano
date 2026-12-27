@@ -1,4 +1,4 @@
-# Install or update Pastafarian Play
+# Install or update Noodly Play
 
 This guide covers the **0.5.0 source preview**. The default branch may show an older interface. Check the version in [app/Info.plist](app/Info.plist) if your controls look different.
 
@@ -32,7 +32,11 @@ Wait for **PASS Mac, Docker Desktop socket and build tools**. The build checks u
 open "$(cat build/latest)"
 ```
 
-The menu bar icon opens the controls. To keep the app, quit it while stopped and move the built **Pastafarian Play.app** to Applications. The build uses an ad hoc signature and has no Apple notarization. Keep macOS security protections enabled.
+The menu bar icon opens the controls. To keep the app, quit it while stopped and move the built **Noodly Play.app** to Applications. The build uses an ad hoc signature and has no Apple notarization. Keep macOS security protections enabled.
+
+### Upgrading from Pastafarian Play
+
+Stop the services and quit the old menu app before opening Noodly Play. Existing installations keep their original settings and media folders. Leave the files and Plex libraries in place. Use **Media folders** to check the location. The GitHub repository address stays the same.
 
 ## First session
 
@@ -41,7 +45,7 @@ Read the [authorized-use rules](README.md#before-you-request-anything) and [loca
 ### Connect once
 
 1. Open the menu bar icon and choose **Set up NordVPN**. Enter the service username and password in the Mac dialog. **Save setup** leaves transfers off.
-2. Choose **Media folders**. In Plex Media Server, create separate libraries pointing to the **Movies** and **TV Shows** folders inside `~/Movies/Pastafarian Play`.
+2. Choose **Media folders**. In Plex Media Server, create separate libraries pointing to the **Movies** and **TV Shows** folders inside `~/Movies/Noodly Play` on a new installation.
 3. Choose **Open Plex** to sign in. You can play an existing library with transfers stopped.
 
 ### Start and check the connection
@@ -108,7 +112,7 @@ Download the named source ZIP from the [latest release](https://github.com/fyodo
   repo=fyodoriv/pastafarian-play
   tag=$(gh api "repos/$repo/releases/latest" --jq 'select(.immutable) | .tag_name')
   test -n "$tag"
-  asset="Pastafarian-Play-$tag-source.zip"
+  asset="Noodly-Play-$tag-source.zip"
   gh release verify-asset "$tag" "$asset" -R "$repo"
   gh attestation verify "$asset" --repo "$repo" --deny-self-hosted-runners \
     --signer-workflow "$repo/.github/workflows/ci.yml" --source-ref refs/heads/main \
@@ -132,6 +136,6 @@ Review the changes and run the build commands below from the verified folder. Th
 
 ## Optional agent setup
 
-Ask whether the goal is use or contribution. Compare [the command](commands/pastafarian-play.md) with any existing copy before merging changes. Preview `agentbrew sync --dry-run` before deploying `/pastafarian-play`. Run the doctor and offer a draft issue or PR for problems. See [CONTRIBUTING.md](CONTRIBUTING.md).
+Ask whether the goal is use or contribution. Compare [the command](commands/noodly-play.md) with any existing copy before merging changes. Preview `agentbrew sync --dry-run` before deploying `/noodly-play`. Run the doctor and offer a draft issue or PR for problems. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 Agent integrations have not been verified across Claude Code, Codex, OpenCode, Orca, Kimi, OpenHands or aider. The native app works without an agent.

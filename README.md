@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="art/PastafarianPlay.png" width="120" alt="Pastafarian Play vinyl logo">
+  <img src="art/NoodlyPlay.png" width="120" alt="Noodly Play vinyl logo">
 </p>
 
-<h1 align="center">Pastafarian Play</h1>
+<h1 align="center">Noodly Play</h1>
 
 <p align="center"><strong>Request authorized movies and TV seasons from your Mac, then watch them in Plex.</strong><br>
 Start or stop transfers from the menu bar without changing the VPN connection for the rest of your Mac.</p>
@@ -15,9 +15,9 @@ Start or stop transfers from the menu bar without changing the VPN connection fo
 For Claude Code, open the project folder and paste this prompt.
 
 ```text
-Set up Pastafarian Play using INSTALL.md. Ask whether I want to use it or contribute.
+Set up Noodly Play using INSTALL.md. Ask whether I want to use it or contribute.
 Check existing commands before making changes. Run the doctor and explain any failures.
-Start /pastafarian-play if installed, or open the local build. Walk me through first use.
+Start /noodly-play if installed, or open the local build. Walk me through first use.
 Keep transfers off until I ask. Let me enter credentials and confirm permissions myself.
 Offer to draft an issue or pull request for any problems.
 ```
@@ -89,10 +89,18 @@ Run `python3 tests/docs.py` to replay [the examples](tests/docs.py) and compare 
 
 Direct service requests and existing automation operate outside the review panel. [Check those settings before starting](INSTALL.md#first-session).
 
+## Join a local gathering
+
+**Noodly Play** takes its name from His Noodly Appendage, a reference to the [Church of the Flying Spaghetti Monster](https://www.spaghettimonster.org/about/).
+
+Open **Guide → Host a local Flying Spaghetti Monster gathering** to make an invitation for a pasta night or pantry drive. You can also open [the guide](resources/Guide.html) locally from a checkout without installing the app.
+
+Each group picks its own cause, edits a plain-text invitation and shares it directly. No central directory, account, dues or payment processing. Anyone can use the media app without participating.
+
 ## Privacy and support
 
 Read [where files and credentials live](SECURITY.md#local-data) before setup. Use [private reporting](SECURITY.md) for security problems and the [contributor guide](CONTRIBUTING.md) for bugs and improvements.
 
 [Reuse and third-party terms](NOTICE.md) reserve the project’s rights. No general open-source license has been granted.
 
-Inspired by the Church of the Flying Spaghetti Monster. Independent of the Church, Plex, NordVPN and Docker. R’Amen.
+Independent of the Church, Plex, NordVPN and Docker. R’Amen.

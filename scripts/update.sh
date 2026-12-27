@@ -7,8 +7,8 @@ tag=$(gh api "repos/$repo/releases/latest" --jq 'select(.immutable and (.draft|n
 [[ "$tag" =~ ^v[0-9]+[.][0-9]+[.][0-9]+-build[.][0-9]+$ ]] || { echo 'No verified stable source release available.'; exit 1; }
 sha=$(gh api "repos/$repo/commits/$tag" --jq '.sha')
 [[ "$sha" =~ ^[a-f0-9]{40}$ ]] || exit 1
-asset="Pastafarian-Play-$tag-source.zip"
-target="${1:-$HOME/Downloads}/Pastafarian-Play-$tag"
+asset="Noodly-Play-$tag-source.zip"
+target="${1:-$HOME/Downloads}/Noodly-Play-$tag"
 [[ ! -e "$target" && ! -L "$target" ]] || { echo "Already staged at $target. Choose another destination to recheck."; exit 1; }
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT

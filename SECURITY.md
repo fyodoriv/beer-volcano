@@ -4,8 +4,10 @@ Report a suspected security problem through [private vulnerability reporting](ht
 
 ## Local data
 
-- The app saves NordVPN service credentials in **unencrypted, owner-only files** under `~/Library/Application Support/Pastafarian Play`. Protect that folder and its backups. Never share its contents.
-- Your media stays under `~/Movies/Pastafarian Play`. No accounts, indexers, media or personal library settings ship with the source.
+The paths below apply to new installations. [Existing installations](INSTALL.md#upgrading-from-pastafarian-play) keep their original paths. The optional invitation editor runs in the local guide page. It sends no messages. Anyone with the exported text file can read it. Use public details only.
+
+- The app saves NordVPN service credentials in **unencrypted, owner-only files** under `~/Library/Application Support/Noodly Play`. Protect that folder and its backups. Never share its contents.
+- Your media stays under `~/Movies/Noodly Play`. No accounts, indexers, media or personal library settings ship with the source.
 - The media service interfaces listen on loopback. Other users on the same Mac may reach them. Set local logins and use a trusted Mac.
 
 ## VPN scope

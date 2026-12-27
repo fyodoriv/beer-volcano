@@ -48,7 +48,7 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
     }
     func makeWindow() {
         window=NSWindow(contentRect:NSRect(x:0,y:0,width:1180,height:760),styleMask:[.titled,.closable,.resizable,.miniaturizable],backing:.buffered,defer:false)
-        window.title="Pastafarian Play  ·  Plex"
+        window.title="Noodly Play  ·  Plex"
         window.isReleasedWhenClosed=false
         window.minSize=NSSize(width:760,height:480)
         window.delegate=self
@@ -199,7 +199,7 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
 
     // The API credentials travel on a private stdin pipe. No HTTP listener or page token.
     func request(_ body:Payload)->Payload {
-        guard check() else {return ["error":"Start media apps in Pastafarian Play and wait for Running."]}
+        guard check() else {return ["error":"Start media apps in Noodly Play and wait for Running."]}
         do {
             var keys=[String:String]()
             for (kind,app) in [("movie","radarr"),("show","sonarr")] {

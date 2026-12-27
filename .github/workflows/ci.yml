@@ -109,7 +109,7 @@ jobs:
           version=$(python3 -I -c 'import plistlib;print(plistlib.load(open("app/Info.plist","rb"))["CFBundleShortVersionString"])')
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           tag="v$version-build.$GITHUB_RUN_NUMBER"
-          asset="Pastafarian-Play-$tag-source.zip"
+          asset="Noodly-Play-$tag-source.zip"
           mkdir "$RUNNER_TEMP/release"
           git archive --format=zip -o "$RUNNER_TEMP/release/$asset" "$GITHUB_SHA"
           cd "$RUNNER_TEMP/release"
@@ -148,4 +148,4 @@ jobs:
           _🤖 Written by an agent, not Fyodor. Ping me if this looks off._
           EOF
           gh release create "$TAG" -R "$repo" --target "$GITHUB_SHA" --latest="$latest" \
-            --title "Pastafarian Play $TAG" --notes-file "$RUNNER_TEMP/notes.md" "$ASSET" SHA256SUMS
+            --title "Noodly Play $TAG" --notes-file "$RUNNER_TEMP/notes.md" "$ASSET" SHA256SUMS
