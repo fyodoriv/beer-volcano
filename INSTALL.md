@@ -16,15 +16,21 @@ bash scripts/setup.sh
 open "$(cat build/latest)"
 ~~~
 
-The setup script prints the app path and finishes with the doctor check. Move **Pastafarian Play.app** to Applications if desired. The build is local and ad hoc signed. Keep your Mac’s security settings enabled.
+The setup script prints the app path and finishes with the doctor check. Move **Beer Volcano.app** to Applications if desired. The build is local and ad hoc signed. Keep your Mac’s security settings enabled.
 
 When updating, stop the media apps and quit the menu before replacing the app. Keep the previous bundle until the new build passes the checks. If the pinned images or settings changed, repeat **Set up NordVPN** while stopped.
 
+### Upgrading an existing installation
+
+Stop the media services in the previous app and quit its menu before upgrading. Back up the app, settings and media. Keep just one installed copy.
+
+If the previous version used different folder names, move its settings folder to `~/Library/Application Support/Beer Volcano` and its media folder to `~/Movies/Beer Volcano` while stopped. If either destination already exists, stop and check both copies. Never merge or overwrite folders. Update your Plex library paths before scanning. Run **Set up NordVPN** again to refresh the service paths. Check **Media folders** before starting transfers.
+
 ## First session
 
-1. Choose **Pastafarian → Set up NordVPN** in the menu bar. Paste the service username and password into the native fields. Never share either value in a chat, issue, log or command.
+1. Choose **Beer Volcano → Set up NordVPN** in the menu bar. Paste the service username and password into the native fields. Never share either value in a chat, issue, log or command.
 2. Click **Start media apps**. The initial image downloads can take several minutes. Wait for **Running** and **Download apps · Protected**. The Mac VPN is controlled separately.
-3. Open **Guide** in the menu. Follow its steps to set local logins, add authorized sources and subtitle providers, and point Plex at the Movies and TV Shows folders inside **Movies → Pastafarian Play**.
+3. Open **Guide** in the menu. Follow its steps to set local logins, add authorized sources and subtitle providers, and point Plex at the Movies and TV Shows folders inside **Movies → Beer Volcano**.
 4. Use **Open Plex** to sign in. Select **Downloads** to check activity. Click **Download** on a movie page only when ready to add it. The normal browser player remains available through **Open in Browser**.
 
 ## Verify a build
@@ -39,6 +45,6 @@ If your development machine uses heavy-run, run `heavy-run --browser bash script
 
 ## Optional agent setup
 
-Ask whether the goal is use or contribution. Compare [the command](commands/pastafarian-play.md) with any existing copy before merging changes. Preview `agentbrew sync --dry-run` before deploying `/pastafarian-play`. Run the doctor and offer a draft issue or PR for problems. See [CONTRIBUTING.md](CONTRIBUTING.md).
+Ask whether the goal is use or contribution. Compare [the command](commands/beer-volcano.md) with any existing copy before merging changes. Preview `agentbrew sync --dry-run` before deploying `/beer-volcano`. Run the doctor and offer a draft issue or PR for problems. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 Agent integrations have not been verified across Claude Code, Codex, OpenCode, Orca, Kimi, OpenHands or aider. The native app works without an agent.

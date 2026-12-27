@@ -1,7 +1,7 @@
 import Foundation
 umask(0o077)
-let root=FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/PastafarianPlayTests-"+UUID().uuidString)
-let trial=Session(home:root,trial:"pastafariantest"+String(getpid()))
+let root=FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/BeerVolcanoTests-"+UUID().uuidString)
+let trial=Session(home:root,trial:"beervolcanotest"+String(getpid()))
 func check() throws {
     defer {try? FileManager.default.removeItem(at:root)}
     precondition(trial.invoke("status")["state"]=="setup")

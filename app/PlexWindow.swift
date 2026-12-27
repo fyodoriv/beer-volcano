@@ -18,12 +18,12 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
     var loaded=false
     var selected:Payload?
     // Only a trusted click in this window can authorize the next exact movie match.
-    let titleWorld=WKContentWorld.world(name:"PastafarianPlayTitle")
+    let titleWorld=WKContentWorld.world(name:"BeerVolcanoTitle")
     var titleClick:String?
     var tracking=false
     var poll:Timer?
     var popup:NSWindow?
-    let worker=DispatchQueue(label:"dev.fyodoriv.pastafarianplay.requests")
+    let worker=DispatchQueue(label:"dev.fyodoriv.beervolcano.requests")
     let testing=CommandLine.arguments.contains("--check-requests")
     var testMessages=[String]()
     var inFlight=false
@@ -53,7 +53,7 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
     }
     func makeWindow() {
         window=NSWindow(contentRect:NSRect(x:0,y:0,width:1180,height:760),styleMask:[.titled,.closable,.resizable,.miniaturizable],backing:.buffered,defer:false)
-        window.title="Pastafarian Play  ·  Plex"
+        window.title="Beer Volcano  ·  Plex"
         window.isReleasedWhenClosed=false
         window.minSize=NSSize(width:760,height:480)
         window.delegate=self
@@ -250,7 +250,7 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
 
     // The API credentials travel on a private stdin pipe. No HTTP listener or page token.
     func request(_ body:Payload)->Payload {
-        guard check() else {return ["error":"Start media apps in Pastafarian Play and wait for Running."]}
+        guard check() else {return ["error":"Start media apps in Beer Volcano and wait for Running."]}
         do {
             var keys=[String:String]()
             for (kind,app) in [("movie","radarr"),("show","sonarr")] {

@@ -10,7 +10,7 @@ allowed = {
     "app/PlexWindow.swift", "resources/Requests.html", "resources/title.js", "resources/requests_bridge.py", "tests/test_requests.py",
     ".gitignore", "AGENTS.md", "Agentfile.yaml", "CONTRIBUTING.md", "INSTALL.md",
     "PLAN.md", "README.md", "app/Info.plist", "app/Session.swift", "app/main.swift",
-    "art/Menu.svg", "art/PastafarianPlay.png", "commands/pastafarian-play.md",
+    "art/Menu.svg", "art/BeerVolcano.png", "commands/beer-volcano.md",
     "resources/Guide.html", "resources/images.json", "resources/panel.html", "resources/setup.py",
     "scripts/build.sh", "scripts/check.sh", "scripts/doctor.sh", "scripts/icons.py",
     "scripts/offline.sh", "scripts/package.py", "scripts/setup.sh", "tests/main.swift",
@@ -27,11 +27,14 @@ for name in allowed:
     data = data.replace(b"SwitchOn@2x.png",b"").replace(b"SwitchOff@2x.png",b"")
     assert not re.search(rb"gh[pousr]_[a-zA-Z0-9]{34,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+[.][a-zA-Z]{2,}", data)
 bundle = plistlib.loads((root / "app/Info.plist").read_bytes())
-assert bundle["CFBundleName"] == bundle["CFBundleDisplayName"] == "Pastafarian Play"
-assert bundle["CFBundleIdentifier"] == "dev.fyodoriv.PastafarianPlay"
-assert bundle["CFBundleExecutable"] == "PastafarianPlay"
-assert bundle["CFBundleIconFile"] == "PastafarianPlay.icns"
-assert "art/PastafarianPlay.png" in (root / "README.md").read_text()
+assert bundle["CFBundleName"] == bundle["CFBundleDisplayName"] == "Beer Volcano"
+assert bundle["CFBundleIdentifier"] == "dev.fyodoriv.BeerVolcano"
+assert bundle["CFBundleExecutable"] == "BeerVolcano"
+assert bundle["CFBundleIconFile"] == "BeerVolcano.icns"
+assert bundle["CFBundleExecutable"] == bundle["CFBundleName"].replace(" ", "")
+assert bundle["CFBundleIdentifier"].split(".")[-1] == bundle["CFBundleExecutable"]
+assert "commands/" + bundle["CFBundleName"].lower().replace(" ", "-") + ".md" in paths
+assert "art/BeerVolcano.png" in (root / "README.md").read_text()
 images = json.loads((root / "resources/images.json").read_text())
 assert set(images) == {"vpn","transmission","radarr","sonarr","bazarr","prowlarr"}
 assert all(re.fullmatch(r"(qmcgaw/gluetun|lscr.io/linuxserver/[a-z]+)@sha256:[0-9a-f]{64}", pin)
@@ -39,5 +42,5 @@ assert all(re.fullmatch(r"(qmcgaw/gluetun|lscr.io/linuxserver/[a-z]+)@sha256:[0-
 for name in ("README.md","INSTALL.md"):
     text = (root / name).read_text()
     assert "INSTALL.md" in text or "Install or update" in text
-    assert "/pastafarian-play" in text and "doctor" in text
+    assert "/beer-volcano" in text and "doctor" in text
 print("PASS source inventory, path and credential scans, pinned images and setup docs")

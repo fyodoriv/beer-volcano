@@ -25,9 +25,9 @@ struct Session {
             "setup":"Set up NordVPN","library":"Media folders","help":"Guide"]) {a,_ in a}
     }
     init(home:URL = FileManager.default.homeDirectoryForCurrentUser, trial:String?=nil) {
-        root=home.appendingPathComponent("Library/Application Support/Pastafarian Play")
-        media=home.appendingPathComponent("Movies/Pastafarian Play")
-        project=trial ?? "pastafarianplay\(getuid())"
+        root=home.appendingPathComponent("Library/Application Support/Beer Volcano")
+        media=home.appendingPathComponent("Movies/Beer Volcano")
+        project=trial ?? "beervolcano\(getuid())"
     }
     func path(_ name:String)->URL { root.appendingPathComponent(name) }
     var ready:Bool { files.fileExists(atPath:path("compose.json").path) }
