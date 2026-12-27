@@ -29,3 +29,5 @@ Measurement — Run request tests and WebKit fixtures covering the current prima
 Success — One click for a unique movie title with a matching year during a verified session. No automatic writes on navigation, ambiguous dates, partial lookups or a stopped session. Status updates on an eight-second interval. Keep all five live apps and the gateway intact. Pivot to a manual picker on uncertain matches.
 
 Anchor — Installed Plex Web 4.162.1 primary title layout and https://support.plex.tv/articles/downloads-overview/
+
+Result — Version 0.4.0 passed all ten request tests and the packaged WebKit and offline startup checks. In an isolated browser test, one trusted click submitted one exact movie request and showed progress. Navigation cancelled a pending match. Season selection, synthetic click rejection and the stopped-session guard passed. Live submission from a signed-in Plex account remains untested.

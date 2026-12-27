@@ -17,7 +17,7 @@ a:hover,a:focus-visible{background:var(--box);outline:2px solid currentColor}a:a
 li:before{content:counter(step);position:absolute;top:-4px;left:0;width:32px;line-height:32px;text-align:center;background:var(--box);border-radius:50%;color:var(--ink);font-weight:650}
 dd{margin:2px 0 14px}footer{font-size:15px;color:var(--muted);border-top:1px solid currentColor;margin-top:35px;padding-top:15px}
 </style></head><body><main>
-<header><img class="mascot" src="../art/PastafarianPlay.png" alt=""><div><small>fyodoriv &nbsp; / &nbsp; Mac beta 0.3</small><h1>Pastafarian Play</h1></div></header>
+<header><img class="mascot" src="../art/PastafarianPlay.png" alt=""><div><small>fyodoriv &nbsp; / &nbsp; Mac beta 0.4</small><h1>Pastafarian Play</h1></div></header>
 <p>Start five media apps from the menu bar. They share a dedicated NordVPN connection. Your Mac keeps its own connection.</p>
 <section><h3>Before you start</h3><p>Use an Apple silicon Mac with macOS 13 or later, a compatible Docker Desktop installation and a NordVPN subscription. Run Plex Media Server on this Mac to use the Plex window.</p>
 <p>This test build has no Apple Developer ID signature or notarization. If macOS blocks it, wait for a signed build or build from reviewed source.</p></section>
@@ -30,8 +30,8 @@ dd{margin:2px 0 14px}footer{font-size:15px;color:var(--muted);border-top:1px sol
 <li><h3>Finish service setup</h3><p>Set local logins in Radarr, Sonarr and Prowlarr when asked. Use <strong>Search sources</strong> to add sources you have rights to use. Use <strong>Subtitles</strong> to add providers. Embedded English subtitles are enabled by default. Availability varies by title.</p></li>
 <li><h3>Point Plex at the new folders</h3><p>Choose <strong>Media folders</strong>. In Plex Media Server, add the Movies and TV Shows subfolders as separate libraries. Choose English and Always enabled in your Plex subtitle preferences. Connect your own Watchlist in each media manager if desired.</p></li></ol>
 <h2>Daily controls</h2>
-<dl><dt>Request in the Plex window</dt><dd>After setup, launch Pastafarian Play or choose Open Plex in the menu. Sign in if asked. Click + Request on a title page, then confirm the movie or show and year. Choose Season 1 or All seasons for TV. If the button is missing, type a title under Requests.</dd>
-<dt>View activity</dt><dd>Requests shows episode numbers and live progress every eight seconds while open. Use Start or Stop here to control the session. Titles appear in Plex after import and library scanning. These controls only appear in the Pastafarian Play window on Mac.</dd>
+<dl><dt>Download from the Plex window</dt><dd>Launch Pastafarian Play or choose Open Plex. Click <strong>↓ Download</strong> on a title page. A unique movie and year match starts a search for a release immediately. For shows, choose a season. If the button is missing, open Downloads and type a title.</dd>
+<dt>View activity</dt><dd>Downloads shows progress, episode numbers and session controls. Imported means the media manager has the file. Plex may still need to scan the library. These controls only appear in the Mac app.</dd>
 <dt>Add a movie or show manually</dt><dd>Use the 4K first profile for a 1080p fallback. Choose /movies or /tv as the root folder. New installs limit movies to 100 GiB and TV releases to 20 GiB.</dd>
 <dt>Downloads</dt><dd>Review the Transmission queue. A zero ratio limit requests a stop at completion. Uploads can occur during transfers.</dd>
 <dt>Stop media apps</dt><dd>Wait for Stopped before quitting, sleeping or removing the app. The queue stays on disk. Plex playback is independent.</dd></dl>

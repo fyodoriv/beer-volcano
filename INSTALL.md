@@ -25,7 +25,7 @@ When updating, stop the media apps and quit the menu before replacing the app. K
 1. Choose **Pastafarian → Set up NordVPN** in the menu bar. Paste the service username and password into the native fields. Never share either value in a chat, issue, log or command.
 2. Click **Start media apps**. The initial image downloads can take several minutes. Wait for **Running** and **Download apps · Protected**. The Mac VPN is controlled separately.
 3. Open **Guide** in the menu. Follow its steps to set local logins, add authorized sources and subtitle providers, and point Plex at the Movies and TV Shows folders inside **Movies → Pastafarian Play**.
-4. Use **Open Plex** to sign in. Select **Requests** to check activity. The normal browser player remains available through **Open in Browser**.
+4. Use **Open Plex** to sign in. Select **Downloads** to check activity. Click **Download** on a movie page only when ready to add it. The normal browser player remains available through **Open in Browser**.
 
 ## Verify a build
 

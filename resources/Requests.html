@@ -1,7 +1,7 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';script-src 'unsafe-inline'">
-<title>Requests</title>
+<title>Downloads</title>
 <style>
 :root{color-scheme:dark;--paper:#18191d;--card:#25262c;--text:#fcfcfc;--muted:#c6c7ce;--edge:#42434d;--gold:#ffbe52;--green:#79e1ba}
 @media(prefers-color-scheme:light){:root{color-scheme:light;--paper:#faf9f6;--card:#fff;--text:#202023;--muted:#555763;--edge:#cccdd1;--gold:#884306;--green:#11614b}}
@@ -13,7 +13,7 @@ button,select,input{font:inherit;color:inherit;min-height:44px;min-width:44px;ma
 input{min-width:0;flex:1}select{appearance:none;height:44px;width:100%;margin:6px 0}button{cursor:pointer;font-weight:600}button:hover,select:hover{border-color:var(--gold);filter:brightness(1.2)}button:active{filter:brightness(.8)}:focus-visible{outline:3px solid var(--gold);outline-offset:2px}button:disabled,input:disabled{opacity:.65;cursor:default}
 .primary{background:#ffc261;color:#211703;border-color:#ffc261}article .primary{width:100%;margin-top:10px}
 article{border:1px solid var(--edge);background:var(--card);padding:12px;border-radius:14px;margin:9px 0}article strong{display:block;font-size:16px}
-#alerts{color:var(--gold);margin-top:8px}#alerts:empty{display:none}#status{color:var(--green)}
+#alerts{color:var(--gold);margin-top:8px}#alerts:empty{display:none}#status{color:var(--muted)}#status[data-verified=true]{color:var(--green)}#focus article{border-color:var(--gold)}#focus:empty{display:none}
 #queueHeader{margin-top:20px}#queue p{margin-top:8px}#count{font-variant-numeric:tabular-nums}
 progress{margin:9px 0 0;appearance:none;height:5px;width:100%}progress::-webkit-progress-bar{background:var(--edge);border-radius:5px}
 progress::-webkit-progress-value{background:var(--green);border-radius:5px}
@@ -21,8 +21,9 @@ progress::-webkit-progress-value{background:var(--green);border-radius:5px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head>
 <body>
-<header><h1>Requests</h1><button id="close" aria-label="Close requests">×</button></header>
+<header><h1>Downloads</h1><button id="close" aria-label="Close downloads">×</button></header>
 <div class="row"><p id="status" role="status">Checking the download VPN…</p><button id="session" hidden></button></div>
+<section id="focus" aria-label="Current download" aria-live="polite"></section>
 <label for="term">Find a movie or TV show</label>
 <form><input type="search" id="term" maxlength="140" placeholder="Title" autocomplete="off" required><button class="primary" id="search">Find</button></form>
 <p id="alerts" role="status"></p><section id="results" aria-label="Matches"></section>
@@ -32,8 +33,32 @@ progress::-webkit-progress-value{background:var(--green);border-radius:5px}
 const $=s=>document.querySelector(s);
 const node=(tag,txt,cls)=>{let el=document.createElement(tag);if(txt!=null)el.textContent=txt;if(cls)el.className=cls;return el};
 const send=obj=>window.webkit.messageHandlers.requests.postMessage(obj);
-let pending=false, fetching=false, nextSearch, last, deferredTitle;
+let pending=false, fetching=false, nextSearch, last, deferredTitle, tracked=null, intent=null, currentState='off', currentWork='';
+function label(text,token=intent?.token){
+ if(token)send({action:'label',token,text})
+}
+function pin(item,progress){
+ const box=$('#focus');box.replaceChildren();
+ if(!item)return;
+ const card=node('article'),row=node('div',null,'row');
+ const pct=progress.percent==null?'':progress.percent+'%';
+ card.append(node('strong',item.title));
+ row.append(node('small',[progress.episode,progress.status].filter(Boolean).join(' · ')),node('b',pct));card.append(row);
+ if(pct){
+  const bar=node('progress');bar.max=100;bar.value=progress.percent;bar.setAttribute('aria-label',item.title+' progress');card.append(bar)
+ }
+ box.append(card);
+ label([progress.status,pct].filter(Boolean).join(' '),item.token||'')
+}
+function choose(item,scope,automatic=false){
+ if(pending||currentState!=='on'||currentWork)return;
+ tracked={kind:item.kind,id:item.id,year:item.year,title:item.title,scope,token:intent?.token||''};
+ busy(true);$('#alerts').textContent='';
+ pin(tracked,{status:'Adding…'});
+ send({...tracked,action:'add',extend:!!item.state,automatic})
+}
 function sessionState(state,working){
+ currentState=state;currentWork=working;
  const button=$('#session');
  button.hidden=!working&&!['on','off','blocked','partial'].includes(state);
  button.disabled=!!working;
@@ -42,7 +67,9 @@ function sessionState(state,working){
  if(state==='on'&&!working&&deferredTitle){const args=deferredTitle;deferredTitle=null;find(...args)}
  if(working||state!=='on'){
   $('#status').textContent=working||(state==='off'?'Downloads stopped':'Check Pastafarian Play');
-  $('#queue').replaceChildren();last=null;$('#count').textContent=''
+  $('#status').dataset.verified='false';
+  $('#queue').replaceChildren();last=null;$('#count').textContent='';
+  $('#results').replaceChildren();$('#focus').replaceChildren();label(working||'↓  Download',tracked?.token||'')
  }
  button.onclick=()=>{if(!button.disabled&&!pending)send({action:button.textContent==='Start'?'start':'stop'})}
 }
@@ -52,44 +79,58 @@ function busy(state){
  for(const b of document.querySelectorAll('form button,form input,#results button,select'))b.disabled=state;
 }
 function activity(){
- if(fetching||pending)return;
+ if(fetching||pending||currentWork||currentState!=='on')return;
  fetching=true;$('#refresh').disabled=true;$('#refresh').textContent='Checking…';
- send({action:'queue'})
+ send({action:'queue',track:tracked})
 }
-function find(term,date){
- if(pending)return;
- $('#term').value=term;$('#term').scrollIntoView({block:'nearest'});
- if(!term.trim()){$('#term').focus();return}
- if($('#session').textContent==='Start'){
-  deferredTitle=[term,date];$('#results').replaceChildren();$('#alerts').textContent='Press Start to look up this title.';return
+function find(term,date=0,token='',show=false){
+ term=term.trim();
+ if(!term){$('#term').focus();return}
+ if(fetching||pending){nextSearch=[term,date,token,show];return}
+ intent={term,date,token,show};tracked=null;$('#focus').replaceChildren();
+ $('#term').value=term;window.scrollTo(0,0);$('#results').replaceChildren();
+ if(currentState!=='on'||currentWork){
+  deferredTitle=[term,date,token,true];$('#alerts').textContent='Start a protected session to find this title.';label('Start to download');return
  }
- if(fetching){nextSearch=[term,date];return}
- busy(true);$('#alerts').textContent='Looking for matches…';$('#results').replaceChildren();
- send({action:'search',term:term.trim(),year:date||0})
+ busy(true);$('#alerts').textContent='Looking for matches…';
+ send({action:'search',term,year:date,fromTitle:!!token&&!show})
 }
 function showResults(results){
  const box=$('#results');box.replaceChildren();
  for(const item of results){
-  const card=node('article'),title=node('strong',item.title);
-  card.append(title,node('small',[item.kind==='movie'?'Movie':'TV show',item.year||'',item.state||''].filter(Boolean).join(' · ')));
-  if(!item.state){
+  const card=node('article');
+  card.append(node('strong',item.title),node('small',[item.kind==='movie'?'Movie':'TV show',item.year||'',item.state||''].filter(Boolean).join(' · ')));
+  const isTV=item.kind==='show';
+  const seasons=(item.seasons?.length?item.seasons:[1]).filter(n=>!item.state||!(item.monitored||[]).includes(n));
+  if(!item.state||(isTV&&seasons.length)){
    const selector=node('select');
-   if(item.kind==='show'){
+   if(isTV){
     selector.setAttribute('aria-label','Seasons for '+item.title);
-    selector.append(new Option('Season 1  ▾','firstSeason'),new Option('All seasons  ▾','all'));card.append(selector)
+    for(const n of seasons)selector.append(new Option('Season '+n+'  ▾',n===1?'firstSeason':'season:'+n));
+    if(!item.state&&seasons.length>1)selector.append(new Option('All seasons  ▾','all'));
+    card.append(selector)
    }
-   const button=node('button','Request '+(item.kind==='movie'?'movie':'show'),'primary');
-   button.setAttribute('aria-label','Request '+item.title+' '+item.year);
+   const button=node('button',isTV?'Download season':'Download movie','primary');
+   selector.onchange=()=>button.textContent=selector.value==='all'?'Download all seasons':'Download season';
+   button.setAttribute('aria-label','Download '+item.title+' '+item.year);
    button.onclick=()=>{
-    if(pending)return; if(fetching){$('#alerts').textContent='Refreshing activity. Try again in a moment.';return}
-    busy(true);button.textContent='Requesting…';$('#alerts').textContent='';
-    send({action:'add',kind:item.kind,title:item.title,year:item.year,id:item.id,scope:selector.value})
+    if(pending)return;
+    if(fetching){$('#alerts').textContent='Refreshing activity. Try again in a moment.';return}
+    button.textContent='Adding…';choose(item,selector.value)
+   };card.append(button)
+  }
+  if(item.state){
+   const button=node('button','Check progress');
+   button.onclick=()=>{
+    tracked={id:item.id,kind:item.kind,title:item.title,year:item.year,scope:'all',token:intent?.token||''};
+    $('#results').replaceChildren();$('#alerts').textContent='';activity()
    };card.append(button)
   }
   box.append(card)
  }
 }
 function showQueue(data){
+ if(data.progress&&tracked)pin(tracked,data.progress);
  const key=JSON.stringify(data.rows);if(last===key)return;last=key;
  $('#count').textContent=String(data.count);
  const box=$('#queue');box.replaceChildren();
@@ -110,18 +151,29 @@ function showQueue(data){
 function response(action,data){
  if(action==='queue'){fetching=false;$('#refresh').disabled=false;$('#refresh').textContent='Refresh'}
  else busy(false);
+ $('#status').dataset.verified=String(!!data.protected);
  $('#status').textContent=data.protected?'Download VPN verified':'Downloads unavailable';
  if(data.error){
-  if(action==='queue'){last=null;$('#queue').replaceChildren(node('p',data.error));$('#count').textContent=''}
-  else{$('#results').replaceChildren();$('#alerts').textContent=data.error}
+  if(action==='queue'){if(tracked)pin(tracked,{status:'Status unavailable'});last=null;$('#queue').replaceChildren(node('p',data.error));$('#count').textContent=''}
+  else{$('#results').replaceChildren();$('#alerts').textContent=data.error;label('Check downloads');tracked=null;$('#focus').replaceChildren()}
  }else if(action==='queue')showQueue(data);
  else if(action==='search'){
+  if(nextSearch){const args=nextSearch;nextSearch=null;find(...args);return}
+  if(data.direct&&intent?.token&&!intent.show&&!data.partial){
+   choose(data.direct,'',true);return
+  }
+  const exact=data.results.filter(x=>x.title.toLowerCase()===intent?.term.toLowerCase()&&x.year===intent.date);
+  if(exact.length===1&&exact[0].state&&exact[0].kind==='movie'){
+   tracked={...exact[0],token:intent.token};$('#alerts').textContent='';pin(tracked,{status:exact[0].state});activity();return
+  }
+  label(exact.length===1&&exact[0].kind==='show'?'Choose season':'Choose title');
   showResults(data.results);
   $('#alerts').textContent=data.partial?'One search service is unavailable.':data.results.length?'':'No matches. Try a shorter title.'
  }else if(action==='add'){
-  $('#results').replaceChildren();$('#alerts').textContent=data.notice;last=null;activity()
+  $('#results').replaceChildren();$('#alerts').textContent=data.notice;last=null;
+  if(tracked)pin(tracked,{status:'Checking queue…'});activity()
  }
- if(nextSearch&&!fetching){const [term,date]=nextSearch;nextSearch=null;find(term,date)}
+ if(nextSearch&&!fetching){const args=nextSearch;nextSearch=null;find(...args)}
 }
 $('form').onsubmit=e=>{e.preventDefault();find($('#term').value)};
 $('#refresh').onclick=activity;$('#close').onclick=()=>send({action:'close'});

@@ -5,9 +5,9 @@
 <h1 align="center">Pastafarian Play</h1>
 
 <p align="center"><strong>A little more pasta in your home cinema.</strong><br>
-Apple silicon · macOS 13+ · Source beta 0.3.0</p>
+Apple silicon · macOS 13+ · Source beta 0.4.0</p>
 
-Browse Plex, request a movie or show, and follow its progress from one Mac window. Five media services use a dedicated NordVPN connection. You decide when they run.
+Browse Plex, download a movie or show, and follow its progress from one Mac window. Five media services use a dedicated NordVPN connection. You decide when they run.
 
 ## Get started
 
@@ -26,8 +26,8 @@ bash scripts/setup.sh
 ## A night at the movies
 
 1. **Browse.** Open Pastafarian Play and sign in to Plex in the player window.
-2. **Request.** Select **+ Request** on a title page. Check the title and year. For a show, choose Season 1 or All seasons. If Plex changes the page layout, use the search field under **Requests**.
-3. **Follow progress.** The panel refreshes every eight seconds while open. Use **Start** or **Stop** there or from the menu bar.
+2. **Download.** Select **↓ Download** on a title page. One exact movie match by title and year starts a search for a release. Pick a season for TV or choose All seasons for a new show. Ambiguous results need a selection.
+3. **Follow progress.** The button shows the status of the selected download. Open **Downloads** for the queue, season choices, manual title search and session controls. Progress refreshes every eight seconds while the window is visible.
 4. **Play.** Once the file is imported and Plex indexes the library, open it in Plex. Stopping the session leaves Plex Media Server running.
 
 ## What the app manages
@@ -52,7 +52,7 @@ Movie and TV release limits default to 100 GiB and 20 GiB. English subtitle avai
 
 ## Beta limits
 
-The request controls appear in this app’s window. Standard Plex clients keep their usual controls. Early playback of incomplete downloads is not implemented. This release is source only. Local builds use ad hoc signing and have no Apple notarization.
+These controls appear in the Mac window opened by Pastafarian Play. They add content to your server library. Standard Plex clients keep their usual offline controls. If the button is missing, open Downloads and search by title. Early playback of incomplete downloads is not implemented. This release is source only. Local builds use ad hoc signing and have no Apple notarization.
 
 See [installation and verification](INSTALL.md) and [how to report a problem](CONTRIBUTING.md). Use only content you have permission to download.
 
