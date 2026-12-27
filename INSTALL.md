@@ -4,6 +4,14 @@ This guide covers the **0.5.0 source preview**. The default branch may show an o
 
 [Build the preview](#build-the-preview) · [First session](#first-session) · [English subtitles](#english-subtitles) · [Troubleshooting](#troubleshooting) · [Updates](#updates)
 
+## Set up with an agent
+
+Use the [one-step prompt](README.md#start-with-your-agent). In an existing checkout, ask the agent to follow [the setup skill](skills/noodly-play/SKILL.md). If you prefer a terminal, run `python3 scripts/agent.py setup` in the trusted preview folder.
+
+The helper runs the doctor, checks for Plex Media Server, reuses an existing app or installs a new local build in your Applications folder. It preserves existing agent shortcuts and links the skill for Claude Code and Codex. Leave the project folder in place. Start a new agent session if the command is missing. Use `/noodly-play` in Claude Code or `$noodly-play` in Codex to check status.
+
+On first use, enter the two NordVPN service credentials in **Set up NordVPN** and choose **Save setup**. Then continue with [First session](#first-session). Setup leaves services stopped. It cannot confirm tunnel protection until you explicitly start a session. The source preview uses an ad hoc signature. Keep macOS security protections on.
+
 ## Build the preview
 
 Use a trusted Apple silicon Mac with macOS 13 or later. Choose a version of each dependency that supports your Mac.
@@ -134,8 +142,8 @@ The command checks the latest immutable release, the archive's GitHub provenance
 
 Review the changes and run the build commands below from the verified folder. The attached source ZIP is the verified asset. GitHub also generates separate, generic source archives.
 
-## Optional agent setup
+## Agent troubleshooting
 
-Ask whether the goal is use or contribution. Compare [the command](commands/noodly-play.md) with any existing copy before merging changes. Preview `agentbrew sync --dry-run` before deploying `/noodly-play`. Run the doctor and offer a draft issue or PR for problems. See [CONTRIBUTING.md](CONTRIBUTING.md).
+If a shortcut already exists, the helper keeps it. Review the [skill](skills/noodly-play/SKILL.md) alongside that copy before deciding which to use. Run `python3 scripts/agent.py check` for status. To open Plex without starting transfers, use `python3 scripts/agent.py open`. These steps also work without agentbrew.
 
-Agent integrations have not been verified across Claude Code, Codex, OpenCode, Orca, Kimi, OpenHands or aider. The native app works without an agent.
+The helper and skill files have automated checks. The interactive agent hosts still need a manual check after installation. See [Contributing](CONTRIBUTING.md) to report a problem.

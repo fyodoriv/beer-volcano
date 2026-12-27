@@ -95,3 +95,5 @@ Measurement — Run python3 tests/test_onboarding.py and heavy-run --browser bas
 Success — One agent entry point. Zero rebuilds on repeat setup. Zero automatic transfer starts, credential requests in chat, replaced installs or automatic permission confirmations. The source archive includes the skill.
 Pivot — Withhold the change on a failed offline or privacy gate, a duplicate install or an unverified app launch.
 Anchor — INSTALL.md, app/Session.swift and the existing menu registry.
+
+Result — Five onboarding scenarios, the skill validator and the full Mac gate passed. A temporary home received the real signed build and both skill links. Its action registry passed twice. The launch and account state in that test were simulated. No credentials were entered. Interactive agent clients and a live first connection still need user testing.

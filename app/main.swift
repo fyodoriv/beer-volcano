@@ -146,7 +146,11 @@ final class PlexMenu: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
         ready=true
         if testing { testPanel(); return }
         render()
-        if showOnLaunch && !backgroundLaunch && !panel.isShown { openPlayer() }
+        if showOnLaunch && CommandLine.arguments.contains("--setup") && !session.ready {
+            request("setup")
+        } else if showOnLaunch && !backgroundLaunch && !panel.isShown {
+            openPlayer()
+        }
         showOnLaunch = false
     }
     func webViewWebContentProcessDidTerminate(_ webView:WKWebView) {

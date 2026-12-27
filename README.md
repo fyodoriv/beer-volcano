@@ -12,15 +12,18 @@ Start or stop transfers from the menu bar without changing the VPN connection fo
 
 **Before you start** — You need Docker Desktop, a local Plex Media Server and a NordVPN subscription. [Get the preview source and build tools](INSTALL.md#build-the-preview). There is no prebuilt app.
 
-For Claude Code, open the project folder and paste this prompt.
+## Start with your agent
+
+Paste this into Claude Code or Codex on your Mac.
 
 ```text
-Set up Noodly Play using INSTALL.md. Ask whether I want to use it or contribute.
-Check existing commands before making changes. Run the doctor and explain any failures.
-Start /noodly-play if installed, or open the local build. Walk me through first use.
-Keep transfers off until I ask. Let me enter credentials and confirm permissions myself.
-Offer to draft an issue or pull request for any problems.
+Set up Noodly Play from https://github.com/fyodoriv/pastafarian-play/tree/feature/authorized-media
+using skills/noodly-play/SKILL.md. Leave transfers off.
 ```
+
+The [setup skill](skills/noodly-play/SKILL.md) checks this Mac, builds a missing app and opens the NordVPN dialog. Enter service credentials **only in the Mac dialog**. The agent never needs them. Keep the checkout for future sessions.
+
+After setup, use **/noodly-play** in Claude Code or **$noodly-play** in Codex. Try “open Plex”, “check my connection” or “help me add a season”. Starting transfers always takes a separate request.
 
 For a manual build, run this in the project folder.
 
