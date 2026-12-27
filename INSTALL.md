@@ -9,14 +9,13 @@
 
 ## Build from source
 
-From the extracted source folder or a Git checkout, run the following.
+[Download the source](https://github.com/fyodoriv/beer-volcano/archive/refs/heads/main.zip). Review it and open the extracted folder. Ask your agent **Set up Beer Volcano.** Or run this command there.
 
-~~~sh
-bash scripts/setup.sh
-open "$(cat build/latest)"
-~~~
+```sh
+./setup
+```
 
-The setup script prints the app path and finishes with the doctor check. Move **Beer Volcano.app** to Applications if desired. The build is local and ad hoc signed. Keep your Mac’s security settings enabled.
+The installer runs the doctor, checks for Plex Media Server and installs a local build in `~/Applications` if needed. Repeat setup to reuse the app. Setup never starts or stops a transfer. The build is locally signed and has no Apple notarization. Keep macOS security protections on.
 
 When updating, stop the media apps and quit the menu before replacing the app. Keep the previous bundle until the new build passes the checks. If the pinned images or settings changed, repeat **Set up NordVPN** while stopped.
 
@@ -28,7 +27,7 @@ If the previous version used different folder names, move its settings folder to
 
 ## First session
 
-1. Choose **Beer Volcano → Set up NordVPN** in the menu bar. Paste the service username and password into the native fields. Never share either value in a chat, issue, log or command.
+1. Use the setup dialog. If it is closed, choose **Beer Volcano → Set up NordVPN** in the menu bar. Paste the service username and password into the native fields. Never share either value in a chat, issue, log or command.
 2. Click **Start media apps**. The initial image downloads can take several minutes. Wait for **Running** and **Download apps · Protected**. The Mac VPN is controlled separately.
 3. Open **Guide** in the menu. Follow its steps to set local logins, add authorized sources and subtitle providers, and point Plex at the Movies and TV Shows folders inside **Movies → Beer Volcano**.
 4. Use **Open Plex** to sign in. Select **Downloads** to check activity. Click **Download** on a movie page only when ready to add it. The normal browser player remains available through **Open in Browser**.
@@ -45,6 +44,6 @@ If your development machine uses heavy-run, run `heavy-run --browser bash script
 
 ## Optional agent setup
 
-Ask whether the goal is use or contribution. Compare [the command](commands/beer-volcano.md) with any existing copy before merging changes. Preview `agentbrew sync --dry-run` before deploying `/beer-volcano`. Run the doctor and offer a draft issue or PR for problems. See [CONTRIBUTING.md](CONTRIBUTING.md).
+The [setup skill](skills/beer-volcano/SKILL.md) links to the project folder for Claude Code and Codex during setup. Keep the folder in place. Existing shortcuts are preserved. Use `/beer-volcano` in Claude Code or `$beer-volcano` in Codex to check status. Start a new agent session if the shortcut is missing.
 
 Agent integrations have not been verified across Claude Code, Codex, OpenCode, Orca, Kimi, OpenHands or aider. The native app works without an agent.

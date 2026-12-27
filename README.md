@@ -11,19 +11,21 @@ Browse Plex, download a movie or show, and follow its progress from one Mac wind
 
 Named for the beer volcano in the [Church of the Flying Spaghetti Monster](https://www.spaghettimonster.org/about/)’s account of the afterlife. This independent project has no official affiliation.
 
-## Get started
+## Start with your agent
 
-[Download the source](https://github.com/fyodoriv/beer-volcano/archive/refs/heads/main.zip) and open the extracted folder. See [Install or update](INSTALL.md) for prerequisites. To set up with Claude Code, paste this prompt.
+[Download the source](https://github.com/fyodoriv/beer-volcano/archive/refs/heads/main.zip). In the extracted folder, tell Claude Code or Codex one thing.
 
-~~~text
-Set up Beer Volcano from this folder. Follow INSTALL.md. Ask whether I want to use or contribute. Check local commands before merging changes. Run the doctor and explain each failed check. Start /beer-volcano and guide me through first run. Keep downloads off until I ask. Offer to draft an issue or PR for problems.
-~~~
+> Set up Beer Volcano.
 
-To build directly after installing the prerequisites, run this from the project folder.
+Or run this command in Terminal from that folder.
 
-~~~sh
-bash scripts/setup.sh
-~~~
+```sh
+./setup
+```
+
+The [setup helper](skills/beer-volcano/SKILL.md) runs the doctor, installs the app if needed and opens **Set up NordVPN** on first use. Enter your service credentials only in the Mac dialog. Setup leaves transfers off and preserves an existing session.
+
+[Requirements and first run](INSTALL.md) · [Agent shortcut](commands/beer-volcano.md)
 
 ## A night at the movies
 

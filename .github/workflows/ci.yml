@@ -30,6 +30,7 @@ jobs:
       - name: Check distribution policy and request handling
         run: |
           python3 tests/privacy.py
+          python3 tests/test_onboarding.py
           python3 tests/test_requests.py
           for f in scripts/*.sh; do bash -n "$f"; done
 

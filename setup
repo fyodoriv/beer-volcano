@@ -1,0 +1,9 @@
+#!/bin/bash
+set -euo pipefail
+if (( $# )); then
+    echo 'Run ./setup without arguments.' >&2
+    exit 2
+fi
+cd "$(dirname "$0")"
+command -v python3 >/dev/null || { echo 'Install Python 3, then run ./setup again.' >&2; exit 1; }
+exec python3 -IB scripts/agent.py setup --human
