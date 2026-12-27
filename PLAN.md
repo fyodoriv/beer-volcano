@@ -118,3 +118,15 @@ Pivot — Hold final selection if any signature remains or any icon fails to ren
 Anchor — The requested Foam Peak design uses cinema imagery and the Beer Volcano name.
 
 Result — Rendered and inspected the 20 cinema concepts and 10 Close-up variations. All 30 PNG and SVG pairs passed the size, title and distinctness checks. Removed the handwritten signature from the draft artwork and regenerated the menu screenshot. The Mac build and extracted app passed signature verification. Final icon selection stays open.
+
+## 2026-12-27 · One application name
+
+**Hypothesis** — A single Beer Volcano identity lets users recognize the same download, app and setup command. Earlier builds used different labels across these surfaces.
+
+**Measurement** — Run `python3 tests/privacy.py` and `heavy-run --browser bash scripts/check.sh`. Check tracked names and text, the bundle, the extracted archive and the setup command.
+
+**Success** — One app name, one matching bundle ID, zero retired labels in the current tree and zero failed offline checks.
+
+**Pivot** — Hold the affected build on one inconsistent name, one overwritten settings folder or one failed check.
+
+**Anchor** — [Apple bundle identifiers](https://developer.apple.com/documentation/bundleresources/information-property-list/cfbundleidentifier).
