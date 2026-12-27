@@ -107,3 +107,12 @@ Pivot — Hold rollout on any duplicate, changed data path for an existing setup
 Anchor — The [Church of the Flying Spaghetti Monster](https://www.spaghettimonster.org/) describes a Beer Volcano in the afterlife. The app is independent of the Church.
 
 Result — The Beer Volcano build passed fresh setup, both legacy data locations, isolation, WebKit, menu states and signed ZIP checks. Six onboarding tests passed. The selected Foam Peak artwork uses a film frame. The menu screenshot uses simulated status. The name does not imply Church affiliation.
+
+## 2026-12-27 • Cinema icon review
+
+The owner replaced the initial signed concept with a request for 20 unsigned alternatives. Final artwork is pending review.
+Hypothesis — Removing the handwritten signature and testing the film mark at small sizes will give the title and symbol more room.
+Measurement — Render each SVG at 1024 pixels, inspect the contact sheet and the 16, 32 and 48 pixel samples, then run `heavy-run --browser bash scripts/check.sh`.
+Success — 20 distinct designs, 20 matching vector and raster pairs, zero handwritten signatures. Keep the app code signature intact.
+Pivot — Hold final selection if any signature remains or any icon fails to render.
+Anchor — The requested Foam Peak design uses cinema imagery and the Beer Volcano name.
