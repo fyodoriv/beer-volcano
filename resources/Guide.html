@@ -17,9 +17,12 @@ a:hover,a:focus-visible{background:var(--box);outline:2px solid currentColor}a:a
 li:before{content:counter(step);position:absolute;top:-4px;left:0;width:32px;line-height:32px;text-align:center;background:var(--box);border-radius:50%;color:var(--ink);font-weight:650}
 dd{margin:2px 0 14px}footer{font-size:15px;color:var(--muted);border-top:1px solid currentColor;margin-top:35px;padding-top:15px}
 </style></head><body><main>
-<header><img class="mascot" src="../art/PastafarianPlay.png" alt=""><div><small>fyodoriv &nbsp; / &nbsp; Mac beta 0.4</small><h1>Pastafarian Play</h1></div></header>
-<p>Start five media apps from the menu bar. They share a dedicated NordVPN connection. Your Mac keeps its own connection.</p>
-<section><h3>Before you start</h3><p>Use an Apple silicon Mac with macOS 13 or later, a compatible Docker Desktop installation and a NordVPN subscription. Run Plex Media Server on this Mac to use the Plex window.</p>
+<header><img class="mascot" src="../art/PastafarianPlay.png" alt=""><div><small>fyodoriv &nbsp; / &nbsp; Mac beta 0.5</small><h1>Pastafarian Play</h1></div></header>
+<p>Manage your own recordings and authorized media. This app does not provide media or download sources.</p>
+<section><h3>Authorized media only</h3>
+<p>Use only sources that permit automated downloads and sharing. Transfers can upload to others. A VPN or a streaming subscription does not grant these rights. Do not bypass access controls.</p>
+<p>Starting can resume saved transfers and monitored requests. Check the queue, subtitle permissions and source terms. If unsure, leave the apps stopped.</p></section>
+<h2>Before you start</h2><section><p>Use an Apple silicon Mac with macOS 13 or later, a compatible Docker Desktop installation and a NordVPN subscription. Run Plex Media Server on this Mac to use the Plex window.</p>
 <p>This test build has no Apple Developer ID signature or notarization. If macOS blocks it, wait for a signed build or build from reviewed source.</p></section>
 <h2>Set up your Mac</h2>
 <ol><li><h3>Open Docker Desktop</h3><p>Keep it in Applications with its default local engine. Allow access to your Movies folder if prompted.</p>
@@ -28,11 +31,11 @@ dd{margin:2px 0 14px}footer{font-size:15px;color:var(--muted);border-top:1px sol
 <a href="https://support.nordvpn.com/hc/en-us/articles/19685514639633-How-to-find-your-service-credentials-for-manual-NordVPN-setup" target="_blank" rel="noopener">Find service credentials ↗</a></li>
 <li><h3>Start the session</h3><p>Choose <strong>Start media apps</strong>. Docker fetches missing software over the Mac connection. Initial service setup runs offline. Wait for <strong>Running</strong> and <strong>Download apps · Protected</strong>. The separate connection uses Canada.</p></li>
 <li><h3>Finish service setup</h3><p>Set local logins in Radarr, Sonarr and Prowlarr when asked. Use <strong>Search sources</strong> to add sources you have rights to use. Use <strong>Subtitles</strong> to add providers. Embedded English subtitles are enabled by default. Availability varies by title.</p></li>
-<li><h3>Point Plex at the new folders</h3><p>Choose <strong>Media folders</strong>. In Plex Media Server, add the Movies and TV Shows subfolders as separate libraries. Choose English and Always enabled in your Plex subtitle preferences. Connect your own Watchlist in each media manager if desired.</p></li></ol>
+<li><h3>Point Plex at the new folders</h3><p>Choose <strong>Media folders</strong>. In Plex Media Server, add the Movies and TV Shows subfolders as separate libraries. Choose English and Always enabled in your Plex subtitle preferences. Leave automatic watchlist imports off. They can skip the review panel.</p></li></ol>
 <h2>Daily controls</h2>
-<dl><dt>Download from the Plex window</dt><dd>Launch Pastafarian Play or choose Open Plex. Click <strong>↓ Download</strong> on a title page. A unique movie and year match starts a search for a release immediately. For shows, choose a season. If the button is missing, open Downloads and type a title.</dd>
+<dl><dt>Review one request</dt><dd>Choose <strong>Open Plex</strong>, then <strong>Downloads</strong> in the app toolbar. Search by title. Review the year and one movie or season. Only confirm if you can download and share it from all configured sources, including later episodes and upgrades. Choose <strong>Cancel</strong> if unsure.</dd>
 <dt>View activity</dt><dd>Downloads shows progress, episode numbers and session controls. Imported means the media manager has the file. Plex may still need to scan the library. These controls only appear in the Mac app.</dd>
-<dt>Add a movie or show manually</dt><dd>Use the 4K first profile for a 1080p fallback. Choose /movies or /tv as the root folder. New installs limit movies to 100 GiB and TV releases to 20 GiB.</dd>
+<dt>Service controls</dt><dd>Requests made in other apps do not go through this review. New installs limit movies to 100 GiB and TV releases to 20 GiB.</dd>
 <dt>Downloads</dt><dd>Review the Transmission queue. A zero ratio limit requests a stop at completion. Uploads can occur during transfers.</dd>
 <dt>Stop media apps</dt><dd>Wait for Stopped before quitting, sleeping or removing the app. The queue stays on disk. Plex playback is independent.</dd></dl>
 <section><h3>Privacy and troubleshooting</h3>

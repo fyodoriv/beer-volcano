@@ -38,7 +38,6 @@ jobs:
           python3 tests/test_delivery.py
           python3 tests/test_requests.py
           for f in scripts/*.sh; do bash -n "$f"; done
-          node --check resources/title.js
 
   mac:
     name: Apple silicon build

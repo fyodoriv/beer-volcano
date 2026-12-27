@@ -57,3 +57,5 @@ Success — Zero changes to Plex pages, zero writes without deliberate authoriza
 Pivot — Keep publication on hold if one unconfirmed write or one injected script remains. Permission is a user declaration. The app cannot independently determine legal rights.
 
 Anchor — Canada Copyright Act section 27(2.3)–(2.4), https://laws-lois.justice.gc.ca/eng/acts/C-42/section-27.html and Plex Terms of Service, https://www.plex.tv/about/privacy-legal/plex-terms-of-service/
+
+Local result — The original handler failed the new permission tests. The revised app and extracted ZIP passed with zero injected scripts, zero requests on cancellation, an expired review or a synthetic confirmation, and one request on approval. Ten request tests, four delivery tests and the offline Docker and WebKit checks passed. These tests use fixtures. They do not establish rights to third-party media.

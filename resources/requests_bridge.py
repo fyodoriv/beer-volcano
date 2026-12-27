@@ -73,19 +73,6 @@ def search(api, kind, term):
     return result
 
 
-def direct_match(matches, term, year, partial):
-    # A title-page click can only add one exact movie. Search alone never writes.
-    if partial or type(year) is not int or not 1888 <= year <= 2200:
-        return None
-    candidates = [x for x in matches if x["title"].casefold()==term.casefold()
-                  and x["year"] in (year,0)]
-    if len(candidates)==1:
-        item = candidates[0]
-        if item["kind"]=="movie" and item["year"]==year and not item.get("state"):
-            return item
-    return None
-
-
 def season_scope(scope):
     if scope=="all":
         return None
@@ -126,15 +113,24 @@ def submit(api, msg):
     media_id = msg["id"]
     if kind not in ("movie","show") or type(media_id) is not int or not 0 < media_id < 2**31:
         raise ValueError()
+    if msg.get("rightsConfirmed") is not True or "automatic" in msg:
+        raise ValueError()
     is_movie = kind == "movie"
+    if is_movie:
+        if msg.get("scope","") != "":
+            raise ValueError()
+    else:
+        number = season_scope(msg.get("scope"))
+        if number is None:
+            raise ValueError()
     path, provider = ("movie","tmdb") if is_movie else ("series","tvdb")
     identity = provider+"Id"
     existing = api(kind,path+"?"+identity+"="+str(media_id))
     current = next((x for x in existing if x.get(identity)==media_id),None)
     if current:
         if not is_movie and msg.get("extend") is True:
-            season = season_scope(msg.get("scope"))
-            if season is None or any(info(current,kind)[k] != msg.get(k) for k in ("title","year")):
+            season = number
+            if any(info(current,kind)[k] != msg.get(k) for k in ("title","year")):
                 raise ValueError()
             target = next(x for x in current["seasons"] if x["seasonNumber"]==season)
             if not target.get("monitored") and current.get("monitored"):
@@ -156,16 +152,14 @@ def submit(api, msg):
     if is_movie:
         match.update(minimumAvailability="released",addOptions=dict(searchForMovie=True))
     else:
-        scope = msg.get("scope")
-        number = season_scope(scope)
-        if number is not None and not any(s["seasonNumber"]==number for s in match.get("seasons",[])):
+        if not any(s["seasonNumber"]==number for s in match.get("seasons",[])):
             raise ValueError()
-        monitor = "all" if number is None else "firstSeason" if number==1 else "skip"
-        match.update(seasonFolder=True,monitorNewItems="all" if number is None else "none",
+        monitor = "firstSeason" if number==1 else "skip"
+        match.update(seasonFolder=True,monitorNewItems="none",
                      addOptions=dict(monitor=monitor,searchForMissingEpisodes=True))
         for season in match.get("seasons",[]):
             n = season["seasonNumber"]
-            season["monitored"] = n>0 and (number is None or number==n)
+            season["monitored"] = number==n
     result = api(kind,path,match)
     if not result.get("id"):
         raise ValueError()
@@ -202,8 +196,7 @@ def dispatch(api, msg):
         if failures==2:
             raise ValueError()
         results.sort(key=lambda r:(r["title"].casefold()!=term.casefold(), r["year"]!=msg.get("year")))
-        direct = direct_match(results,term,msg.get("year"),failures) if msg.get("fromTitle") else None
-        return dict(results=results[:12],partial=bool(failures),direct=direct)
+        return dict(results=results[:12],partial=bool(failures))
 
 
 if __name__=="__main__":

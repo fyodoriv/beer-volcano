@@ -47,7 +47,7 @@ final class PlexMenu: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
         panel.performClose(nil)
         let alert=NSAlert()
         alert.messageText="Connect the download apps"
-        alert.informativeText="Use the service credentials under Nord Account → Manual setup. Both are saved in private files on this Mac. Media goes in Movies → Pastafarian Play. Downloads stay off until you press Start."
+        alert.informativeText="Use the service credentials under Nord Account → Manual setup. Both are saved in private files on this Mac. Media goes in Movies → Pastafarian Play. Starting may resume saved transfers and uploads. Only use sources that permit both."
         let user=NSSecureTextField(), password=NSSecureTextField()
         user.placeholderString="Service username"
         password.placeholderString="Service password"

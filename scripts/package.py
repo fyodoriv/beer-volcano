@@ -19,12 +19,12 @@ dist.mkdir(exist_ok=True)
 files = {"Info.plist", "MacOS/PastafarianPlay", "_CodeSignature/CodeResources"}
 files |= {"Resources/" + name for name in (
     "PastafarianPlay.icns", "panel.html", "Guide.html", "images.json", "setup.py",
-    "Requests.html", "title.js", "requests_bridge.py",
+    "Requests.html", "requests_bridge.py",
     "SwitchOff.png", "SwitchOn.png", "SwitchOff@2x.png", "SwitchOn@2x.png")}
 assert app.name == "Pastafarian Play.app" and not app.is_symlink()
 assert {str(p.relative_to(app / "Contents")) for p in app.rglob("*") if p.is_file()} == files
 assert all(not p.is_symlink() for p in app.rglob("*"))
-for resource in ("panel.html", "images.json", "setup.py", "Requests.html", "title.js", "requests_bridge.py", "Guide.html"):
+for resource in ("panel.html", "images.json", "setup.py", "Requests.html", "requests_bridge.py", "Guide.html"):
     data=(app / "Contents/Resources" / resource).read_bytes()
     if resource=="images.json":
         assert json.loads(data)==pins()

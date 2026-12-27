@@ -10,7 +10,7 @@ if not __debug__:
 
 root = Path(__file__).resolve().parents[1]
 allowed = {
-    "app/PlexWindow.swift", "resources/Requests.html", "resources/title.js", "resources/requests_bridge.py", "tests/test_requests.py",
+    "app/PlexWindow.swift", "resources/Requests.html", "resources/requests_bridge.py", "tests/test_requests.py",
     ".gitignore", "AGENTS.md", "Agentfile.yaml", "CONTRIBUTING.md", "INSTALL.md",
     "PLAN.md", "README.md", "app/Info.plist", "app/Session.swift", "app/main.swift",
     "art/Menu.svg", "art/PastafarianPlay.png", "commands/pastafarian-play.md",

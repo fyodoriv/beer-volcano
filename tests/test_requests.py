@@ -25,7 +25,7 @@ class Requests(unittest.TestCase):
         self.assertEqual(len(result["results"]),2)
         self.assertFalse(self.calls)
     def test_movie(self):
-        msg=dict(action="add",id=9,title="Sample",year=1990,kind="movie")
+        msg=dict(action="add",rightsConfirmed=True,id=9,title="Sample",year=1990,kind="movie")
         bridge.dispatch(self.fake,msg)
         self.assertEqual(self.calls[0]["qualityProfileId"],2)
         self.assertTrue(self.calls[0]["addOptions"]["searchForMovie"])
@@ -33,29 +33,23 @@ class Requests(unittest.TestCase):
         bridge.dispatch(self.fake,msg)
         self.assertEqual(len(self.calls),1)
     def test_series(self):
-        msg=dict(action="add",id=7,title="Sample",year=1990,kind="show")
+        msg=dict(action="add",rightsConfirmed=True,id=7,title="Sample",year=1990,kind="show")
         for invalid in [msg,dict(msg,year=1991,scope="all"),dict(msg,id=-1,scope="all")]:
             with self.assertRaises(ValueError):bridge.dispatch(self.fake,invalid)
         self.assertFalse(self.calls)
         bridge.dispatch(self.fake,dict(msg,scope="firstSeason"))
         self.assertEqual([x["monitored"] for x in self.calls[-1]["seasons"]],[False,True,False])
-    def test_direct_download_requires_unique_title_and_year(self):
-        movie=dict(title="Sample",year=1990,kind="movie",id=9)
-        for matches,term,year,partial,expected in [
-            ([movie],"Sample",1990,False,movie),
-            ([movie],"Sample",1991,False,None),
-            ([movie],"Sample",0,False,None),
-            ([movie],"Different",1990,False,None),
-            ([movie],"Sample",1990,True,None),
-            ([movie,dict(movie,id=8)],"Sample",1990,False,None),
-            ([movie,dict(movie,kind="show")],"Sample",1990,False,None),
-            ([dict(movie,state="Imported")],"Sample",1990,False,None),
-            ([dict(movie,kind="show")],"Sample",1990,False,None)]:
-            self.assertEqual(bridge.direct_match(matches,term,year,partial),expected)
+    def test_permission_required_for_each_movie_or_season(self):
+        for kind,media_id,scope in [("movie",9,""), ("show",7,"season:2")]:
+            msg=dict(action="add",kind=kind,id=media_id,title="Sample",year=1990,scope=scope)
+            for extra in [{},{"rightsConfirmed":False},{"rightsConfirmed":"true"},{"rightsConfirmed":1},
+                          {"rightsConfirmed":True,"automatic":True},{"rightsConfirmed":True,"scope":"all"}]:
+                with self.subTest(kind=kind,extra=extra):
+                    with self.assertRaises(ValueError):bridge.dispatch(self.fake,{**msg,**extra})
         self.assertFalse(self.calls)
 
     def test_single_season(self):
-        msg=dict(action="add",id=7,title="Sample",year=1990,kind="show")
+        msg=dict(action="add",rightsConfirmed=True,id=7,title="Sample",year=1990,kind="show")
         with self.assertRaises(ValueError):bridge.dispatch(self.fake,dict(msg,scope="season:9"))
         bridge.dispatch(self.fake,dict(msg,scope="season:2"))
         self.assertEqual([s["monitored"] for s in self.calls[-1]["seasons"]],[False,False,True])
@@ -76,11 +70,11 @@ class Requests(unittest.TestCase):
             if kind=="show":raise TimeoutError()
             return self.fake(kind,path)
         msg=dict(action="search",term="Sample",year=1990)
-        self.assertIsNone(bridge.dispatch(lookup,msg)["direct"])
+        self.assertNotIn("direct",bridge.dispatch(lookup,msg))
         msg["fromTitle"]=True
-        self.assertEqual(bridge.dispatch(lookup,msg)["direct"]["id"],9)
-        self.assertIsNone(bridge.dispatch(partial,msg)["direct"])
-        self.assertIsNone(bridge.dispatch(self.fake,msg)["direct"])
+        self.assertNotIn("direct",bridge.dispatch(lookup,msg))
+        self.assertNotIn("direct",bridge.dispatch(partial,msg))
+        self.assertNotIn("direct",bridge.dispatch(self.fake,msg))
         self.assertFalse(self.calls)
 
     def test_existing_show_extension_targets_one_unmonitored_season(self):
@@ -90,7 +84,7 @@ class Requests(unittest.TestCase):
             if not body:return [show]
             self.calls.append((path,method,body))
             return {}
-        msg=dict(action="add",id=7,title="Sample",year=1990,kind="show",scope="season:2",extend=True)
+        msg=dict(action="add",rightsConfirmed=True,id=7,title="Sample",year=1990,kind="show",scope="season:2",extend=True)
         bridge.dispatch(existing,msg)
         bridge.dispatch(existing,msg)
         self.assertEqual(len(self.calls),2)

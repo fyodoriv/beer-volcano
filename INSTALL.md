@@ -54,10 +54,12 @@ When updating, stop the media apps and quit the menu before replacing the app. K
 
 ## First session
 
+Read the [authorized-use rules](README.md#before-you-request-anything). Leave services stopped if the existing queue, monitored releases or sources may include material you cannot download and share. Do not connect automatic watchlist imports. They can submit requests outside the confirmation panel.
+
 1. Choose **Pastafarian → Set up NordVPN** in the menu bar. Paste the service username and password into the native fields. Never share either value in a chat, issue, log or command.
 2. Click **Start media apps**. The initial image downloads can take several minutes. Wait for **Running** and **Download apps · Protected**. The Mac VPN is controlled separately.
 3. Open **Guide** in the menu. Follow its steps to set local logins, add authorized sources and subtitle providers, and point Plex at the Movies and TV Shows folders inside **Movies → Pastafarian Play**.
-4. Use **Open Plex** to sign in. Select **Downloads** to check activity. Click **Download** on a movie page only when ready to add it. The normal browser player remains available through **Open in Browser**.
+4. Use **Open Plex** to sign in. Select **Downloads** to check activity. Search inside this panel. Review one movie or season and confirm your permission to download and share it. Choose **Cancel** if unsure. The normal browser player remains available through **Open in Browser**.
 
 ## Verify a build
 
@@ -67,7 +69,7 @@ Run `bash scripts/doctor.sh` for a quick check. For the full gate, use a full Gi
 bash scripts/check.sh
 ~~~
 
-If your development machine uses heavy-run, run `heavy-run --browser bash scripts/check.sh` instead. The gate uses empty test data and an isolated network. It checks the app, title action, queue UI, icon sizes and ZIP contents. Find the resulting archive in `dist/`.
+If your development machine uses heavy-run, run `heavy-run --browser bash scripts/check.sh` instead. The gate uses empty test data and an isolated network. It checks the app, permission and cancellation controls, queue UI, icon sizes and ZIP contents. Find the resulting archive in `dist/`.
 
 ## Optional agent setup
 
