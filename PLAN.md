@@ -31,3 +31,15 @@ Success — One click for a unique movie title with a matching year during a ver
 Anchor — Installed Plex Web 4.162.1 primary title layout and https://support.plex.tv/articles/downloads-overview/
 
 Result — Version 0.4.0 passed all ten request tests and the packaged WebKit and offline startup checks. In an isolated browser test, one trusted click submitted one exact movie request and showed progress. Navigation cancelled a pending match. Season selection, synthetic click rejection and the stopped-session guard passed. Live submission from a signed-in Plex account remains untested.
+
+## 2026-12-27 · One application name
+
+**Hypothesis** — A single Beer Volcano identity lets users recognize the same download, app and setup command. Earlier builds used different labels across these surfaces.
+
+**Measurement** — Run `python3 tests/privacy.py` and `heavy-run --browser bash scripts/check.sh`. Check tracked names and text, the bundle, the extracted archive and the setup command.
+
+**Success** — One app name, one matching bundle ID, zero retired labels in the current tree and zero failed offline checks.
+
+**Pivot** — Hold the affected build on one inconsistent name, one overwritten settings folder or one failed check.
+
+**Anchor** — [Apple bundle identifiers](https://developer.apple.com/documentation/bundleresources/information-property-list/cfbundleidentifier).
