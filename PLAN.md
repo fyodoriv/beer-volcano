@@ -87,3 +87,11 @@ Pivot — Do not publish if the original library is lost, the guide contacts an 
 Anchor — https://www.spaghettimonster.org/about/ and the app’s existing Guide action.
 
 Local result — Noodly Play passed the fresh and legacy folder checks, WebKit controls, isolated service setup and extracted ZIP verification. The local invitation editor rejected blank input and exported the expected text with zero external requests in four browser checks. The menu action list stayed unchanged.
+
+## 2026-12-27 • One agent setup command
+
+Hypothesis — One request to an agent can guide a fresh user to the native setup dialog, then return a short status on repeat use.
+Measurement — Run python3 tests/test_onboarding.py and heavy-run --browser bash scripts/check.sh. Exercise missing tools, a fresh build, an installed copy, an earlier installation, conflicts and repeated setup using isolated fixtures.
+Success — One agent entry point. Zero rebuilds on repeat setup. Zero automatic transfer starts, credential requests in chat, replaced installs or automatic permission confirmations. The source archive includes the skill.
+Pivot — Withhold the change on a failed offline or privacy gate, a duplicate install or an unverified app launch.
+Anchor — INSTALL.md, app/Session.swift and the existing menu registry.
