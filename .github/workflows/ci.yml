@@ -71,7 +71,11 @@ jobs:
           set -euo pipefail
           python3 scripts/pins.py > "$RUNNER_TEMP/images.json"
           for ref in $(jq -r '.[]' "$RUNNER_TEMP/images.json"); do
-            docker pull --quiet --platform linux/arm64 "$ref"
+            for delay in 5 15 45 0; do
+              if docker pull --quiet --platform linux/arm64 "$ref"; then break; fi
+              if [[ "$delay" == 0 ]]; then exit 1; fi
+              sleep "$delay"
+            done
             test "$(docker image inspect "$ref" --format '{{.Architecture}}')" = arm64
           done
           docker run --rm --pull never --network none --cap-drop ALL --read-only \

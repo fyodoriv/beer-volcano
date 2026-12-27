@@ -38,6 +38,28 @@ class Delivery(unittest.TestCase):
             self.assertRegex(action, r"^actions/(checkout|attest)@[0-9a-f]{40}$")
         self.assertEqual(workflow.count("actions/checkout@"), workflow.count("persist-credentials: false"))
 
+    def test_image_pull_retries(self):
+        workflow = (ROOT / ".github/workflows/ci.yml").read_text()
+        commands = workflow.split("for ref in ", 1)[1].split("; do\n", 1)[1].split("\n          done", 1)[0]
+        # Simulate registry rate limits. This shell never calls a real registry.
+        fixture = """
+set -euo pipefail
+ref=fixture
+attempts=0
+sleep() { true; }
+docker() {
+  if [[ $1 == pull ]]; then
+    attempts=$((attempts+1))
+    if ((attempts <= limit)); then echo toomanyrequests >&2; return 1; fi
+  elif [[ $1 == image ]]; then echo arm64
+  else return 1; fi
+}
+"""
+        for failures, expected in [(0, 0), (2, 0), (10, 1)]:
+            result = subprocess.run(["bash", "-c", fixture + commands], timeout=3, capture_output=True,
+                                    env={"limit": str(failures)})
+            self.assertEqual(result.returncode, expected, result.stderr)
+
     def test_verification(self):
         for fault in ("checksum", "commit", "path", "attestation", "asset", "none"):
             with self.subTest(fault=fault), tempfile.TemporaryDirectory() as tmp:
