@@ -43,3 +43,15 @@ Result — Version 0.4.0 passed all ten request tests and the packaged WebKit an
 **Pivot** — Hold the affected build on one inconsistent name, one overwritten settings folder or one failed check.
 
 **Anchor** — [Apple bundle identifiers](https://developer.apple.com/documentation/bundleresources/information-property-list/cfbundleidentifier).
+
+## 2026-12-27 · One-step setup
+
+**Hypothesis** — One command in the source folder and a four-word request to an agent can use the same installer. A second invocation should reuse the first installation.
+
+**Measurement** — Run `python3 tests/test_onboarding.py` and `heavy-run --browser bash scripts/check.sh`. Exercise a fresh test home, an existing session, duplicate installs and missing prerequisites.
+
+**Success** — One executable command, one sentence, one build for two fresh setup runs, zero replaced shortcuts and zero transfer actions.
+
+**Pivot** — Hold delivery if setup starts a transfer, replaces an installation, exposes a credential or requires another build command.
+
+**Anchor** — The owner asked for a short Terminal command and one short sentence for agents. The existing setup guide keeps service credentials in the native Mac dialog.
