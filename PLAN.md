@@ -73,3 +73,15 @@ Pivot — Remove an unverified image or claim. Hold the About link until the doc
 Anchor — The installation script, the packaged menu and request panel, and https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-readmes
 
 Local result — A clean checkout built successfully and passed the doctor and signature checks. The README checker went from six findings to zero. The offline gate passed, including the three fixture screenshots and the saved request counts. Negative checks rejected missing pages, missing headings, changed counts and EXIF metadata. The running app and the installation scripts were unchanged.
+
+## 2026-12-27 • Independent groups and product naming
+
+Hypothesis — A name inspired by the Flying Spaghetti Monster and a local invitation in the existing guide can help independent groups organize without a membership service or a new daily workflow.
+
+Measurement — Run `heavy-run --browser bash scripts/check.sh`, replay the offline guide in a clean browser context, compare a downloaded invitation to synthetic input, and verify the public branch and screenshot. Check fresh and legacy data roots with temporary folders.
+
+Success — One consistent public name in app, command, docs and release asset. Zero changes to existing media or credentials. Zero new daily menu actions. One usable invitation with no network requests, central directory, account or automatic sharing.
+
+Pivot — Do not publish if the original library is lost, the guide contacts an external service by itself or the app requires community participation. Keep the repository address and bundle identifier stable by default.
+
+Anchor — https://www.spaghettimonster.org/about/ and the app’s existing Guide action.
