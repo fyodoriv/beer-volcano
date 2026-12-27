@@ -7,6 +7,7 @@ import subprocess
 
 root = Path(__file__).resolve().parents[1]
 allowed = {
+    ".github/workflows/ci.yml", "scripts/history.sh",
     "app/PlexWindow.swift", "resources/Requests.html", "resources/title.js", "resources/requests_bridge.py", "tests/test_requests.py",
     ".gitignore", "AGENTS.md", "Agentfile.yaml", "CONTRIBUTING.md", "INSTALL.md",
     "PLAN.md", "README.md", "app/Info.plist", "app/Session.swift", "app/main.swift",
