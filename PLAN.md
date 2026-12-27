@@ -59,3 +59,15 @@ Pivot — Keep publication on hold if one unconfirmed write or one injected scri
 Anchor — Canada Copyright Act section 27(2.3)–(2.4), https://laws-lois.justice.gc.ca/eng/acts/C-42/section-27.html and Plex Terms of Service, https://www.plex.tv/about/privacy-legal/plex-terms-of-service/
 
 Local result — The original handler failed the new permission tests. The revised app and extracted ZIP passed with zero injected scripts, zero requests on cancellation, an expired review or a synthetic confirmation, and one request on approval. Ten request tests, four delivery tests and the offline Docker and WebKit checks passed. These tests use fixtures. They do not establish rights to third-party media.
+
+## 2026-12-27 • Preview documentation and screenshots
+
+Hypothesis — A visible source preview, three illustrated tasks and a tested installation path will help readers try the public app without looking for an unpublished release or opening a live transfer.
+
+Measurement — Run the README checker, validate local links and PNGs, build a clean checkout with `bash scripts/setup.sh`, then check the published branch and repository description through GitHub.
+
+Success — Three real WebKit views with fixture data, zero private records, zero broken local links and one successful clean build. The first-run path must work with zero published releases.
+
+Pivot — Remove an unverified image or claim. Hold the About link until the documented preview and screenshots are reachable. Keep the protected branch and the release draft unchanged.
+
+Anchor — The installation script, the packaged menu and request panel, and https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-readmes
