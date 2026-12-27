@@ -30,6 +30,23 @@ class Onboarding(unittest.TestCase):
         change.start()
         self.addCleanup(change.stop)
 
+    def test_short_command(self):
+        # Launch exactly the command in the README, even in a path with spaces.
+        import os
+        command=ROOT/"setup"
+        self.assertTrue(os.access(command,os.X_OK))
+        shutil.copy(command,self.source/"setup")
+        scripts=self.source/"scripts"
+        scripts.mkdir()
+        (scripts/"agent.py").write_text(
+            "import sys; assert sys.argv[1:]==['setup','--human']; print('Ready.')")
+        check=subprocess.run(["./setup"],cwd=self.source,capture_output=True,text=True)
+        self.assertEqual((check.returncode,check.stdout.strip()),(0,"Ready."))
+        bad=subprocess.run(["./setup","start"],cwd=self.source,capture_output=True,text=True)
+        self.assertNotEqual(bad.returncode,0)
+        self.assertNotIn("Ready.",bad.stdout)
+        self.assertIn("Set up Beer Volcano.",(ROOT/"README.md").read_text())
+
     def test_earlier_install_prevents_second_setup(self):
         for location in (self.system,self.home/"Applications"):
             with tempfile.TemporaryDirectory(dir=location.parent) as tmp:

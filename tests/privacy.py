@@ -15,7 +15,7 @@ allowed = {
     "PLAN.md", "README.md", "app/Info.plist", "app/Session.swift", "app/main.swift",
     "art/Menu.svg", "art/BeerVolcano.svg", "art/BeerVolcano.png", "commands/beer-volcano.md",
     "resources/Guide.html", "resources/Dockerfile", "resources/panel.html", "resources/setup.py",
-    "scripts/agent.py", "tests/test_onboarding.py", "skills/beer-volcano/SKILL.md",
+    "setup", "scripts/agent.py", "tests/test_onboarding.py", "skills/beer-volcano/SKILL.md",
     "scripts/build.sh", "scripts/check.sh", "scripts/doctor.sh", "scripts/icons.py",
     "scripts/offline.sh", "scripts/package.py", "scripts/setup.sh", "tests/main.swift",
     "tests/privacy.py", ".github/dependabot.yml", ".github/workflows/ci.yml",

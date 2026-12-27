@@ -45,7 +45,7 @@ def validate(app):
         raise Problem("Check the existing application. It was left unchanged.")
     info=plistlib.loads((app/"Contents/Info.plist").read_bytes())
     if info.get("CFBundleIdentifier")!="dev.fyodoriv.BeerVolcano" or info.get("CFBundleExecutable")!="BeerVolcano":
-        raise Problem("Another app uses this name. Existing files were preserved.")
+        raise Problem("Another edition or app is installed. Use its existing setup. No files were replaced.")
     run("/usr/bin/codesign","--verify","--strict","--deep",str(app))
 
 
@@ -116,7 +116,7 @@ def guide(mode):
     state["next"]={
         "setup":"Enter service credentials in Set up NordVPN on the Mac. Choose Save setup. Leave transfers off.",
         "off":"Ready. Open Plex for playback. Transfers stay off until requested.",
-        "on":"Existing protected session. Keep the menu open."
+        "on":"Beer Volcano is ready. Your protected session is unchanged."
     }[progress]
     return state
 
@@ -125,11 +125,18 @@ if __name__=="__main__":
     os.umask(0o077)
     cli=argparse.ArgumentParser()
     cli.add_argument("mode",nargs="?",default="check",choices=("check","setup","open"))
+    cli.add_argument("--human",action="store_true",help="Show the next step in plain text.")
+    args=cli.parse_args()
     try:
-        result=guide(cli.parse_args().mode)
+        result=guide(args.mode)
     except Problem as error:
         result={"state":"blocked","next":str(error)}
     except (OSError,KeyError,ValueError,subprocess.SubprocessError,plistlib.InvalidFileException):
         result={"state":"blocked","next":"Check the app signature, Docker Desktop and menu status. See INSTALL.md."}
-    print(json.dumps(result))
+    if args.human:
+        if result.get("preserved"):
+            print(result["preserved"])
+        print(result["next"])
+    else:
+        print(json.dumps(result))
     sys.exit(1 if result["state"]=="blocked" else 0)

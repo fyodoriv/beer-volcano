@@ -10,28 +10,23 @@ Start or stop transfers from the menu bar without changing the VPN connection fo
 <p align="center"><b>0.5.0 source preview</b> · Apple silicon · macOS 13 or later<br>
 <a href="INSTALL.md">Install</a> · <a href="#use-cases">Screenshots</a> · <a href="INSTALL.md#troubleshooting">Troubleshooting</a> · <a href="SECURITY.md">Security</a></p>
 
-**Before you start** — You need Docker Desktop, a local Plex Media Server and a NordVPN subscription. [Get the preview source and build tools](INSTALL.md#build-the-preview). There is no prebuilt app.
-
-Named for the beer volcano in the [Church of the Flying Spaghetti Monster](https://www.spaghettimonster.org/)’s account of the afterlife. This independent project has no official affiliation.
-
 ## Start with your agent
 
-Paste this into Claude Code or Codex on your Mac.
+[Download the source](https://github.com/fyodoriv/beer-volcano/archive/refs/heads/feature/authorized-media.zip). In the extracted folder, tell Claude Code or Codex one thing.
 
-```text
-Set up Beer Volcano from https://github.com/fyodoriv/beer-volcano/tree/feature/authorized-media
-using skills/beer-volcano/SKILL.md. Leave transfers off.
+> Set up Beer Volcano.
+
+Or run this command in Terminal from that folder.
+
+```sh
+./setup
 ```
 
-The [setup skill](skills/beer-volcano/SKILL.md) checks this Mac, builds a missing app and opens the NordVPN dialog. Enter service credentials **only in the Mac dialog**. The agent never needs them. Keep the checkout for future sessions.
+The [setup helper](skills/beer-volcano/SKILL.md) runs the doctor, installs the app if needed and opens **Set up NordVPN** on first use. Enter your service credentials only in the Mac dialog. Setup leaves transfers off and preserves an existing session.
 
-After setup, use **/beer-volcano** in Claude Code or **$beer-volcano** in Codex. Try “open Plex”, “check my connection” or “help me add a season”. Starting transfers always takes a separate request.
+[Requirements and first run](INSTALL.md) · [Troubleshooting](INSTALL.md#troubleshooting)
 
-For a manual build, run this in the project folder.
-
-```bash
-bash scripts/setup.sh  # Builds the app and runs scripts/doctor.sh
-```
+Named for the beer volcano in the [Church of the Flying Spaghetti Monster](https://www.spaghettimonster.org/)’s account of the afterlife. This independent project has no official affiliation.
 
 ## Use cases
 

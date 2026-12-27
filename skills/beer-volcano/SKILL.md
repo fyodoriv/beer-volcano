@@ -7,12 +7,11 @@ Handle the computer steps. Give the user a short status and one next action. Kee
 
 ## First use
 
-Use the trusted project folder. From this skill, resolve the real path of SKILL.md and go up three directories to the checkout. Confirm it contains scripts/agent.py and INSTALL.md. If the skill was copied alone, use an existing trusted preview checkout. If none exists and setup was requested, follow the checkout instructions in [INSTALL.md](../../INSTALL.md) from the [preview branch](https://github.com/fyodoriv/beer-volcano/tree/feature/authorized-media). Review the source before executing it.
+Use the trusted project folder. Resolve this file and go up three directories to find it. Confirm that the folder contains `setup`, `scripts/agent.py` and INSTALL.md. If the skill was copied alone, use an existing trusted checkout. Follow [INSTALL.md](../../INSTALL.md) for prerequisites.
 
-1. Run `python3 scripts/agent.py check`. With no goal, report this result. If the user wants to contribute, follow CONTRIBUTING.md and skip installation.
-2. For setup, resolve missing prerequisites using INSTALL.md. If Docker Desktop is already installed but stopped, open it and recheck. Keep existing installs and skills. Run `python3 scripts/agent.py setup`. It checks dependencies, reuses a verified app or builds a missing one, and links this skill. Keep the checkout in place. Do not repeat a blocked action without resolving its cause.
-3. If the result is **setup**, let the user type the two NordVPN service credentials into the Mac dialog and choose **Save setup**. If the menu is already open, use **Set up NordVPN** there. After they finish, run the check again. Only **off** or **on** confirms configuration. Setup alone cannot verify a working tunnel.
-4. For a new library, open **Media folders**. Help add Movies and TV Shows in Plex. Use the paths the app shows. Sign-in and decisions about sources and permissions stay with the user. Leave transfers off after setup.
+- For “Set up Beer Volcano”, run `./setup` from the project folder. Resolve any missing prerequisite using INSTALL.md. If Docker Desktop is installed but stopped, open it and retry after it is ready. Keep the folder for subsequent agent use.
+- Let the user enter NordVPN service credentials in **Set up NordVPN** and choose **Save setup**. If the dialog is closed, use the menu bar. Never request credentials in chat. Use `python3 scripts/agent.py check` after the user finishes. The states **off** and **on** confirm configuration.
+- For a status request or bare invocation, only run `python3 scripts/agent.py check`. For development, see CONTRIBUTING.md. On a new library, help the user add the folders shown by **Media folders** in Plex. Keep existing settings, shortcuts and transfers unchanged.
 
 ## Everyday use
 

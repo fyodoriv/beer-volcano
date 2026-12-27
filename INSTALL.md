@@ -6,7 +6,7 @@ This guide covers the **0.5.0 source preview**. The default branch may show an o
 
 ## Set up with an agent
 
-Use the [one-step prompt](README.md#start-with-your-agent). In an existing checkout, ask the agent to follow [the setup skill](skills/beer-volcano/SKILL.md). If you prefer a terminal, run `python3 scripts/agent.py setup` in the trusted preview folder.
+In the extracted source folder, tell your agent **Set up Beer Volcano.** The [skill](skills/beer-volcano/SKILL.md) handles the rest. For Terminal, use the command under [Build the preview](#build-the-preview).
 
 The helper runs the doctor, checks for Plex Media Server, reuses an existing app or installs a new local build in your Applications folder. It preserves existing agent shortcuts and links the skill for Claude Code and Codex. Leave the project folder in place. Start a new agent session if the command is missing. Use `/beer-volcano` in Claude Code or `$beer-volcano` in Codex to check status.
 
@@ -21,26 +21,13 @@ Use a trusted Apple silicon Mac with macOS 13 or later. Choose a version of each
 3. Install [Plex Media Server](https://www.plex.tv/media-server-downloads/) on this Mac. Check that [local Plex Web](http://127.0.0.1:32400/web/) opens.
 4. Have a NordVPN subscription and [manual setup service credentials](https://support.nordvpn.com/hc/en-us/articles/19685514639633-How-to-find-your-service-credentials-for-manual-NordVPN-setup). Keep them out of chat and Terminal.
 
-For a first checkout, run these commands from a folder where you keep projects.
+[Download the preview source](https://github.com/fyodoriv/beer-volcano/archive/refs/heads/feature/authorized-media.zip). Open the extracted folder, review the source and run this command there.
 
-```bash
-git clone --branch feature/authorized-media https://github.com/fyodoriv/beer-volcano.git
-cd beer-volcano
+```sh
+./setup
 ```
 
-This branch can change. Review the source before building. If you already have the preview, start here from the project folder.
-
-```bash
-bash scripts/setup.sh
-```
-
-Wait for **PASS Mac, Docker Desktop socket and build tools**. The build checks use fictional data. They do not start your media services or verify a real VPN connection.
-
-```bash
-open "$(cat build/latest)"
-```
-
-The menu bar icon opens the controls. To keep the app, quit it while stopped and move the built **Beer Volcano.app** to Applications. The build uses an ad hoc signature and has no Apple notarization. Keep macOS security protections enabled.
+The build checks use fictional data. Local builds use ad hoc signing and have no Apple notarization. Keep macOS security protections enabled.
 
 ### Upgrading an existing installation
 
@@ -142,7 +129,7 @@ bash scripts/update.sh
 
 The command checks the latest immutable release, the archive's GitHub provenance, its commit on the main workflow and its SHA-256 checksum. It extracts verified source into a new folder in Downloads. It never executes the download or changes your installed app. If verification fails, keep your current copy and check [security guidance](SECURITY.md).
 
-Review the changes and run the build commands below from the verified folder. The attached source ZIP is the verified asset. GitHub also generates separate, generic source archives.
+Review the changes and follow [Upgrading an existing installation](#upgrading-an-existing-installation). The attached source ZIP is the verified asset. GitHub also generates separate, generic source archives.
 
 ## Agent troubleshooting
 
