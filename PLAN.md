@@ -19,3 +19,13 @@
 The source tree includes only the app, its own artwork, documentation, packaging scripts and checks. The build creates a standalone Pastafarian Play bundle with a separate per-user storage directory.
 
 The Apple silicon build passed offline initialization with empty libraries, ten icon sizes, both menu states, request controls and the extracted ZIP test. Source and package privacy checks passed. The published branch can be checked with `git ls-remote https://github.com/fyodoriv/pastafarian-play.git refs/heads/main`.
+
+## 2026-12-27 • Download on a Mac Plex title page
+
+Hypothesis — One deliberate click on an unambiguous movie can submit it in the Mac Plex window and keep its progress visible. The previous selector missed some primary title layouts and the old UI required a second search confirmation for every title.
+
+Measurement — Run request tests and WebKit fixtures covering the current primary title layout, page changes, a stopped session, duplicate titles, partial search results, seasons and progress. Compare a read-only queue check before and after installation. Use isolated data for adds.
+
+Success — One click for a unique movie title with a matching year during a verified session. No automatic writes on navigation, ambiguous dates, partial lookups or a stopped session. Status updates on an eight-second interval. Keep all five live apps and the gateway intact. Pivot to a manual picker on uncertain matches.
+
+Anchor — Installed Plex Web 4.162.1 primary title layout and https://support.plex.tv/articles/downloads-overview/
