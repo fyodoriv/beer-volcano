@@ -31,3 +31,15 @@ Success — One click for a unique movie title with a matching year during a ver
 Anchor — Installed Plex Web 4.162.1 primary title layout and https://support.plex.tv/articles/downloads-overview/
 
 Result — Version 0.4.0 passed all ten request tests and the packaged WebKit and offline startup checks. In an isolated browser test, one trusted click submitted one exact movie request and showed progress. Navigation cancelled a pending match. Season selection, synthetic click rejection and the stopped-session guard passed. Live submission from a signed-in Plex account remains untested.
+
+## 2026-12-27 • Release integrity and updates
+
+Hypothesis — A protected default branch, versioned release workflow, explicit reuse terms and reviewed update proposals can prevent unchecked publication and make upgrades reproducible.
+
+Measurement — Run the local offline gate, the full-history privacy check and the repository CI workflow. Compare the release archive and attestation with the tested Git commit. Check branch and dependency settings through the GitHub API.
+
+Success — All known public refs pass history checks. Zero broad credentials in build jobs. Every main push runs privacy, app and package checks before publication. No release from pull requests. One verified release for the first passing main change. Updates preserve explicit start and VPN controls.
+
+Pivot — Stop publication on a failed gate, identity mismatch or missing provenance. Preserve existing history. Keep distribution source-only unless a different release format is approved.
+
+Anchor — GitHub Actions secure use reference, https://docs.github.com/en/actions/reference/security/secure-use
