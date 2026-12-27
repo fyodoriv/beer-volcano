@@ -97,3 +97,11 @@ Pivot — Withhold the change on a failed offline or privacy gate, a duplicate i
 Anchor — INSTALL.md, app/Session.swift and the existing menu registry.
 
 Result — Five onboarding scenarios, the skill validator and the full Mac gate passed. A temporary home received the real signed build and both skill links. Its action registry passed twice. The launch and account state in that test were simulated. No credentials were entered. Interactive agent clients and a live first connection still need user testing.
+
+## 2026-12-27 • Beer Volcano
+
+Hypothesis — Naming the app, menu, setup command and update artifacts Beer Volcano lets a user find the same product at each step without losing an existing installation.
+Measurement — Run `heavy-run --browser bash scripts/check.sh`. Check the app name, command, previous installation paths, package and agent setup. Render ten labelled icon concepts and verify that every full-size icon has the name and signature.
+Success — One app per Mac, 10 distinct concepts, zero duplicate installs, zero lost settings and zero failed required checks.
+Pivot — Hold rollout on any duplicate, changed data path for an existing setup, or failed verification. Keep stable installation identifiers and allow rollback.
+Anchor — The [Church of the Flying Spaghetti Monster](https://www.spaghettimonster.org/) describes a Beer Volcano in the afterlife. The app is independent of the Church.
