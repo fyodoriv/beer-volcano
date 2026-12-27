@@ -45,3 +45,15 @@ Pivot — Stop publication on a failed gate, identity mismatch or missing proven
 Anchor — GitHub Actions secure use reference, https://docs.github.com/en/actions/reference/security/secure-use
 
 Local result — Full-history and staged-file scans, the six image pins, offline Docker setup, WebKit checks and extracted app signature passed. The update test rejected five invalid fixtures and accepted one verified fixture. Hosted checks and release provenance are recorded in GitHub Actions for each main change.
+
+## 2026-12-27 • Authorized use in the public app
+
+Hypothesis — People can browse an unmodified Plex page and review permission for one movie or season before the companion sends a request. This removes the implicit link between seeing a title and having permission to copy it.
+
+Measurement — Run `python3 tests/test_requests.py` and `heavy-run --browser bash scripts/check.sh`. Use local fixtures to count writes on search, cancellation, missing permission, automatic submissions, whole-series requests and approved selections. Check the packaged browser for injected scripts.
+
+Success — Zero changes to Plex pages, zero writes without deliberate authorization, one request per approved selection and no monitoring of future seasons. Show the permission and upload warning before confirmation.
+
+Pivot — Keep publication on hold if one unconfirmed write or one injected script remains. Permission is a user declaration. The app cannot independently determine legal rights.
+
+Anchor — Canada Copyright Act section 27(2.3)–(2.4), https://laws-lois.justice.gc.ca/eng/acts/C-42/section-27.html and Plex Terms of Service, https://www.plex.tv/about/privacy-legal/plex-terms-of-service/
