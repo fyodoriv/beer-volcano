@@ -1,0 +1,129 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';script-src 'unsafe-inline'">
+<title>Requests</title>
+<style>
+:root{color-scheme:dark;--paper:#18191d;--card:#25262c;--text:#fcfcfc;--muted:#c6c7ce;--edge:#42434d;--gold:#ffbe52;--green:#79e1ba}
+@media(prefers-color-scheme:light){:root{color-scheme:light;--paper:#faf9f6;--card:#fff;--text:#202023;--muted:#555763;--edge:#cccdd1;--gold:#884306;--green:#11614b}}
+*{box-sizing:border-box}body{margin:0;padding:16px;background:var(--paper);color:var(--text);font:15px/1.4 -apple-system,sans-serif;overflow-wrap:anywhere}
+header,.row,form{display:flex;align-items:center;justify-content:space-between;gap:8px}
+h1,h2,p{margin:0}h1{font-size:24px;letter-spacing:-.7px}h2{font-size:17px;letter-spacing:-.25px}
+p,small,label{font-size:14px;color:var(--muted)}label{display:block;margin:12px 0 6px}
+button,select,input{font:inherit;color:inherit;min-height:44px;min-width:44px;max-width:100%;background:var(--card);border:1px solid var(--edge);border-radius:11px;padding:8px 11px;transition:background .15s,filter .15s,opacity .15s}
+input{min-width:0;flex:1}select{appearance:none;height:44px;width:100%;margin:6px 0}button{cursor:pointer;font-weight:600}button:hover,select:hover{border-color:var(--gold);filter:brightness(1.2)}button:active{filter:brightness(.8)}:focus-visible{outline:3px solid var(--gold);outline-offset:2px}button:disabled,input:disabled{opacity:.65;cursor:default}
+.primary{background:#ffc261;color:#211703;border-color:#ffc261}article .primary{width:100%;margin-top:10px}
+article{border:1px solid var(--edge);background:var(--card);padding:12px;border-radius:14px;margin:9px 0}article strong{display:block;font-size:16px}
+#alerts{color:var(--gold);margin-top:8px}#alerts:empty{display:none}#status{color:var(--green)}
+#queueHeader{margin-top:20px}#queue p{margin-top:8px}#count{font-variant-numeric:tabular-nums}
+progress{margin:9px 0 0;appearance:none;height:5px;width:100%}progress::-webkit-progress-bar{background:var(--edge);border-radius:5px}
+progress::-webkit-progress-value{background:var(--green);border-radius:5px}
+#close{font-size:22px;background:none;border-color:transparent}#close:hover{background:var(--card)}.compact{white-space:nowrap}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head>
+<body>
+<header><h1>Requests</h1><button id="close" aria-label="Close requests">×</button></header>
+<div class="row"><p id="status" role="status">Checking the download VPN…</p><button id="session" hidden></button></div>
+<label for="term">Find a movie or TV show</label>
+<form><input type="search" id="term" maxlength="140" placeholder="Title" autocomplete="off" required><button class="primary" id="search">Find</button></form>
+<p id="alerts" role="status"></p><section id="results" aria-label="Matches"></section>
+<div class="row" id="queueHeader"><h2>Activity <small id="count"></small></h2><button id="refresh">Refresh</button></div>
+<section id="queue" aria-label="Download activity"></section>
+<script>
+const $=s=>document.querySelector(s);
+const node=(tag,txt,cls)=>{let el=document.createElement(tag);if(txt!=null)el.textContent=txt;if(cls)el.className=cls;return el};
+const send=obj=>window.webkit.messageHandlers.requests.postMessage(obj);
+let pending=false, fetching=false, nextSearch, last, deferredTitle;
+function sessionState(state,working){
+ const button=$('#session');
+ button.hidden=!working&&!['on','off','blocked','partial'].includes(state);
+ button.disabled=!!working;
+ button.textContent=working||(['on','partial'].includes(state)?'Stop':'Start');
+ button.setAttribute('aria-label',button.textContent+' media apps');
+ if(state==='on'&&!working&&deferredTitle){const args=deferredTitle;deferredTitle=null;find(...args)}
+ if(working||state!=='on'){
+  $('#status').textContent=working||(state==='off'?'Downloads stopped':'Check Pastafarian Play');
+  $('#queue').replaceChildren();last=null;$('#count').textContent=''
+ }
+ button.onclick=()=>{if(!button.disabled&&!pending)send({action:button.textContent==='Start'?'start':'stop'})}
+}
+function busy(state){
+ pending=state;
+ $('form').setAttribute('aria-busy',state);
+ for(const b of document.querySelectorAll('form button,form input,#results button,select'))b.disabled=state;
+}
+function activity(){
+ if(fetching||pending)return;
+ fetching=true;$('#refresh').disabled=true;$('#refresh').textContent='Checking…';
+ send({action:'queue'})
+}
+function find(term,date){
+ if(pending)return;
+ $('#term').value=term;$('#term').scrollIntoView({block:'nearest'});
+ if(!term.trim()){$('#term').focus();return}
+ if($('#session').textContent==='Start'){
+  deferredTitle=[term,date];$('#results').replaceChildren();$('#alerts').textContent='Press Start to look up this title.';return
+ }
+ if(fetching){nextSearch=[term,date];return}
+ busy(true);$('#alerts').textContent='Looking for matches…';$('#results').replaceChildren();
+ send({action:'search',term:term.trim(),year:date||0})
+}
+function showResults(results){
+ const box=$('#results');box.replaceChildren();
+ for(const item of results){
+  const card=node('article'),title=node('strong',item.title);
+  card.append(title,node('small',[item.kind==='movie'?'Movie':'TV show',item.year||'',item.state||''].filter(Boolean).join(' · ')));
+  if(!item.state){
+   const selector=node('select');
+   if(item.kind==='show'){
+    selector.setAttribute('aria-label','Seasons for '+item.title);
+    selector.append(new Option('Season 1  ▾','firstSeason'),new Option('All seasons  ▾','all'));card.append(selector)
+   }
+   const button=node('button','Request '+(item.kind==='movie'?'movie':'show'),'primary');
+   button.setAttribute('aria-label','Request '+item.title+' '+item.year);
+   button.onclick=()=>{
+    if(pending)return; if(fetching){$('#alerts').textContent='Refreshing activity. Try again in a moment.';return}
+    busy(true);button.textContent='Requesting…';$('#alerts').textContent='';
+    send({action:'add',kind:item.kind,title:item.title,year:item.year,id:item.id,scope:selector.value})
+   };card.append(button)
+  }
+  box.append(card)
+ }
+}
+function showQueue(data){
+ const key=JSON.stringify(data.rows);if(last===key)return;last=key;
+ $('#count').textContent=String(data.count);
+ const box=$('#queue');box.replaceChildren();
+ if(!data.rows.length)box.append(node('p','No active downloads. Open a title in Plex or search above.'));
+ for(const row of data.rows){
+  const card=node('article'),line=node('div',null,'row');
+  card.append(node('strong',row.title));
+  line.append(node('small',[row.episode,row.status].filter(Boolean).join(' · ')));
+  if(row.percent!=null){
+   line.append(node('b',row.percent+'%','compact'));
+   const progress=node('progress');progress.max=100;progress.value=row.percent;
+   progress.setAttribute('aria-label',row.title+' download');card.append(line,progress)
+  }else card.append(line);
+  box.append(card)
+ }
+ if(data.count>data.rows.length)box.append(node('p','Showing '+data.rows.length+' transfers.'))
+}
+function response(action,data){
+ if(action==='queue'){fetching=false;$('#refresh').disabled=false;$('#refresh').textContent='Refresh'}
+ else busy(false);
+ $('#status').textContent=data.protected?'Download VPN verified':'Downloads unavailable';
+ if(data.error){
+  if(action==='queue'){last=null;$('#queue').replaceChildren(node('p',data.error));$('#count').textContent=''}
+  else{$('#results').replaceChildren();$('#alerts').textContent=data.error}
+ }else if(action==='queue')showQueue(data);
+ else if(action==='search'){
+  showResults(data.results);
+  $('#alerts').textContent=data.partial?'One search service is unavailable.':data.results.length?'':'No matches. Try a shorter title.'
+ }else if(action==='add'){
+  $('#results').replaceChildren();$('#alerts').textContent=data.notice;last=null;activity()
+ }
+ if(nextSearch&&!fetching){const [term,date]=nextSearch;nextSearch=null;find(term,date)}
+}
+$('form').onsubmit=e=>{e.preventDefault();find($('#term').value)};
+$('#refresh').onclick=activity;$('#close').onclick=()=>send({action:'close'});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')send({action:'close'})});
+</script></body></html>

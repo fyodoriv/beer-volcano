@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';img-src 'self' data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Pastafarian Play</title>
+<style>
+:root {color-scheme:light dark;--paper:#f7f7f8;--ink:#18191b;--muted:#51535b;--line:#d1d3d9;--accent:#00605c;--on:#12603d;--highlight:#eaeaf0}
+@media(prefers-color-scheme:dark){:root{--paper:#222226;--ink:#fafafc;--muted:#c6c8d0;--line:#4b4c54;--accent:#ffc560;--on:#79e4b1;--highlight:#38383e}}
+*{box-sizing:border-box}body{margin:0;padding:16px;background:var(--paper);color:var(--ink);font:15px -apple-system,BlinkMacSystemFont,sans-serif;user-select:none}
+header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+h1{display:flex;gap:6px;align-items:center;font-size:16px;letter-spacing:-.4px;margin:0}#state{font-size:14px;font-weight:600;color:var(--muted)}
+#state[data-status=on]{color:var(--on)}#state[data-status=error],#state[data-status=blocked],#state[data-status=partial]{color:var(--accent)}
+.vpn{margin-top:10px;padding:7px 11px;background:var(--highlight);border-radius:12px;font-size:14px}
+.vpn h2{font-size:14px;font-weight:600;line-height:17px;color:var(--muted);margin:0 0 2px}
+.vpn .row{height:22px}
+.vpn strong{font-weight:600;color:var(--muted)}
+.vpn strong:before{content:"";display:inline-block;vertical-align:2px;width:6px;height:6px;border:1.5px solid currentColor;border-radius:50%;margin-right:6px}
+.vpn strong[data-ok=true]{color:var(--on)}
+.vpn strong[data-ok=true]:before{background:currentColor}
+p{font-size:14px;color:var(--muted);line-height:19px;margin:8px 0;min-height:38px}
+button{transition:filter .15s,background .15s,opacity .15s;display:block;cursor:pointer;border:1px solid var(--line);border-radius:10px;background:transparent;color:inherit;min-height:44px;padding:7px 10px;font:500 14px -apple-system,BlinkMacSystemFont,sans-serif}
+button:hover{background:var(--highlight)}button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}button:active{filter:brightness(.78)}
+button:disabled{cursor:default;opacity:.62}
+#main button{width:100%;font-size:16px;font-weight:600;background:var(--accent);border-color:transparent;color:var(--paper)}
+#main button:hover{filter:brightness(1.13)}#main button:active{filter:brightness(.8)}
+nav{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+nav button:last-child:nth-child(odd){grid-column:1/-1}footer{border-top:1px solid var(--line);padding-top:6px}
+footer button{border:0;font-weight:400;color:var(--muted);padding:7px 6px}
+[aria-busy=true] #main button:before{content:"";display:inline-block;border-radius:50%;width:13px;height:13px;border:2px solid currentColor;border-top-color:transparent;margin-right:8px;vertical-align:-2px;animation:spin 800ms linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head>
+<body><header><h1><img alt="" width="30" height="30" src="../art/PastafarianPlay.png">Pastafarian Play</h1><span id="state" role="status">Checking</span></header>
+<section class="vpn" aria-labelledby="vpn-title" aria-live="polite">
+<h2 id="vpn-title">NordVPN</h2>
+<div class="row">Download apps<strong id="media-vpn">Checking…</strong></div>
+<div class="row">This Mac<strong id="mac-vpn">Checking…</strong></div>
+</section>
+<p id="detail" aria-live="polite">Checking the local apps…</p>
+<section id="main" aria-label="Download controls"></section><nav aria-label="Open apps"></nav>
+<footer aria-label="Utilities"></footer>
+<script>
+const q=s=>document.querySelector(s);
+function send(action){window.webkit.messageHandlers.plex.postMessage(action)}
+function button(parent,label,action,disabled=false){
+ const b=document.createElement("button");b.textContent=label;b.dataset.action=action;b.disabled=disabled;
+ b.onclick=()=>{if(!b.disabled)send(action)};
+ if(!matchMedia("(prefers-reduced-motion:reduce)").matches){
+   for(const ev of ["pointerenter","pointerleave","pointerdown","pointerup","focus","blur"]){
+     b.addEventListener(ev,()=>b.animate([{opacity:.74},{opacity:1}],{duration:150,easing:"ease-out"}));
+   }
+ }
+ q(parent).append(b)
+}
+function updateVPN(id,value,ok){
+ const label=q(id);
+ if(label.textContent!==value)label.textContent=value;
+ label.dataset.ok=String(ok)
+}
+function render(data){
+ const {state,message,actions,busy}=data;
+ const media=busy?"Checking…":({setup:"Not set up",on:"Protected",off:"Stopped",blocked:"Blocked",busy:"Checking…"}[state]||"Unverified");
+ const mac=data.macVPN||"Unknown";
+ updateVPN("#media-vpn",media,media==="Protected");
+ updateVPN("#mac-vpn",mac,mac==="Connected");
+ const titles={setup:"Welcome",on:"Running",off:"Stopped",blocked:"VPN blocked",unavailable:"Docker off",error:"Check status",partial:"Check VPN",busy:"Working"};
+ const next=JSON.stringify([state,message,busy]);
+ const height=()=>Math.ceil(q("footer").getBoundingClientRect().bottom+10);
+ if(document.body.dataset.last===next)return height();
+ document.body.dataset.last=next;
+ q("#state").textContent=busy?"Working…":titles[state];q("#state").dataset.status=state;
+ q("#detail").textContent=message;document.body.setAttribute("aria-busy",String(!!busy));
+ const previous=document.activeElement?.dataset?.action;
+ for(const id of ["#main","nav","footer"])q(id).replaceChildren();
+ const primary=state==="setup"?"setup":["on","partial","error"].includes(state)?"stop":"start";
+ button("#main",busy||actions[primary],primary,!!busy||state==="busy"||state==="unavailable");
+ for(const key of Object.keys(actions)){
+   if((state==="on"&&!["start","stop","status","setup","help"].includes(key))||(["off","blocked","error"].includes(state)&&["library","setup","plex"].includes(key)))button("nav",actions[key],key,!!busy);
+ }
+ button("footer",actions.help,"help",!!busy);
+ button("footer",actions.status,"status",!!busy);
+ if(["setup","off","unavailable","blocked"].includes(state))button("footer","Quit menu","quit",!!busy);
+ if(previous)document.querySelector('[data-action="'+previous+'"]')?.focus({preventScroll:true});
+ return Math.ceil(document.querySelector("footer").getBoundingClientRect().bottom+10)
+}
+document.addEventListener("keydown",e=>{if(e.key==="Escape")send("close")});
+</script></body></html>

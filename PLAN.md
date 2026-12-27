@@ -15,3 +15,7 @@
 1. Isolate the application source and artwork.
 2. Apply the new identity and test the packaged player.
 3. Scan the release tree and verify public access.
+
+The source tree includes only the app, its own artwork, documentation, packaging scripts and checks. The build creates a standalone Pastafarian Play bundle with a separate per-user storage directory.
+
+The Apple silicon build passed offline initialization with empty libraries, ten icon sizes, both menu states, request controls and the extracted ZIP test. Source and package privacy checks passed. The published branch can be checked with `git ls-remote https://github.com/fyodoriv/pastafarian-play.git refs/heads/main`.
