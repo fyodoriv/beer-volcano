@@ -93,7 +93,7 @@ function sessionState(state,working){
  button.textContent=working||(['on','partial'].includes(state)?'Stop':'Start');
  button.setAttribute('aria-label',button.textContent+' media apps');
  if(working||state!=='on'){
-  $('#status').textContent=working||(state==='off'?'Downloads stopped':'Check Noodly Play');
+  $('#status').textContent=working||(state==='off'?'Downloads stopped':'Check Beer Volcano');
   $('#status').dataset.verified='false';
   dismiss();nextSearch=null;tracked=null;$('#queue').replaceChildren();last=null;$('#count').textContent='';
   $('#results').replaceChildren();$('#focus').replaceChildren()

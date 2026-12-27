@@ -22,13 +22,22 @@ class Onboarding(unittest.TestCase):
         self.source=self.home/"source folder"
         self.system=self.home/"System Applications"
         (self.system/"Plex Media Server.app").mkdir(parents=True)
-        (self.source/"skills/noodly-play").mkdir(parents=True)
-        shutil.copy(ROOT/"skills/noodly-play/SKILL.md",self.source/"skills/noodly-play")
+        (self.source/"skills/beer-volcano").mkdir(parents=True)
+        shutil.copy(ROOT/"skills/beer-volcano/SKILL.md",self.source/"skills/beer-volcano")
         self.calls=[]
         self.state="setup"
         change=patch.multiple(agent,ROOT=self.source,HOME=self.home,SYSTEM=self.system,run=self.execute)
         change.start()
         self.addCleanup(change.stop)
+
+    def test_earlier_install_prevents_second_setup(self):
+        for name in ("Noodly Play.app","Plex Switch.app"):
+            app=self.system/name
+            app.mkdir()
+            with self.assertRaises(agent.Problem):
+                agent.guide("setup")
+            self.assertEqual(self.calls,[])
+            app.rmdir()
 
     def bundle(self,app):
         (app/agent.ENTRY).parent.mkdir(parents=True)
@@ -59,11 +68,11 @@ class Onboarding(unittest.TestCase):
         self.assertEqual(self.calls[-1][-1],"--menu-only")
         self.assertEqual(self.calls.count(("bash","scripts/setup.sh")),1)
         for parent in (".agents",".claude"):
-            self.assertTrue((self.home/parent/"skills/noodly-play/SKILL.md").is_file())
+            self.assertTrue((self.home/parent/"skills/beer-volcano/SKILL.md").is_file())
 
     def test_running_and_existing_skill(self):
         self.bundle(self.system/agent.NAME)
-        path=self.home/".claude/skills/noodly-play"
+        path=self.home/".claude/skills/beer-volcano"
         path.mkdir(parents=True)
         (path/"SKILL.md").write_text("Keep this")
         self.state="on"

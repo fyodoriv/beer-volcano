@@ -1,4 +1,4 @@
-# Pastafarian Play · 2026-12-26
+# Beer Volcano · 2026-12-26
 
 ## Public source beta
 
@@ -105,3 +105,5 @@ Measurement — Run `heavy-run --browser bash scripts/check.sh`. Check the app n
 Success — One app per Mac, 10 distinct concepts, zero duplicate installs, zero lost settings and zero failed required checks.
 Pivot — Hold rollout on any duplicate, changed data path for an existing setup, or failed verification. Keep stable installation identifiers and allow rollback.
 Anchor — The [Church of the Flying Spaghetti Monster](https://www.spaghettimonster.org/) describes a Beer Volcano in the afterlife. The app is independent of the Church.
+
+Result — The Beer Volcano build passed fresh setup, both legacy data locations, isolation, WebKit, menu states and signed ZIP checks. Six onboarding tests passed. The selected Foam Peak artwork uses a film frame. The menu screenshot uses simulated status. The name does not imply Church affiliation.

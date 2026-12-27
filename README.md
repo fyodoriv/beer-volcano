@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="art/NoodlyPlay.png" width="120" alt="Noodly Play vinyl logo">
+  <img src="art/BeerVolcano.png" width="120" alt="Beer Volcano cinema logo">
 </p>
 
-<h1 align="center">Noodly Play</h1>
+<h1 align="center">Beer Volcano</h1>
 
 <p align="center"><strong>Request authorized movies and TV seasons from your Mac, then watch them in Plex.</strong><br>
 Start or stop transfers from the menu bar without changing the VPN connection for the rest of your Mac.</p>
@@ -12,18 +12,20 @@ Start or stop transfers from the menu bar without changing the VPN connection fo
 
 **Before you start** — You need Docker Desktop, a local Plex Media Server and a NordVPN subscription. [Get the preview source and build tools](INSTALL.md#build-the-preview). There is no prebuilt app.
 
+Named for the beer volcano in the [Church of the Flying Spaghetti Monster](https://www.spaghettimonster.org/)’s account of the afterlife. This independent project has no official affiliation.
+
 ## Start with your agent
 
 Paste this into Claude Code or Codex on your Mac.
 
 ```text
-Set up Noodly Play from https://github.com/fyodoriv/pastafarian-play/tree/feature/authorized-media
-using skills/noodly-play/SKILL.md. Leave transfers off.
+Set up Beer Volcano from https://github.com/fyodoriv/beer-volcano/tree/feature/authorized-media
+using skills/beer-volcano/SKILL.md. Leave transfers off.
 ```
 
-The [setup skill](skills/noodly-play/SKILL.md) checks this Mac, builds a missing app and opens the NordVPN dialog. Enter service credentials **only in the Mac dialog**. The agent never needs them. Keep the checkout for future sessions.
+The [setup skill](skills/beer-volcano/SKILL.md) checks this Mac, builds a missing app and opens the NordVPN dialog. Enter service credentials **only in the Mac dialog**. The agent never needs them. Keep the checkout for future sessions.
 
-After setup, use **/noodly-play** in Claude Code or **$noodly-play** in Codex. Try “open Plex”, “check my connection” or “help me add a season”. Starting transfers always takes a separate request.
+After setup, use **/beer-volcano** in Claude Code or **$beer-volcano** in Codex. Try “open Plex”, “check my connection” or “help me add a season”. Starting transfers always takes a separate request.
 
 For a manual build, run this in the project folder.
 
@@ -94,9 +96,9 @@ Direct service requests and existing automation operate outside the review panel
 
 ## Join a local gathering
 
-**Noodly Play** takes its name from His Noodly Appendage, a reference to the [Church of the Flying Spaghetti Monster](https://www.spaghettimonster.org/about/).
+The [Church of the Flying Spaghetti Monster](https://www.spaghettimonster.org/about/) describes a beer volcano in the afterlife. That’s where **Beer Volcano** gets its name.
 
-Open **Guide → Host a local Flying Spaghetti Monster gathering** to make an invitation for a pasta night or pantry drive. You can also open [the guide](resources/Guide.html) locally from a checkout without installing the app.
+Open **Guide → Host a local Flying Spaghetti Monster gathering** to make an invitation for a spaghetti night or pantry drive. You can also open [the guide](resources/Guide.html) locally from a checkout without installing the app.
 
 Each group picks its own cause, edits a plain-text invitation and shares it directly. No central directory, account, dues or payment processing. Anyone can use the media app without participating.
 

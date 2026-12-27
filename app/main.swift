@@ -35,7 +35,7 @@ final class PlexMenu: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
         guard let icon = Bundle.main.image(forResource: resource) else { return nil }
         icon.size = NSSize(width:26,height:18)
         icon.isTemplate = true
-        icon.accessibilityDescription = "Noodly Play"
+        icon.accessibilityDescription = "Beer Volcano"
         return icon
     }
     let worker = DispatchQueue(label:"dev.fyodoriv.pastafarianplay.operations", qos:.userInitiated)
@@ -109,7 +109,7 @@ final class PlexMenu: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
             bar.button?.target = self
             bar.button?.action = #selector(toggle)
             bar.button?.imagePosition = .imageLeading
-            bar.button?.setAccessibilityLabel("Noodly Play")
+            bar.button?.setAccessibilityLabel("Beer Volcano")
         }
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .nonPersistent()
@@ -164,7 +164,7 @@ final class PlexMenu: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
         handling=false
         guardPending=false
         guard offIcon?.isTemplate == true, onIcon?.isTemplate == true,
-              let path = Bundle.main.path(forResource:"NoodlyPlay",ofType:"icns"),
+              let path = Bundle.main.path(forResource:"BeerVolcano",ofType:"icns"),
               NSImage(contentsOfFile:path) != nil else {exit(6)}
         let json=String(data:try! JSONEncoder().encode(actions),encoding:.utf8)!
         let script="""
@@ -280,12 +280,12 @@ final class PlexMenu: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
         plexWindow.update(state:state,working:working)
         if !working.isEmpty || ["error","blocked","partial"].contains(state) {
             let mark = working.isEmpty ? "exclamationmark.shield" : "clock"
-            bar.button?.image=NSImage(systemSymbolName:mark,accessibilityDescription:"Noodly Play")
+            bar.button?.image=NSImage(systemSymbolName:mark,accessibilityDescription:"Beer Volcano")
         } else {
             bar.button?.image = state=="on" ? onIcon : offIcon
         }
-        bar.button?.title = " Noodly"
-        bar.button?.toolTip="Noodly Play · Open for live VPN status"
+        bar.button?.title = " Beer Volcano"
+        bar.button?.toolTip="Beer Volcano · Open for live VPN status"
         guard ready else {return}
         let data:[String:Any]=["actions":actions,"state":state,"message":message,"busy":working,"macVPN":macVPN]
         guard let output=try? JSONSerialization.data(withJSONObject:data),let json=String(data:output,encoding:.utf8) else{return}

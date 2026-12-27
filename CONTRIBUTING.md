@@ -20,6 +20,6 @@ For screenshots, use only the isolated WebKit test views with fictional records.
 
 ## Report problems and ideas
 
-Report suspected security issues [privately](SECURITY.md). For other issues, use the [issue tracker](https://github.com/fyodoriv/pastafarian-play/issues). Include the app version, a short reproducer and what you expected. Leave out credentials, logs and library contents.
+Report suspected security issues [privately](SECURITY.md). For other issues, use the [issue tracker](https://github.com/fyodoriv/beer-volcano/issues). Include the app version, a short reproducer and what you expected. Leave out credentials, logs and library contents.
 
 An agent can preview a draft with `agentbrew report --title "Short summary" --body-file draft.md`. Check the scrubbed text and safety result before sharing. Never post after a failed check. Get explicit permission for the exact public report before using `--yes`. Ask separately before opening a fix PR. Without a published destination, keep the draft local. Use `agentbrew report --off` to opt out.

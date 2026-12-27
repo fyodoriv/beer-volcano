@@ -1,8 +1,8 @@
 <!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none';img-src 'self' data:;style-src 'unsafe-inline';base-uri 'none';form-action 'none';script-src 'sha256-BXXdIN2oKVzggFPZszl/oHGccTSS47zcUmvXh8TMsHw='">
-<title>Getting started • Noodly Play</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';img-src 'self' data:;style-src 'unsafe-inline';base-uri 'none';form-action 'none';script-src 'sha256-vxm9cR9ZOF931oNNoGVF1oY5tFyqlA0aNg61GyOTWQw='">
+<title>Getting started • Beer Volcano</title>
 <style>
 :root{color-scheme:light dark;--bg:#faf8f3;--fg:#212323;--muted:#535758;--ink:#854000;--box:#eeeae1;--green:#18553c}
 @media(prefers-color-scheme:dark){:root{--bg:#191a1c;--fg:#f8f5ec;--muted:#c5c5c2;--ink:#ffbe72;--box:#28292c;--green:#88dfc2}}
@@ -28,7 +28,8 @@ button:focus-visible,summary:focus-visible,textarea:focus-visible{outline:3px so
 #saved{font-size:15px;color:var(--green);margin:8px 0}
 @media(prefers-reduced-motion:reduce){button,summary,textarea{transition:none}}
 </style></head><body><main>
-<header><img class="mascot" src="../art/NoodlyPlay.png" alt=""><div><small>fyodoriv &nbsp; / &nbsp; Mac beta 0.5</small><h1>Noodly Play</h1></div></header>
+<header><img class="mascot" src="../art/BeerVolcano.png" alt=""><div><small>fyodoriv &nbsp; / &nbsp; Mac beta 0.5</small><h1>Beer Volcano</h1></div></header>
+<p>Beer Volcano takes its name from the beer volcano in the afterlife described by the Church of the Flying Spaghetti Monster. This app is independent of the Church.</p>
 <p>Manage your own recordings and authorized media. This app does not provide media or download sources.</p>
 <section><h3>Authorized media only</h3>
 <p>Use only sources that permit automated downloads and sharing. Transfers can upload to others. A VPN or a streaming subscription does not grant these rights. Do not bypass access controls.</p>
@@ -38,7 +39,7 @@ button:focus-visible,summary:focus-visible,textarea:focus-visible{outline:3px so
 <h2>Set up your Mac</h2>
 <ol><li><h3>Open Docker Desktop</h3><p>Keep it in Applications with its default local engine. Allow access to your Movies folder if prompted.</p>
 <a href="https://docs.docker.com/desktop/setup/install/mac-install/" target="_blank" rel="noopener">Docker Desktop for Mac ↗</a></li>
-<li><h3>Connect your account</h3><p>Move Noodly Play into Applications and open it. Click <strong>Noodly → Set up NordVPN</strong>. Paste both service credentials from Nord Account. Your regular account password will fail.</p>
+<li><h3>Connect your account</h3><p>Move Beer Volcano into Applications and open it. Click <strong>Beer Volcano → Set up NordVPN</strong>. Paste both service credentials from Nord Account. Your regular account password will fail.</p>
 <a href="https://support.nordvpn.com/hc/en-us/articles/19685514639633-How-to-find-your-service-credentials-for-manual-NordVPN-setup" target="_blank" rel="noopener">Find service credentials ↗</a></li>
 <li><h3>Start the session</h3><p>Choose <strong>Start media apps</strong>. Docker fetches missing software over the Mac connection. Initial service setup runs offline. Wait for <strong>Running</strong> and <strong>Download apps · Protected</strong>. The separate connection uses Canada.</p></li>
 <li><h3>Finish service setup</h3><p>Set local logins in Radarr, Sonarr and Prowlarr when asked. Use <strong>Search sources</strong> to add sources you have rights to use. Use <strong>Subtitles</strong> to add providers. Embedded English subtitles are enabled by default. Availability varies by title.</p></li>
@@ -52,14 +53,14 @@ button:focus-visible,summary:focus-visible,textarea:focus-visible{outline:3px so
 <section><h3>Privacy and troubleshooting</h3>
 <p>“This Mac” reports the local NordVPN service. Disconnected is normal when only the download apps use the VPN. A failed download check triggers a stop on the next safety check while the menu is running.</p>
 <p>If setup fails, check Docker, folder access and your service credentials. Stop before repeating setup. The five web interfaces bind to this Mac only. Other local users may reach them. Use a trusted personal Mac.</p>
-<p>Settings and service credentials are local files under ~/Library/Application Support/Noodly Play. The credentials are unencrypted and restricted to your account. Keep that folder private. Media lives under ~/Movies/Noodly Play. Existing installations keep their original folders. Choose Media folders to find yours.</p></section>
+<p>Settings and service credentials are local files under ~/Library/Application Support/Beer Volcano. The credentials are unencrypted and restricted to your account. Keep that folder private. Media lives under ~/Movies/Beer Volcano. Existing installations keep their original folders. Choose Media folders to find yours.</p></section>
 <details id="community">
 <summary>Host a local Flying Spaghetti Monster gathering</summary>
-<p><strong>Bring a bowl. Bring a friend.</strong> Host a pasta night or organize a pantry drive. Ask a local food bank what it needs first. Each group chooses its own cause and how to get involved.</p>
+<p><strong>Bring a bowl. Bring a friend.</strong> Host a spaghetti night or organize a pantry drive. Ask a local food bank what it needs first. Each group chooses its own cause and how to get involved.</p>
 <p>This optional tool works offline. Edit the example below using public details only. Save a text file to print or share yourself. No sign-up, member list or payments.</p>
 <form id="invite" autocomplete="off">
 <label for="message">Your invitation</label>
-<textarea id="message" name="message" maxlength="1800" rows="10" required spellcheck="false">Join us for a Flying Spaghetti Monster pasta night!
+<textarea id="message" name="message" maxlength="1800" rows="10" required spellcheck="false">Join us for a Flying Spaghetti Monster spaghetti night!
 
 When — [day, time and time zone]
 Where — [public meeting place]
@@ -84,12 +85,12 @@ form.addEventListener('submit',event=>{
   const file=new Blob([text,'\n\nIndependent local gathering. No Church affiliation or endorsement.\n'],{type:'text/plain;charset=utf-8'});
   const link=document.createElement('a');
   link.href=URL.createObjectURL(file);
-  link.download='noodly-invitation.txt';
+  link.download='beer-volcano-invitation.txt';
   document.body.append(link);
   link.click();
   link.remove();
   setTimeout(()=>URL.revokeObjectURL(link.href),1500);
-  statusLine.textContent='Check Downloads for noodly-invitation.txt. Nothing was sent.';
+  statusLine.textContent='Check Downloads for beer-volcano-invitation.txt. Nothing was sent.';
 });
 </script>
 <footer>Independent project by fyodoriv. Inspired by the Church of the Flying Spaghetti Monster. Unaffiliated with the Church, Plex or NordVPN. Use only with content you have permission to download.</footer>

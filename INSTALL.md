@@ -1,4 +1,4 @@
-# Install or update Noodly Play
+# Install or update Beer Volcano
 
 This guide covers the **0.5.0 source preview**. The default branch may show an older interface. Check the version in [app/Info.plist](app/Info.plist) if your controls look different.
 
@@ -6,9 +6,9 @@ This guide covers the **0.5.0 source preview**. The default branch may show an o
 
 ## Set up with an agent
 
-Use the [one-step prompt](README.md#start-with-your-agent). In an existing checkout, ask the agent to follow [the setup skill](skills/noodly-play/SKILL.md). If you prefer a terminal, run `python3 scripts/agent.py setup` in the trusted preview folder.
+Use the [one-step prompt](README.md#start-with-your-agent). In an existing checkout, ask the agent to follow [the setup skill](skills/beer-volcano/SKILL.md). If you prefer a terminal, run `python3 scripts/agent.py setup` in the trusted preview folder.
 
-The helper runs the doctor, checks for Plex Media Server, reuses an existing app or installs a new local build in your Applications folder. It preserves existing agent shortcuts and links the skill for Claude Code and Codex. Leave the project folder in place. Start a new agent session if the command is missing. Use `/noodly-play` in Claude Code or `$noodly-play` in Codex to check status.
+The helper runs the doctor, checks for Plex Media Server, reuses an existing app or installs a new local build in your Applications folder. It preserves existing agent shortcuts and links the skill for Claude Code and Codex. Leave the project folder in place. Start a new agent session if the command is missing. Use `/beer-volcano` in Claude Code or `$beer-volcano` in Codex to check status.
 
 On first use, enter the two NordVPN service credentials in **Set up NordVPN** and choose **Save setup**. Then continue with [First session](#first-session). Setup leaves services stopped. It cannot confirm tunnel protection until you explicitly start a session. The source preview uses an ad hoc signature. Keep macOS security protections on.
 
@@ -24,8 +24,8 @@ Use a trusted Apple silicon Mac with macOS 13 or later. Choose a version of each
 For a first checkout, run these commands from a folder where you keep projects.
 
 ```bash
-git clone --branch feature/authorized-media https://github.com/fyodoriv/pastafarian-play.git
-cd pastafarian-play
+git clone --branch feature/authorized-media https://github.com/fyodoriv/beer-volcano.git
+cd beer-volcano
 ```
 
 This branch can change. Review the source before building. If you already have the preview, start here from the project folder.
@@ -40,11 +40,11 @@ Wait for **PASS Mac, Docker Desktop socket and build tools**. The build checks u
 open "$(cat build/latest)"
 ```
 
-The menu bar icon opens the controls. To keep the app, quit it while stopped and move the built **Noodly Play.app** to Applications. The build uses an ad hoc signature and has no Apple notarization. Keep macOS security protections enabled.
+The menu bar icon opens the controls. To keep the app, quit it while stopped and move the built **Beer Volcano.app** to Applications. The build uses an ad hoc signature and has no Apple notarization. Keep macOS security protections enabled.
 
-### Upgrading from Pastafarian Play
+### Upgrading an existing installation
 
-Stop the services and quit the old menu app before opening Noodly Play. Existing installations keep their original settings and media folders. Leave the files and Plex libraries in place. Use **Media folders** to check the location. The GitHub repository address stays the same.
+If you use Pastafarian Play or Noodly Play, stop its services and quit the old menu before upgrading. Keep a backup outside Applications. Install only one copy of Beer Volcano. Existing installations keep their original settings and media folders. Leave the files and Plex libraries in place. Use **Media folders** to check the location. The GitHub repository address stays the same.
 
 ## First session
 
@@ -53,7 +53,7 @@ Read the [authorized-use rules](README.md#before-you-request-anything) and [loca
 ### Connect once
 
 1. Open the menu bar icon and choose **Set up NordVPN**. Enter the service username and password in the Mac dialog. **Save setup** leaves transfers off.
-2. Choose **Media folders**. In Plex Media Server, create separate libraries pointing to the **Movies** and **TV Shows** folders inside `~/Movies/Noodly Play` on a new installation.
+2. Choose **Media folders**. In Plex Media Server, create separate libraries pointing to the **Movies** and **TV Shows** folders inside `~/Movies/Beer Volcano` on a new installation.
 3. Choose **Open Plex** to sign in. You can play an existing library with transfers stopped.
 
 ### Start and check the connection
@@ -106,21 +106,21 @@ Gluetun supplies the VPN network for all five services. The **Downloads** button
 
 ## Updates
 
-The preview is built from source. Check [Releases](https://github.com/fyodoriv/pastafarian-play/releases) before using the verification commands below. They require a published, immutable release with a named source ZIP. A branch checkout and GitHub’s generic source archives do not carry that release verification.
+The preview is built from source. Check [Releases](https://github.com/fyodoriv/beer-volcano/releases) before using the verification commands below. They require a published, immutable release with a named source ZIP. A branch checkout and GitHub’s generic source archives do not carry that release verification.
 
 For an update, stop the media apps and quit the menu. Keep your current bundle and back up your private settings and media. Build the reviewed source in a separate folder. Replace the bundle only after the new build passes its checks. Repeat setup while stopped if the pinned images changed.
 
 ### Verify your first download
 
-Download the named source ZIP from the [latest release](https://github.com/fyodoriv/pastafarian-play/releases). Use the current [GitHub CLI](https://cli.github.com/) signed in to GitHub. In the download folder, run these commands together. They verify the exact release asset and the workflow that built it.
+Download the named source ZIP from the [latest release](https://github.com/fyodoriv/beer-volcano/releases). Use the current [GitHub CLI](https://cli.github.com/) signed in to GitHub. In the download folder, run these commands together. They verify the exact release asset and the workflow that built it.
 
 ~~~sh
 (
   set -eu
-  repo=fyodoriv/pastafarian-play
+  repo=fyodoriv/beer-volcano
   tag=$(gh api "repos/$repo/releases/latest" --jq 'select(.immutable) | .tag_name')
   test -n "$tag"
-  asset="Noodly-Play-$tag-source.zip"
+  asset="Beer-Volcano-$tag-source.zip"
   gh release verify-asset "$tag" "$asset" -R "$repo"
   gh attestation verify "$asset" --repo "$repo" --deny-self-hosted-runners \
     --signer-workflow "$repo/.github/workflows/ci.yml" --source-ref refs/heads/main \
@@ -144,6 +144,6 @@ Review the changes and run the build commands below from the verified folder. Th
 
 ## Agent troubleshooting
 
-If a shortcut already exists, the helper keeps it. Review the [skill](skills/noodly-play/SKILL.md) alongside that copy before deciding which to use. Run `python3 scripts/agent.py check` for status. To open Plex without starting transfers, use `python3 scripts/agent.py open`. These steps also work without agentbrew.
+If a shortcut already exists, the helper keeps it. Review the [skill](skills/beer-volcano/SKILL.md) alongside that copy before deciding which to use. Run `python3 scripts/agent.py check` for status. To open Plex without starting transfers, use `python3 scripts/agent.py open`. These steps also work without agentbrew.
 
 The helper and skill files have automated checks. The interactive agent hosts still need a manual check after installation. See [Contributing](CONTRIBUTING.md) to report a problem.

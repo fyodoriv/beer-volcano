@@ -11,8 +11,8 @@ import tempfile
 ROOT=Path(__file__).resolve().parents[1]
 HOME=Path.home()
 SYSTEM=Path("/Applications")
-NAME="Noodly Play.app"
-ENTRY="Contents/MacOS/NoodlyPlay"
+NAME="Beer Volcano.app"
+ENTRY="Contents/MacOS/BeerVolcano"
 
 
 class Problem(Exception):
@@ -29,7 +29,8 @@ def installed():
     found=[d/NAME for d in locations if (d/NAME).exists() or (d/NAME).is_symlink()]
     if len(found)>1:
         raise Problem("Two copies found. Keep the one you use and review the other before setup.")
-    if not found and any((d/"Pastafarian Play.app").exists() for d in locations):
+    if any((d/name).exists() or (d/name).is_symlink() for d in locations
+           for name in ("Pastafarian Play.app","Noodly Play.app","Plex Switch.app")):
         raise Problem("Earlier installation found. Follow the upgrade section of INSTALL.md first.")
     return found[0] if found else None
 
@@ -38,7 +39,7 @@ def validate(app):
     if app.is_symlink() or not (app/ENTRY).is_file():
         raise Problem("Check the existing application. It was left unchanged.")
     info=plistlib.loads((app/"Contents/Info.plist").read_bytes())
-    if info.get("CFBundleIdentifier")!="dev.fyodoriv.PastafarianPlay" or info.get("CFBundleExecutable")!="NoodlyPlay":
+    if info.get("CFBundleIdentifier")!="dev.fyodoriv.PastafarianPlay" or info.get("CFBundleExecutable")!="BeerVolcano":
         raise Problem("Another app uses this name. Existing files were preserved.")
     run("/usr/bin/codesign","--verify","--strict","--deep",str(app))
 
@@ -54,7 +55,7 @@ def build():
     validate(source)
     folder=HOME/"Applications"
     folder.mkdir(exist_ok=True)
-    with tempfile.TemporaryDirectory(dir=folder,prefix=".noodly-") as stage:
+    with tempfile.TemporaryDirectory(dir=folder,prefix=".beer-volcano-") as stage:
         staged=Path(stage)/NAME
         run("/usr/bin/ditto",str(source),str(staged),timeout=90)
         validate(staged)
@@ -65,13 +66,13 @@ def build():
 
 
 def link_skills():
-    source=ROOT/"skills/noodly-play"
+    source=ROOT/"skills/beer-volcano"
     conflicts=[]
     for parent in (HOME/".agents/skills",HOME/".claude/skills"):
         dest=parent/source.name
         if dest.resolve()==source:
             continue
-        if dest.exists() or dest.is_symlink() or (parent.parent/"commands/noodly-play.md").exists():
+        if dest.exists() or dest.is_symlink() or (parent.parent/"commands/beer-volcano.md").exists():
             conflicts.append(parent.parent.name)
             continue
         parent.mkdir(parents=True,exist_ok=True)

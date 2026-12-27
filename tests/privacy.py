@@ -13,9 +13,9 @@ allowed = {
     "app/PlexWindow.swift", "resources/Requests.html", "resources/requests_bridge.py", "tests/test_requests.py",
     ".gitignore", "AGENTS.md", "Agentfile.yaml", "CONTRIBUTING.md", "INSTALL.md",
     "PLAN.md", "README.md", "app/Info.plist", "app/Session.swift", "app/main.swift",
-    "art/Menu.svg", "art/NoodlyPlay.png", "commands/noodly-play.md",
+    "art/Menu.svg", "art/BeerVolcano.svg", "art/BeerVolcano.png", "commands/beer-volcano.md",
     "resources/Guide.html", "resources/Dockerfile", "resources/panel.html", "resources/setup.py",
-    "scripts/agent.py", "tests/test_onboarding.py", "skills/noodly-play/SKILL.md",
+    "scripts/agent.py", "tests/test_onboarding.py", "skills/beer-volcano/SKILL.md",
     "scripts/build.sh", "scripts/check.sh", "scripts/doctor.sh", "scripts/icons.py",
     "scripts/offline.sh", "scripts/package.py", "scripts/setup.sh", "tests/main.swift",
     "tests/privacy.py", ".github/dependabot.yml", ".github/workflows/ci.yml",
@@ -47,11 +47,11 @@ for name in allowed:
     data = data.replace(b"SwitchOn@2x.png",b"").replace(b"SwitchOff@2x.png",b"")
     assert not re.search(rb"gh[pousr]_[a-zA-Z0-9]{34,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+[.][a-zA-Z]{2,}", data)
 bundle = plistlib.loads((root / "app/Info.plist").read_bytes())
-assert bundle["CFBundleName"] == bundle["CFBundleDisplayName"] == "Noodly Play"
+assert bundle["CFBundleName"] == bundle["CFBundleDisplayName"] == "Beer Volcano"
 assert bundle["CFBundleIdentifier"] == "dev.fyodoriv.PastafarianPlay"
-assert bundle["CFBundleExecutable"] == "NoodlyPlay"
-assert bundle["CFBundleIconFile"] == "NoodlyPlay.icns"
-assert "art/NoodlyPlay.png" in (root / "README.md").read_text()
+assert bundle["CFBundleExecutable"] == "BeerVolcano"
+assert bundle["CFBundleIconFile"] == "BeerVolcano.icns"
+assert "art/BeerVolcano.png" in (root / "README.md").read_text()
 images = json.loads(subprocess.check_output(["python3","scripts/pins.py"]))
 assert set(images) == {"vpn","transmission","radarr","sonarr","bazarr","prowlarr"}
 assert all(re.fullmatch(r"(qmcgaw/gluetun|lscr.io/linuxserver/[a-z]+)@sha256:[0-9a-f]{64}", pin)
@@ -59,5 +59,5 @@ assert all(re.fullmatch(r"(qmcgaw/gluetun|lscr.io/linuxserver/[a-z]+)@sha256:[0-
 for name in ("README.md","INSTALL.md"):
     text = (root / name).read_text()
     assert "INSTALL.md" in text or "Install or update" in text
-    assert "/noodly-play" in text and "doctor" in text
+    assert "/beer-volcano" in text and "doctor" in text
 print("PASS source inventory, path and credential scans, pinned images and setup docs")

@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-<key>CFBundleName</key><string>Noodly Play</string>
-<key>CFBundleDisplayName</key><string>Noodly Play</string>
-<key>CFBundleExecutable</key><string>NoodlyPlay</string>
+<key>CFBundleName</key><string>Beer Volcano</string>
+<key>CFBundleDisplayName</key><string>Beer Volcano</string>
+<key>CFBundleExecutable</key><string>BeerVolcano</string>
 <key>CFBundleIdentifier</key><string>dev.fyodoriv.PastafarianPlay</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleVersion</key><string>5</string>
 <key>CFBundleShortVersionString</key><string>0.5.0</string>
-<key>CFBundleIconFile</key><string>NoodlyPlay.icns</string>
+<key>CFBundleIconFile</key><string>BeerVolcano.icns</string>
 <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
 <key>LSMultipleInstancesProhibited</key><true/>
 <key>NSHighResolutionCapable</key><true/>

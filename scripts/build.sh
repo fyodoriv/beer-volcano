@@ -4,18 +4,18 @@ cd "$(dirname "$0")/.."
 export MACOSX_DEPLOYMENT_TARGET=13.0
 mkdir -p build
 folder=$(mktemp -d "$PWD/build/beta.XXXXXX")
-app="$folder/Noodly Play.app"
+app="$folder/Beer Volcano.app"
 bundle="$app/Contents"
 mkdir -p "$bundle"/{MacOS,Resources}
 cp app/Info.plist "$bundle/"
 python3 scripts/pins.py > "$bundle/Resources/images.json"
 cp resources/{panel.html,setup.py,Guide.html,Requests.html,requests_bridge.py} "$bundle/Resources/"
 python3 scripts/icons.py "$bundle/Resources"
-xcrun swiftc -swift-version 5 -target arm64-apple-macos13 -O -whole-module-optimization -file-prefix-map "$PWD"=. app/Session.swift app/PlexWindow.swift app/main.swift -o "$bundle/MacOS/NoodlyPlay"
-strip -x "$bundle/MacOS/NoodlyPlay"
+xcrun swiftc -swift-version 5 -target arm64-apple-macos13 -O -whole-module-optimization -file-prefix-map "$PWD"=. app/Session.swift app/PlexWindow.swift app/main.swift -o "$bundle/MacOS/BeerVolcano"
+strip -x "$bundle/MacOS/BeerVolcano"
 chmod -R u+rwX,go+rX "$app"
 codesign --force --sign - --options runtime "$app"
 codesign --verify --deep --strict "$app"
 printf '%s\n' "$app" > build/latest
-"$bundle/MacOS/NoodlyPlay" --check-ui
-"$bundle/MacOS/NoodlyPlay" --check-requests
+"$bundle/MacOS/BeerVolcano" --check-ui
+"$bundle/MacOS/BeerVolcano" --check-requests

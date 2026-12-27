@@ -40,7 +40,7 @@ class Delivery(unittest.TestCase):
 
     def test_named_source_archive(self):
         for name in ("scripts/update.sh", ".github/workflows/ci.yml", "INSTALL.md"):
-            self.assertIn('Noodly-Play-$tag-source.zip', (ROOT / name).read_text())
+            self.assertIn('Beer-Volcano-$tag-source.zip', (ROOT / name).read_text())
 
     def test_image_pull_retries(self):
         workflow = (ROOT / ".github/workflows/ci.yml").read_text()
@@ -70,7 +70,7 @@ docker() {
             with self.subTest(fault=fault), tempfile.TemporaryDirectory() as tmp:
                 folder = Path(tmp)
                 tag = "v1.0.0-build.1"
-                out = folder / ("Noodly-Play-" + tag)
+                out = folder / ("Beer-Volcano-" + tag)
                 asset = folder / (out.name + "-source.zip")
                 with zipfile.ZipFile(asset, "w") as archive:
                     archive.comment = b"b" * 40 if fault == "commit" else b"a" * 40

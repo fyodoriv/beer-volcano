@@ -72,7 +72,7 @@ def check_guide():
     script, = re.findall(r"<script>(.*?)</script>", guide, re.S)
     digest = b64encode(sha256(script.encode()).digest()).decode()
     for expected in ("default-src 'none'", "form-action 'none'", "script-src 'sha256-" + digest + "'",
-                     'id="community"', 'id="message"', "noodly-invitation.txt"):
+                     'id="community"', 'id="message"', "beer-volcano-invitation.txt"):
         if expected not in guide:
             raise SystemExit("Check the offline guide and its content security policy")
 

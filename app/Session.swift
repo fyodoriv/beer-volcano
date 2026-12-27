@@ -28,11 +28,10 @@ struct Session {
         // Keep an existing installation together. Compose mounts depend on these paths.
         let support=home.appendingPathComponent("Library/Application Support")
         let movies=home.appendingPathComponent("Movies")
-        let previous="Pastafarian Play", current="Noodly Play"
-        let legacy=files.fileExists(atPath:support.appendingPathComponent(previous).path) ||
-            (!files.fileExists(atPath:support.appendingPathComponent(current).path) &&
-             files.fileExists(atPath:movies.appendingPathComponent(previous).path))
-        let folder=legacy ? previous : current
+        let names=["Beer Volcano","Pastafarian Play","Noodly Play"]
+        let folder=names.first {FileManager.default.fileExists(atPath:support.appendingPathComponent($0).path)}
+            ?? names.first {FileManager.default.fileExists(atPath:movies.appendingPathComponent($0).path)}
+            ?? names[0]
         root=support.appendingPathComponent(folder)
         media=movies.appendingPathComponent(folder)
         project=trial ?? "pastafarianplay\(getuid())"
