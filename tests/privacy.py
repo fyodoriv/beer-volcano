@@ -19,7 +19,8 @@ allowed = {
     "scripts/offline.sh", "scripts/package.py", "scripts/setup.sh", "tests/main.swift",
     "tests/privacy.py", ".github/dependabot.yml", ".github/workflows/ci.yml",
     "scripts/update.sh", "scripts/history.sh", "scripts/pins.py", "tests/test_delivery.py",
-    "SECURITY.md", "NOTICE.md",
+    "SECURITY.md", "NOTICE.md", "tests/docs.py", "docs/proof/metrics.json",
+    "docs/screenshots/session.png", "docs/screenshots/review.png", "docs/screenshots/activity.png",
 }
 paths = set(subprocess.check_output(["git", "ls-files"], text=True).splitlines())
 assert paths == allowed, "Review unexpected or missing files before archiving."
@@ -27,6 +28,19 @@ for name in allowed:
     path = root / name
     assert path.is_file() and not path.is_symlink()
     data = path.read_bytes()
+    if name.startswith("docs/screenshots/"):
+        assert data.startswith(b"\x89PNG\r\n\x1a\n")
+        # Reject embedded text, EXIF and other unreviewed metadata.
+        offset = 8
+        while offset < len(data):
+            size = int.from_bytes(data[offset:offset+4], "big")
+            chunk = data[offset+4:offset+8]
+            assert chunk in {b"IHDR", b"IDAT", b"IEND", b"iCCP", b"cHRM", b"sRGB", b"gAMA", b"pHYs"}
+            offset += size + 12
+            if chunk == b"IEND":
+                break
+        assert offset == len(data) and chunk == b"IEND"
+        assert name in (root / "README.md").read_text()
     assert str(Path.home()).encode() not in data
     assert b"Library/Application Support/" + b"Plex" + b"VPN" not in data
     data = data.replace(b"SwitchOn@2x.png",b"").replace(b"SwitchOff@2x.png",b"")

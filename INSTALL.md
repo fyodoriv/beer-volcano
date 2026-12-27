@@ -1,15 +1,106 @@
-# Install or update
+# Install or update Pastafarian Play
 
-## Requirements
+This guide covers the **0.5.0 source preview**. The default branch may show an older interface. Check the version in [app/Info.plist](app/Info.plist) if your controls look different.
 
-- Apple silicon Mac with macOS 13 or later and a compatible [Docker Desktop](https://docs.docker.com/desktop/setup/install/mac-install/) in Applications. Start its default local engine.
-- [Plex Media Server](https://www.plex.tv/media-server-downloads/) on the same Mac for the Plex window.
-- A NordVPN subscription with [manual setup service credentials](https://support.nordvpn.com/hc/en-us/articles/19685514639633-How-to-find-your-service-credentials-for-manual-NordVPN-setup).
-- To build, install Xcode Command Line Tools, Python 3 and `rsvg-convert`. Homebrew provides the last tool through `brew install librsvg`.
+[Build the preview](#build-the-preview) · [First session](#first-session) · [English subtitles](#english-subtitles) · [Troubleshooting](#troubleshooting) · [Updates](#updates)
 
-## Verify your first download
+## Build the preview
 
-Download the named source ZIP from the [latest release](https://github.com/fyodoriv/pastafarian-play/releases/latest). Use the current [GitHub CLI](https://cli.github.com/) signed in to GitHub. In the download folder, run these commands together. They verify the exact release asset and the workflow that built it.
+Use a trusted Apple silicon Mac with macOS 13 or later. Choose a version of each dependency that supports your Mac.
+
+1. Install Xcode Command Line Tools, Python 3 and `rsvg-convert`. If you use Homebrew, run `brew install librsvg` for the last tool.
+2. Put [Docker Desktop](https://docs.docker.com/desktop/setup/install/mac-install/) in Applications. Open it and wait for the local engine to start.
+3. Install [Plex Media Server](https://www.plex.tv/media-server-downloads/) on this Mac. Check that [local Plex Web](http://127.0.0.1:32400/web/) opens.
+4. Have a NordVPN subscription and [manual setup service credentials](https://support.nordvpn.com/hc/en-us/articles/19685514639633-How-to-find-your-service-credentials-for-manual-NordVPN-setup). Keep them out of chat and Terminal.
+
+For a first checkout, run these commands from a folder where you keep projects.
+
+```bash
+git clone --branch feature/authorized-media https://github.com/fyodoriv/pastafarian-play.git
+cd pastafarian-play
+```
+
+This branch can change. Review the source before building. If you already have the preview, start here from the project folder.
+
+```bash
+bash scripts/setup.sh
+```
+
+Wait for **PASS Mac, Docker Desktop socket and build tools**. The build checks use fictional data. They do not start your media services or verify a real VPN connection.
+
+```bash
+open "$(cat build/latest)"
+```
+
+The menu bar icon opens the controls. To keep the app, quit it while stopped and move the built **Pastafarian Play.app** to Applications. The build uses an ad hoc signature and has no Apple notarization. Keep macOS security protections enabled.
+
+## First session
+
+Read the [authorized-use rules](README.md#before-you-request-anything) and [local storage details](SECURITY.md#local-data). Starting can resume old transfers. Leave the services stopped if you cannot verify the queue, sources or existing monitors. Keep automatic watchlist imports off.
+
+### Connect once
+
+1. Open the menu bar icon and choose **Set up NordVPN**. Enter the service username and password in the Mac dialog. **Save setup** leaves transfers off.
+2. Choose **Media folders**. In Plex Media Server, create separate libraries pointing to the **Movies** and **TV Shows** folders inside `~/Movies/Pastafarian Play`.
+3. Choose **Open Plex** to sign in. You can play an existing library with transfers stopped.
+
+### Start and check the connection
+
+Choose **Start media apps**. The first run can take several minutes while Docker fetches software. Wait for **Running** and **Download apps · Protected**.
+
+**This Mac · Disconnected** can be normal. It describes the separate Mac VPN. See the [example menu](docs/screenshots/session.png).
+
+On first use, set local logins in the media managers when prompted. Open **Search sources** and configure only sources that permit automated access and sharing. There are no bundled sources.
+
+### Request a movie or season
+
+1. In the Mac window, open **Downloads** in the toolbar. Type a title and choose **Find**.
+2. Check the year. For TV, choose one season. Select **Review movie** or **Review season**.
+3. Read the [permission prompt](docs/screenshots/review.png). Choose **Cancel** if unsure. Otherwise choose **I have permission · Request**.
+4. Watch [Activity](docs/screenshots/activity.png). The panel refreshes every eight seconds while open. Once the manager imports the file, give Plex time to scan the library.
+
+To end the session, choose **Stop media apps**. Wait for **Stopped** before choosing **Quit menu**. Closing the Plex window leaves transfers running.
+
+## English subtitles
+
+Open **Subtitles** to configure providers you are authorized to use. The default setup checks embedded English subtitles. Availability depends on the file and provider.
+
+In Plex, select English as your preferred subtitle language and enable subtitles by default. Check the selected track during playback. If no English track appears, check the file and provider results before trying another scan.
+
+## Troubleshooting
+
+| What you see | What to do |
+| --- | --- |
+| Build stops before the app opens | Run `bash scripts/doctor.sh`. Check the named tool, Docker Desktop location and local engine. |
+| **VPN blocked** or **Check VPN** | Stop the session. Check Docker and NordVPN service credentials. Retry only when the issue is resolved. |
+| **Settings changed. Repeat setup.** | Stop the services. Review the new settings or image pins, then run **Set up NordVPN** again. |
+| No Downloads panel in the browser | Use **Open Plex** from the menu bar. The companion panel lives in the Mac app. |
+| No results or no transfer | Check the year, source permissions, configured indexers and release limits. Avoid duplicate requests. |
+| Transfer finished but Plex shows nothing | Check the import in Radarr or Sonarr. Confirm the library folder, then scan the matching Plex library. |
+
+If the issue persists, [report it without private data](CONTRIBUTING.md).
+
+## Service reference
+
+| Menu item | Service | Purpose |
+| --- | --- | --- |
+| Add a movie | Radarr | Movie profiles and imports |
+| Add a show | Sonarr | TV seasons and episode imports |
+| Search sources | Prowlarr | Authorized indexers |
+| Downloads in the menu bar | Transmission | Transfer queue and upload settings |
+| Subtitles | Bazarr | English subtitle providers |
+
+Gluetun supplies the VPN network for all five services. The **Downloads** button in the Plex window opens the companion panel. Direct changes in the service interfaces can bypass its confirmation step.
+
+## Updates
+
+The preview is built from source. Check [Releases](https://github.com/fyodoriv/pastafarian-play/releases) before using the verification commands below. They require a published, immutable release with a named source ZIP. A branch checkout and GitHub’s generic source archives do not carry that release verification.
+
+For an update, stop the media apps and quit the menu. Keep your current bundle and back up your private settings and media. Build the reviewed source in a separate folder. Replace the bundle only after the new build passes its checks. Repeat setup while stopped if the pinned images changed.
+
+### Verify your first download
+
+Download the named source ZIP from the [latest release](https://github.com/fyodoriv/pastafarian-play/releases). Use the current [GitHub CLI](https://cli.github.com/) signed in to GitHub. In the download folder, run these commands together. They verify the exact release asset and the workflow that built it.
 
 ~~~sh
 (
@@ -25,9 +116,9 @@ Download the named source ZIP from the [latest release](https://github.com/fyodo
 )
 ~~~
 
-Extract the archive only if both checks pass. Continue with [Build from source](#build-from-source).
+Extract the archive only if both checks pass. Continue with [Build the preview](#build-the-preview) using the extracted folder instead of cloning.
 
-## Verify an update
+### Verify an update
 
 Use **Watch → Custom → Releases** on GitHub for notifications. From a trusted copy of this repository, use a current [GitHub CLI](https://cli.github.com/) signed in to GitHub and Python 3.
 
@@ -38,38 +129,6 @@ bash scripts/update.sh
 The command checks the latest immutable release, the archive's GitHub provenance, its commit on the main workflow and its SHA-256 checksum. It extracts verified source into a new folder in Downloads. It never executes the download or changes your installed app. If verification fails, keep your current copy and check [security guidance](SECURITY.md).
 
 Review the changes and run the build commands below from the verified folder. The attached source ZIP is the verified asset. GitHub also generates separate, generic source archives.
-
-## Build from source
-
-From the extracted source folder or a Git checkout, run the following.
-
-~~~sh
-bash scripts/setup.sh
-open "$(cat build/latest)"
-~~~
-
-The setup script prints the app path and finishes with the doctor check. Move **Pastafarian Play.app** to Applications if desired. The build is local and ad hoc signed. Keep your Mac’s security settings enabled.
-
-When updating, stop the media apps and quit the menu before replacing the app. Keep the previous bundle until the new build passes the checks. If the pinned images or settings changed, repeat **Set up NordVPN** while stopped.
-
-## First session
-
-Read the [authorized-use rules](README.md#before-you-request-anything). Leave services stopped if the existing queue, monitored releases or sources may include material you cannot download and share. Do not connect automatic watchlist imports. They can submit requests outside the confirmation panel.
-
-1. Choose **Pastafarian → Set up NordVPN** in the menu bar. Paste the service username and password into the native fields. Never share either value in a chat, issue, log or command.
-2. Click **Start media apps**. The initial image downloads can take several minutes. Wait for **Running** and **Download apps · Protected**. The Mac VPN is controlled separately.
-3. Open **Guide** in the menu. Follow its steps to set local logins, add authorized sources and subtitle providers, and point Plex at the Movies and TV Shows folders inside **Movies → Pastafarian Play**.
-4. Use **Open Plex** to sign in. Select **Downloads** to check activity. Search inside this panel. Review one movie or season and confirm your permission to download and share it. Choose **Cancel** if unsure. The normal browser player remains available through **Open in Browser**.
-
-## Verify a build
-
-Run `bash scripts/doctor.sh` for a quick check. For the full gate, use a full Git checkout with Gitleaks 8.30.1 or newer. Review [the pinned images](resources/Dockerfile) and ensure Docker has each one locally. The first session fetches missing images. To prepare an offline test without signing in, run `python3 scripts/pins.py` and pull the printed image references with Docker Desktop.
-
-~~~sh
-bash scripts/check.sh
-~~~
-
-If your development machine uses heavy-run, run `heavy-run --browser bash scripts/check.sh` instead. The gate uses empty test data and an isolated network. It checks the app, permission and cancellation controls, queue UI, icon sizes and ZIP contents. Find the resulting archive in `dist/`.
 
 ## Optional agent setup
 

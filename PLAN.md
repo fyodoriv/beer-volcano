@@ -71,3 +71,5 @@ Success — Three real WebKit views with fixture data, zero private records, zer
 Pivot — Remove an unverified image or claim. Hold the About link until the documented preview and screenshots are reachable. Keep the protected branch and the release draft unchanged.
 
 Anchor — The installation script, the packaged menu and request panel, and https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-readmes
+
+Local result — A clean checkout built successfully and passed the doctor and signature checks. The README checker went from six findings to zero. The offline gate passed, including the three fixture screenshots and the saved request counts. Negative checks rejected missing pages, missing headings, changed counts and EXIF metadata. The running app and the installation scripts were unchanged.
