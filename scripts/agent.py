@@ -29,9 +29,14 @@ def installed():
     found=[d/NAME for d in locations if (d/NAME).exists() or (d/NAME).is_symlink()]
     if len(found)>1:
         raise Problem("Two copies found. Keep the one you use and review the other before setup.")
-    if any((d/name).exists() or (d/name).is_symlink() for d in locations
-           for name in ("Pastafarian Play.app","Noodly Play.app","Plex Switch.app")):
-        raise Problem("Earlier installation found. Follow the upgrade section of INSTALL.md first.")
+    # Identify earlier installations by their bundled components, even if renamed.
+    for location in locations:
+        for app in location.glob("*.app"):
+            if app in found:
+                continue
+            resources=app/"Contents/Resources"
+            if (resources/"requests_bridge.py").is_file() and (resources/"panel.html").is_file():
+                raise Problem("Earlier installation found. Follow the upgrade section of INSTALL.md first.")
     return found[0] if found else None
 
 
@@ -39,7 +44,7 @@ def validate(app):
     if app.is_symlink() or not (app/ENTRY).is_file():
         raise Problem("Check the existing application. It was left unchanged.")
     info=plistlib.loads((app/"Contents/Info.plist").read_bytes())
-    if info.get("CFBundleIdentifier")!="dev.fyodoriv.PastafarianPlay" or info.get("CFBundleExecutable")!="BeerVolcano":
+    if info.get("CFBundleIdentifier")!="dev.fyodoriv.BeerVolcano" or info.get("CFBundleExecutable")!="BeerVolcano":
         raise Problem("Another app uses this name. Existing files were preserved.")
     run("/usr/bin/codesign","--verify","--strict","--deep",str(app))
 

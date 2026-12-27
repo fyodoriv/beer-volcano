@@ -4,7 +4,7 @@ Report a suspected security problem through [private vulnerability reporting](ht
 
 ## Local data
 
-The paths below apply to new installations. [Existing installations](INSTALL.md#upgrading-an-existing-installation) keep their original paths. The optional invitation editor runs in the local guide page. It sends no messages. Anyone with the exported text file can read it. Use public details only.
+See [upgrade steps](INSTALL.md#upgrading-an-existing-installation) before moving an existing installation. The optional invitation editor runs in the local guide page. It sends no messages. Anyone with the exported text file can read it. Use public details only.
 
 - The app saves NordVPN service credentials in **unencrypted, owner-only files** under `~/Library/Application Support/Beer Volcano`. Protect that folder and its backups. Never share its contents.
 - Your media stays under `~/Movies/Beer Volcano`. No accounts, indexers, media or personal library settings ship with the source.

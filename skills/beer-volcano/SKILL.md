@@ -1,6 +1,6 @@
 ---
 name: beer-volcano
-description: Set up Beer Volcano, check its VPN status, open Plex or guide a movie or TV request on a Mac. Use for the Beer Volcano source preview and upgrades from Pastafarian Play.
+description: Set up Beer Volcano, check its VPN status, open Plex or guide a movie or TV request on a Mac. Use for setup and upgrades.
 ---
 
 Handle the computer steps. Give the user a short status and one next action. Keep credentials in the native dialog. Never request them in chat, shell arguments, files or logs. Never change the Mac VPN. An install, check or open request does not authorize starting or stopping transfers.

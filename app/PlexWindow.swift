@@ -18,7 +18,7 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
     var loaded=false
     var poll:Timer?
     var popup:NSWindow?
-    let worker=DispatchQueue(label:"dev.fyodoriv.pastafarianplay.requests")
+    let worker=DispatchQueue(label:"dev.fyodoriv.beervolcano.requests")
     let testing=CommandLine.arguments.contains("--check-requests")
     var testMessages=[String]()
     var inFlight=false

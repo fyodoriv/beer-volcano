@@ -38,7 +38,7 @@ final class PlexMenu: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
         icon.accessibilityDescription = "Beer Volcano"
         return icon
     }
-    let worker = DispatchQueue(label:"dev.fyodoriv.pastafarianplay.operations", qos:.userInitiated)
+    let worker = DispatchQueue(label:"dev.fyodoriv.beervolcano.operations", qos:.userInitiated)
 
     func invoke(_ action: String) -> [String:String] {
         session.invoke(action)

@@ -25,16 +25,9 @@ struct Session {
             "setup":"Set up NordVPN","library":"Media folders","help":"Guide"]) {a,_ in a}
     }
     init(home:URL = FileManager.default.homeDirectoryForCurrentUser, trial:String?=nil) {
-        // Keep an existing installation together. Compose mounts depend on these paths.
-        let support=home.appendingPathComponent("Library/Application Support")
-        let movies=home.appendingPathComponent("Movies")
-        let names=["Beer Volcano","Pastafarian Play","Noodly Play"]
-        let folder=names.first {FileManager.default.fileExists(atPath:support.appendingPathComponent($0).path)}
-            ?? names.first {FileManager.default.fileExists(atPath:movies.appendingPathComponent($0).path)}
-            ?? names[0]
-        root=support.appendingPathComponent(folder)
-        media=movies.appendingPathComponent(folder)
-        project=trial ?? "pastafarianplay\(getuid())"
+        root=home.appendingPathComponent("Library/Application Support/Beer Volcano")
+        media=home.appendingPathComponent("Movies/Beer Volcano")
+        project=trial ?? "beervolcano\(getuid())"
     }
     func path(_ name:String)->URL { root.appendingPathComponent(name) }
     var ready:Bool { files.fileExists(atPath:path("compose.json").path) }

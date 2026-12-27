@@ -31,13 +31,20 @@ class Onboarding(unittest.TestCase):
         self.addCleanup(change.stop)
 
     def test_earlier_install_prevents_second_setup(self):
-        for name in ("Noodly Play.app","Plex Switch.app"):
-            app=self.system/name
-            app.mkdir()
-            with self.assertRaises(agent.Problem):
-                agent.guide("setup")
-            self.assertEqual(self.calls,[])
-            app.rmdir()
+        for location in (self.system,self.home/"Applications"):
+            with tempfile.TemporaryDirectory(dir=location.parent) as tmp:
+                app=Path(tmp)/"Renamed.app"
+                self.bundle(app)
+                resources=app/"Contents/Resources"
+                resources.mkdir()
+                for name in ("requests_bridge.py","panel.html"):
+                    (resources/name).touch()
+                location.mkdir(exist_ok=True)
+                dest=app.rename(location/app.name)
+                with self.assertRaisesRegex(agent.Problem,"Earlier installation"):
+                    agent.guide("setup")
+                self.assertEqual(self.calls,[])
+                dest.rename(app)
 
     def bundle(self,app):
         (app/agent.ENTRY).parent.mkdir(parents=True)
@@ -80,10 +87,7 @@ class Onboarding(unittest.TestCase):
         self.assertEqual((path/"SKILL.md").read_text(),"Keep this")
         self.assertFalse(any(c[0]=="/usr/bin/open" or "scripts/setup.sh" in c for c in self.calls))
 
-    def test_migration_and_duplicates(self):
-        (self.system/"Pastafarian Play.app").mkdir()
-        with self.assertRaises(agent.Problem):
-            agent.guide("setup")
+    def test_duplicate_installations(self):
         for d in (self.home/"Applications",self.system):
             self.bundle(d/agent.NAME)
         with self.assertRaises(agent.Problem):

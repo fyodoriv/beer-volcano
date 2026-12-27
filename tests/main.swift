@@ -1,18 +1,14 @@
 import Foundation
 umask(0o077)
 let root=FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/BeerVolcanoTests-"+UUID().uuidString)
-let trial=Session(home:root,trial:"pastafariantest"+String(getpid()))
+let trial=Session(home:root,trial:"beervolcanotest"+String(getpid()))
 func check() throws {
     defer {try? FileManager.default.removeItem(at:root)}
     precondition(trial.root.lastPathComponent=="Beer Volcano" && trial.media.lastPathComponent=="Beer Volcano")
-    let prior=root.appendingPathComponent("prior")
-    let priorRoot=prior.appendingPathComponent("Library/Application Support/Noodly Play")
-    try FileManager.default.createDirectory(at:priorRoot,withIntermediateDirectories:true)
-    let retained=Session(home:prior)
-    precondition(retained.root.path==priorRoot.path && retained.media.lastPathComponent=="Noodly Play")
+    precondition(Session(home:root).project=="beervolcano\(getuid())")
     let upgrade=root.appendingPathComponent("upgrade")
-    let oldRoot=upgrade.appendingPathComponent("Library/Application Support/Pastafarian Play")
-    let oldMedia=upgrade.appendingPathComponent("Movies/Pastafarian Play")
+    let oldRoot=upgrade.appendingPathComponent("Library/Application Support/Beer Volcano")
+    let oldMedia=upgrade.appendingPathComponent("Movies/Beer Volcano")
     try FileManager.default.createDirectory(at:oldMedia,withIntermediateDirectories:true)
     precondition(Session(home:upgrade).media.path==oldMedia.path)
     try FileManager.default.createDirectory(at:oldRoot,withIntermediateDirectories:true)

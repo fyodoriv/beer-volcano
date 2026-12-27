@@ -44,7 +44,9 @@ The menu bar icon opens the controls. To keep the app, quit it while stopped and
 
 ### Upgrading an existing installation
 
-If you use Pastafarian Play or Noodly Play, stop its services and quit the old menu before upgrading. Keep a backup outside Applications. Install only one copy of Beer Volcano. Existing installations keep their original settings and media folders. Leave the files and Plex libraries in place. Use **Media folders** to check the location. The GitHub repository address stays the same.
+Stop the media services in the previous app and quit its menu before upgrading. Back up the app, settings and media. Keep just one installed copy.
+
+If the previous version used different folder names, move its settings folder to `~/Library/Application Support/Beer Volcano` and its media folder to `~/Movies/Beer Volcano` while stopped. If either destination already exists, stop and check both copies. Never merge or overwrite folders. Update your Plex library paths before scanning. Run **Set up NordVPN** again to refresh the service paths. Check **Media folders** before starting transfers.
 
 ## First session
 

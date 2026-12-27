@@ -16,9 +16,9 @@
 2. Apply the new identity and test the packaged player.
 3. Scan the release tree and verify public access.
 
-The source tree includes only the app, its own artwork, documentation, packaging scripts and checks. The build creates a standalone Pastafarian Play bundle with a separate per-user storage directory.
+The source tree includes only the app, its own artwork, documentation, packaging scripts and checks. The build creates a standalone Beer Volcano bundle with a separate per-user storage directory.
 
-The Apple silicon build passed offline initialization with empty libraries, ten icon sizes, both menu states, request controls and the extracted ZIP test. Source and package privacy checks passed. The published branch can be checked with `git ls-remote https://github.com/fyodoriv/pastafarian-play.git refs/heads/main`.
+The Apple silicon build passed offline initialization with empty libraries, ten icon sizes, both menu states, request controls and the extracted ZIP test. Source and package privacy checks passed. The published branch can be checked with `git ls-remote https://github.com/fyodoriv/beer-volcano.git refs/heads/main`.
 
 ## 2026-12-27 • Download on a Mac Plex title page
 
@@ -86,7 +86,7 @@ Pivot — Do not publish if the original library is lost, the guide contacts an 
 
 Anchor — https://www.spaghettimonster.org/about/ and the app’s existing Guide action.
 
-Local result — Noodly Play passed the fresh and legacy folder checks, WebKit controls, isolated service setup and extracted ZIP verification. The local invitation editor rejected blank input and exported the expected text with zero external requests in four browser checks. The menu action list stayed unchanged.
+Local result — Beer Volcano passed the fresh and legacy folder checks, WebKit controls, isolated service setup and extracted ZIP verification. The local invitation editor rejected blank input and exported the expected text with zero external requests in four browser checks. The menu action list stayed unchanged.
 
 ## 2026-12-27 • One agent setup command
 

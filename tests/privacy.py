@@ -48,9 +48,12 @@ for name in allowed:
     assert not re.search(rb"gh[pousr]_[a-zA-Z0-9]{34,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+[.][a-zA-Z]{2,}", data)
 bundle = plistlib.loads((root / "app/Info.plist").read_bytes())
 assert bundle["CFBundleName"] == bundle["CFBundleDisplayName"] == "Beer Volcano"
-assert bundle["CFBundleIdentifier"] == "dev.fyodoriv.PastafarianPlay"
+assert bundle["CFBundleIdentifier"] == "dev.fyodoriv.BeerVolcano"
 assert bundle["CFBundleExecutable"] == "BeerVolcano"
 assert bundle["CFBundleIconFile"] == "BeerVolcano.icns"
+assert bundle["CFBundleExecutable"] == bundle["CFBundleName"].replace(" ", "")
+assert bundle["CFBundleIdentifier"].split(".")[-1] == bundle["CFBundleExecutable"]
+assert "commands/" + bundle["CFBundleName"].lower().replace(" ", "-") + ".md" in paths
 assert "art/BeerVolcano.png" in (root / "README.md").read_text()
 images = json.loads(subprocess.check_output(["python3","scripts/pins.py"]))
 assert set(images) == {"vpn","transmission","radarr","sonarr","bazarr","prowlarr"}
