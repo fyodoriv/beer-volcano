@@ -214,3 +214,15 @@ Result — Rendered and inspected the 20 cinema concepts and 10 Close-up variati
 **Pivot** — Revise on any lower score, broken link or mismatch with the app. Hold publication if a required check fails.
 
 **Anchor** — The owner requested features before installation, the naming story last and three independent reviews. The [first session](INSTALL.md#first-session) defines the behavior to explain.
+
+## 2026-12-28 · Publish the reviewed source
+
+**Hypothesis** — Using the default branch for setup and keeping the new digest format compatible with release checks will let readers build the reviewed edition after branch cleanup.
+
+**Measurement** — Run `heavy-run --browser bash scripts/check.sh` on the combined revision. Compare the icon and archive checksums against the expected bytes. Run `bash scripts/update.sh` with a fresh destination after publication.
+
+**Success** — The three README reviewers pass the published instructions. Both setup routes match the default branch. Zero writes on cancellation, one per approval, zero injected scripts. All required checks pass and the verified source archive matches the published commit.
+
+**Pivot** — Stop on one changed checksum, one unapproved request, one stale setup link or one missing release check. Never replace the installed app during release verification.
+
+**Anchor** — [Dependency update](https://github.com/fyodoriv/beer-volcano/pull/9) and [release workflow](.github/workflows/ci.yml). The updated digest type lacks direct hexadecimal formatting.
