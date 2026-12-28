@@ -86,9 +86,24 @@ fn schema(api: &impl Api, service: &str, route: &str, kind: &str) -> Result<V> {
         .cloned()
         .context("implementation")
 }
+fn subtitles_ready(database: &Path) -> bool {
+    // Bazarr creates the file before it finishes migrating and seeding the tables.
+    // Only read here. Apply the profile after the isolated services have stopped.
+    database.is_file()
+        && pipe(
+            Command::new("/usr/bin/sqlite3")
+                .args(["-readonly", "-batch", "-bail", "-init", "/dev/null"])
+                .arg(database),
+            b"SELECT profileId FROM table_languages_profiles LIMIT 0;
+          SELECT 1 FROM table_settings_languages WHERE code2='en' LIMIT 1;",
+            3,
+        )
+        .is_ok_and(|output| output == b"1\n")
+}
+
 pub fn connect(api: &impl Api, root: &Path) -> Result<()> {
     let deadline = Instant::now() + Duration::from_secs(95);
-    while !root.join("bazarr/db/bazarr.db").is_file()
+    while !subtitles_ready(&root.join("bazarr/db/bazarr.db"))
         || !["sonarr", "radarr", "prowlarr"]
             .iter()
             .all(|app| api.get(app, "system/status").is_ok())
@@ -218,5 +233,36 @@ COMMIT;
         12,
     )?;
     fs::write(path, out)?;
+    Ok(())
+}
+
+#[cfg(all(test, target_os = "macos"))]
+#[test]
+fn subtitle_readiness() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let db = dir.path().join("bazarr.db");
+    assert!(!subtitles_ready(&db));
+    assert!(!db.exists());
+    fs::File::create(&db)?;
+    assert!(!subtitles_ready(&db), "an empty file is not ready");
+    let sql = |statement: &str| {
+        pipe(
+            Command::new("/usr/bin/sqlite3")
+                .args(["-batch", "-bail", "-init", "/dev/null"])
+                .arg(&db),
+            statement.as_bytes(),
+            3,
+        )
+    };
+    sql("CREATE TABLE table_settings_languages (code2 TEXT, enabled INTEGER);")?;
+    assert!(!subtitles_ready(&db));
+    sql("CREATE TABLE table_languages_profiles (profileId INTEGER);")?;
+    assert!(!subtitles_ready(&db));
+    sql("INSERT INTO table_settings_languages VALUES ('en', 0);")?;
+    assert!(subtitles_ready(&db));
+    assert_eq!(
+        sql("SELECT enabled FROM table_settings_languages;")?,
+        b"0\n"
+    );
     Ok(())
 }

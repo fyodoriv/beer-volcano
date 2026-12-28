@@ -45,6 +45,7 @@ jobs:
           test "$(uname -m)" = arm64
           bash scripts/build.sh
           scripts/bv package
+          cargo test --locked --lib subtitle_readiness
           bash scripts/offline.sh --spec-only
 
   services:
