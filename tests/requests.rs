@@ -13,6 +13,7 @@ struct Fake {
     movie: bool,
     show: bool,
     partial: bool,
+    ambiguous: bool,
     imported: bool,
 }
 impl Api for Fake {
@@ -36,6 +37,11 @@ impl Api for Fake {
             });
         }
         if path.contains("lookup?") {
+            if self.ambiguous && movie {
+                return Ok(
+                    json!([{"title":"Sample","year":1990,"tmdbId":9},{"title":"Sample","year":1990,"tmdbId":10}]),
+                );
+            }
             return Ok(
                 json!([{"title":if movie{"Sample"}else{"Show"},"year":1990,"tmdbId":9,"tvdbId":7,"seasons":[{"seasonNumber":0},{"seasonNumber":1},{"seasonNumber":2}]}]),
             );
@@ -199,6 +205,9 @@ fn direct_requires_complete_exact_match() -> Result<()> {
         assert!(dispatch(&api, &msg)?["direct"].is_null())
     }
     msg["year"] = json!(1990);
+    api.ambiguous = true;
+    assert!(dispatch(&api, &msg)?["direct"].is_null());
+    api.ambiguous = false;
     api.partial = true;
     assert!(dispatch(&api, &msg)?["direct"].is_null());
     assert!(api.writes.lock().unwrap().is_empty());
