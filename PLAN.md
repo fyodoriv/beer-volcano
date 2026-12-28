@@ -55,3 +55,15 @@ Result — Version 0.4.0 passed all ten request tests and the packaged WebKit an
 **Pivot** — Hold delivery if setup starts a transfer, replaces an installation, exposes a credential or requires another build command.
 
 **Anchor** — The owner asked for a short Terminal command and one short sentence for agents. The existing setup guide keeps service credentials in the native Mac dialog.
+
+## 2026-12-28 · Setup from an empty folder
+
+**Hypothesis** — Including the repository in the agent prompt removes the manual download step. A Terminal user can reach the same installer with one command.
+
+**Measurement** — Run `python3 tests/test_onboarding.py` and `heavy-run --browser bash scripts/check.sh`. Check the documented command in an empty folder with a disposable clone and a test installer.
+
+**Success** — Both guides give one self-contained agent sentence followed by one clone-and-run command. Both select the intended source version. Setup changes zero transfers.
+
+**Pivot** — Revise the instructions if either route needs a separate download step, targets the wrong branch or fails an onboarding check.
+
+**Anchor** — The owner requested a single agent prompt, a manual alternative and an explanation of what the [installer](scripts/agent.py) changes.
