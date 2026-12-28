@@ -115,3 +115,15 @@ Result — Version 0.4.0 passed all ten request tests and the packaged WebKit an
 **Pivot** — Hold publication on one incorrect readiness result or one failed setup. Inspect the failing stage without printing private values.
 
 **Anchor** — The offline test failed during the subtitle transaction after the queue and configuration checks. The setup code checked file existence alone before stopping services.
+
+## 2026-12-28 · README for new Plex users
+
+**Hypothesis** — Showing the request flow, transfer controls and limits before setup will help readers decide whether the app fits their library.
+
+**Measurement** — Have three independent readers score both editions for readability and practical guidance. Check the setup commands against INSTALL.md and run `heavy-run --browser bash scripts/check.sh` on each edition.
+
+**Success** — Each reviewer gives both editions at least 9/10 on each measure. All links and setup examples work, and the name story appears once at the end.
+
+**Pivot** — Revise on any lower score, broken link or mismatch with the app. Hold publication if a required check fails.
+
+**Anchor** — The owner requested features before installation, the naming story last and three independent reviews. The [first session](INSTALL.md#first-session) defines the behavior to explain.
