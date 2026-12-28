@@ -16,8 +16,12 @@ fn release_boundary() {
             && publish.contains("github.event_name == 'push' && github.ref == 'refs/heads/main'")
     );
     let action = Regex::new(r"^actions/(checkout|attest)@[0-9a-f]{40}$").unwrap();
-    for line in CI.lines().filter_map(|l| l.trim().strip_prefix("- uses: ")) {
-        assert!(action.is_match(line))
+    for line in CI
+        .lines()
+        .filter_map(|l| l.trim().trim_start_matches("- ").strip_prefix("uses: "))
+    {
+        let reference = line.split_once(" #").map_or(line, |(name, _)| name).trim();
+        assert!(action.is_match(reference))
     }
     assert_eq!(
         CI.matches("actions/checkout@").count(),
