@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="art/BeerVolcano.png" width="120" alt="Beer Volcano cinema logo">
+  <img src="art/BeerVolcano.png" width="120" alt="Beer Volcano with a yellow play button and a red pop-art background">
 </p>
 
 <h1 align="center">Beer Volcano</h1>
@@ -24,13 +24,15 @@ git clone --branch feature/authorized-media https://github.com/fyodoriv/beer-vol
 
 ### What setup does
 
-Both routes download the source into a `beer-volcano` folder and run `./setup`.
+**Before you start**, run Docker Desktop and install Plex Media Server on this Mac. You’ll need Apple’s Command Line Tools, Python 3 and a NordVPN subscription. [Check the requirements](INSTALL.md).
 
-- [Checks your Mac](scripts/doctor.sh) for Docker Desktop and the build tools, then looks for Plex Media Server.
-- Builds and installs Beer Volcano in `~/Applications` if needed, or reuses a compatible installation.
-- Links the [setup skill](skills/beer-volcano/SKILL.md) for Claude Code and Codex without replacing existing shortcuts. Keep the cloned folder for those links.
+1. Both routes download the source into `beer-volcano` and run `./setup`. The installer [checks your Mac](scripts/doctor.sh) and tells you if a prerequisite is missing.
+2. Setup installs Beer Volcano in `~/Applications` or reuses a compatible copy. Keep the cloned folder for the [Claude Code and Codex shortcuts](skills/beer-volcano/SKILL.md).
+3. On first use, enter your **NordVPN service credentials** in the **Set up NordVPN** window on your Mac. Keep them out of chat. Choose **Save setup**.
 
-On first use, enter your NordVPN service credentials only in the **Set up NordVPN** dialog on your Mac. Keep them out of chat. **Setup never starts or stops transfers.**
+**Setup never starts or stops transfers.** When you’re ready, choose **Beer Volcano → Start media apps** in the menu bar. Wait for **Download apps · Protected**. The separate **This Mac** indicator can stay disconnected.
+
+If setup stops, fix the reported problem and run `./setup` again inside the existing folder.
 
 [Requirements and first run](INSTALL.md) · [Troubleshooting](INSTALL.md#troubleshooting)
 

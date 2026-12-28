@@ -18,13 +18,15 @@ git clone --branch feature/authorized-media https://github.com/fyodoriv/beer-vol
 
 ### What setup does
 
-Both routes download the source into a `beer-volcano` folder and run `./setup`.
+**Before you start**, run Docker Desktop and install Plex Media Server on this Mac. You’ll need Apple’s Command Line Tools, Python 3 and a NordVPN subscription. [Check the requirements](#build-the-preview).
 
-- [Checks your Mac](scripts/doctor.sh) for Docker Desktop and the build tools, then looks for Plex Media Server.
-- Builds and installs Beer Volcano in `~/Applications` if needed, or reuses a compatible installation.
-- Links the [setup skill](skills/beer-volcano/SKILL.md) for Claude Code and Codex without replacing existing shortcuts. Keep the cloned folder for those links.
+1. Both routes download the source into `beer-volcano` and run `./setup`. The installer [checks your Mac](scripts/doctor.sh) and tells you if a prerequisite is missing.
+2. Setup installs Beer Volcano in `~/Applications` or reuses a compatible copy. Keep the cloned folder for the [Claude Code and Codex shortcuts](skills/beer-volcano/SKILL.md).
+3. On first use, enter your **NordVPN service credentials** in the **Set up NordVPN** window on your Mac. Keep them out of chat. Choose **Save setup**.
 
-On first use, enter your NordVPN service credentials only in the **Set up NordVPN** dialog on your Mac. Keep them out of chat. **Setup never starts or stops transfers.**
+**Setup never starts or stops transfers.** When you’re ready, choose **Beer Volcano → Start media apps** in the menu bar. Wait for **Download apps · Protected**. The separate **This Mac** indicator can stay disconnected.
+
+If setup stops, fix the reported problem and run `./setup` again inside the existing folder.
 
 Use `/beer-volcano` in Claude Code or `$beer-volcano` in Codex to check status. Start a new agent session if the shortcut is missing. You can verify VPN protection once you start the [first session](#first-session).
 
@@ -32,7 +34,7 @@ Use `/beer-volcano` in Claude Code or `$beer-volcano` in Codex to check status. 
 
 Use a trusted Apple silicon Mac with macOS 13 or later. Choose a version of each dependency that supports your Mac.
 
-1. Install Xcode Command Line Tools, Python 3 and `rsvg-convert`. If you use Homebrew, run `brew install librsvg` for the last tool.
+1. Install Xcode Command Line Tools with `xcode-select --install` if needed. They include Git and Python 3.
 2. Put [Docker Desktop](https://docs.docker.com/desktop/setup/install/mac-install/) in Applications. Open it and wait for the local engine to start.
 3. Install [Plex Media Server](https://www.plex.tv/media-server-downloads/) on this Mac. Check that [local Plex Web](http://127.0.0.1:32400/web/) opens.
 4. Have a NordVPN subscription and [manual setup service credentials](https://support.nordvpn.com/hc/en-us/articles/19685514639633-How-to-find-your-service-credentials-for-manual-NordVPN-setup). Keep them out of chat and Terminal.
