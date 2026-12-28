@@ -42,20 +42,32 @@ final class PlexMenu: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
     func invoke(_ action: String) -> [String:String] {
         session.invoke(action)
     }
+    func startFailure(_ reason:String) -> NSAlert {
+        let notice=NSAlert()
+        notice.messageText="Media apps could not start"
+        notice.informativeText=reason+"\n\nCheck Download apps in the Beer Volcano menu. Open the guide for troubleshooting before you retry."
+        notice.addButton(withTitle:"Open guide")
+        notice.addButton(withTitle:"Dismiss").keyEquivalent="\u{1b}"
+        return notice
+    }
     func setup() {
         panel.performClose(nil)
         let alert=NSAlert()
         alert.messageText="Set up NordVPN"
-        alert.informativeText="Use the service credentials under Nord Account → Manual setup. Both are saved in private files on this Mac. Media goes in Movies → Beer Volcano. Downloads stay off until you press Start."
+        alert.informativeText="Use Nord Account → Manual setup. Your regular password won’t work.\n\nCredentials stay in unencrypted files only your account can read. Saving leaves transfers off."
         let user=NSSecureTextField(), password=NSSecureTextField()
-        user.placeholderString="Service username"
-        password.placeholderString="Service password"
+        let userTitle=NSTextField(labelWithString:"Service username")
+        let passwordTitle=NSTextField(labelWithString:"Service password")
+        for label in [userTitle,passwordTitle] {label.font = .systemFont(ofSize:14,weight:.medium)}
+        user.placeholderString="Paste username"
+        password.placeholderString="Paste password"
         user.setAccessibilityLabel("Service username")
         password.setAccessibilityLabel("Service password")
-        let fields=NSStackView(views:[user,password])
+        let fields=NSStackView(views:[userTitle,user,passwordTitle,password])
+        fields.alignment = .leading
         fields.orientation = .vertical
         fields.spacing=8
-        fields.frame=NSRect(x:0,y:0,width:310,height:96)
+        fields.frame=NSRect(x:0,y:0,width:310,height:148)
         for field in [user,password] {
             field.widthAnchor.constraint(equalToConstant:310).isActive=true
             field.heightAnchor.constraint(equalToConstant:44).isActive=true
@@ -171,6 +183,7 @@ final class PlexMenu: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
           for(const state of ["setup","off","on","partial","blocked","unavailable","error"]){
             const message="Downloads use a separate VPN. Your Mac connection stays independent.";
             const size=render({actions,state,message,macVPN:"Disconnected"});
+            if(state==='on'&&[...document.querySelectorAll('nav button')].map(b=>b.dataset.action).join()!=='plex,queue,movies,shows,search,subs,library')return 'shortcut order';
             const media=document.querySelector('#media-vpn');
             const mac=document.querySelector('#mac-vpn');
             if(mac.textContent!=="Disconnected" || (media.textContent==="Protected")!==(state==="on"))return false;
@@ -254,10 +267,9 @@ final class PlexMenu: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
                 self.state=reply["state"] ?? "error"
                 self.message=reply["message"] ?? "Please refresh."
                 if action=="start",self.state=="error" {
-                    let notice=NSAlert()
-                    notice.messageText="Media apps could not start"
-                    notice.informativeText=self.message
-                    notice.runModal()
+                    if self.startFailure(self.message).runModal() == .alertFirstButtonReturn {
+                        self.request("help")
+                    }
                 }
                 if !["status","guard","start","stop"].contains(action) && self.state != "error" {
                     self.panel.performClose(nil)

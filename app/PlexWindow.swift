@@ -284,6 +284,7 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
         let script="""
         (() => {
           sessionState('off','');
+          if(!document.querySelector('#refresh').disabled||!document.querySelector('#search').disabled)return 'inactive controls';
           find('Stopped title',2020,'fake',false);
           if(!document.querySelector('#alerts').textContent.includes('Start'))return 'offline click';
           deferredTitle=null;
@@ -299,6 +300,8 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
           response('queue',{protected:true,count:1,rows:[{title:'Sample',status:'Downloading',percent:43}]});
           if(document.querySelector('progress').value!==43||document.body.scrollWidth>346)return 'width '+document.body.scrollWidth;
           response('queue',{error:'Offline'});
+          sessionState('on','');
+          if(!document.querySelector('#search').disabled||document.querySelector('#refresh').disabled)return 'failed verification controls';
           if(document.querySelector('progress') || document.querySelector('#queue').innerText!=='Offline')return 'offline';
           find('Demo',1990,'test-selection',false);
           response('search',{protected:true,direct:{title:'Demo',year:1990,id:99,kind:'movie'},results:[]});
@@ -306,7 +309,7 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
           response('queue',{protected:true,rows:[],count:0,progress:{status:'Downloading',percent:64}});
           if(document.querySelector('#focus progress')?.value!==64)return 'pinned progress';
           response('queue',{protected:true,rows:[],count:0,progress:{status:'Imported'}});
-          return document.querySelector('#focus').textContent.includes('Imported') && !document.querySelector('#focus progress');
+          return !document.querySelector('#alerts').textContent && document.querySelector('#focus').textContent.includes('Imported') && !document.querySelector('#focus progress');
         })()
         """
         side.evaluateJavaScript(script){value,err in

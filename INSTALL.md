@@ -48,6 +48,12 @@ If the previous version used different folder names, move its settings folder to
 3. Open **Guide** in the menu. Follow its steps to set local logins, add authorized sources and subtitle providers, and point Plex at the Movies and TV Shows folders inside **Movies → Beer Volcano**.
 4. Use **Open Plex** to sign in. Select **Downloads** to check activity. Click **Download** on a movie page only when ready to add it. The normal browser player remains available through **Open in Browser**.
 
+### If downloads are unavailable
+
+If startup fails, select **Open guide** and follow **Privacy and troubleshooting**. Check **Download apps** in the Beer Volcano menu. **This Mac** tracks a separate connection.
+
+In the Plex window, **Downloads → Start apps** starts the media services and may resume saved transfers. If a VPN check fails, search stays disabled. After the menu shows **Protected**, select **Refresh** in Downloads to check again.
+
 ## Verify a build
 
 Run `bash scripts/doctor.sh` for a quick check. For the full gate, use a Git checkout. Review [the pinned images](resources/images.json) and ensure Docker has each one locally. The first session fetches missing images. To prepare an offline test without signing in, pull the listed image references with Docker Desktop.

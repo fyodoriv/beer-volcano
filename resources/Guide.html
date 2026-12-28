@@ -10,7 +10,7 @@
 main{margin:0 auto;padding:clamp(18px,5vw,60px) 20px;max-width:690px}header{display:flex;align-items:center;gap:15px}
 .mascot{width:86px;height:86px;flex:none}
 small,dt{font-weight:650;color:var(--ink);font-size:15px}h1,h2,h3{line-height:1.17;letter-spacing:-.03em}h1{margin:4px 0;font-size:clamp(25px,5vw,36px)}h2{font-size:23px;margin-top:36px}
-h3{font-size:19px;margin:0}p{margin:8px 0 16px}section{background:var(--box);padding:20px;border-radius:18px}section p:last-child{margin:0}
+h3,section>h2{font-size:19px;margin:0}p{margin:8px 0 16px}section{background:var(--box);padding:20px;border-radius:18px}section p:last-child{margin:0}
 a{display:inline-flex;align-items:center;min-height:44px;color:var(--ink);font-weight:600;transition:background .16s,opacity .16s}
 a:hover,a:focus-visible{background:var(--box);outline:2px solid currentColor}a:active{opacity:.75}
 @media(prefers-reduced-motion:reduce){a{transition:none}}ol{list-style:none;padding:0;counter-reset:step}li{counter-increment:step;position:relative;padding:0 0 10px 46px}
@@ -19,7 +19,7 @@ dd{margin:2px 0 14px}footer{font-size:15px;color:var(--muted);border-top:1px sol
 </style></head><body><main>
 <header><img class="mascot" src="../art/BeerVolcano.png" alt=""><div><small>fyodoriv &nbsp; / &nbsp; Mac beta 0.4</small><h1>Beer Volcano</h1></div></header>
 <p>Start five media apps from the menu bar. They share a dedicated NordVPN connection. Your Mac keeps its own connection.</p>
-<section><h3>Before you start</h3><p>Use an Apple silicon Mac with macOS 13 or later, a compatible Docker Desktop installation and a NordVPN subscription. Run Plex Media Server on this Mac to use the Plex window.</p>
+<section><h2>Before you start</h2><p>Use an Apple silicon Mac with macOS 13 or later, a compatible Docker Desktop installation and a NordVPN subscription. Run Plex Media Server on this Mac to use the Plex window.</p>
 <p>This test build has no Apple Developer ID signature or notarization. If macOS blocks it, wait for a signed build or build from reviewed source.</p></section>
 <h2>Set up your Mac</h2>
 <ol><li><h3>Open Docker Desktop</h3><p>Keep it in Applications with its default local engine. Allow access to your Movies folder if prompted.</p>
@@ -35,7 +35,7 @@ dd{margin:2px 0 14px}footer{font-size:15px;color:var(--muted);border-top:1px sol
 <dt>Add a movie or show manually</dt><dd>Use the 4K first profile for a 1080p fallback. Choose /movies or /tv as the root folder. New installs limit movies to 100 GiB and TV releases to 20 GiB.</dd>
 <dt>Downloads</dt><dd>Review the Transmission queue. A zero ratio limit requests a stop at completion. Uploads can occur during transfers.</dd>
 <dt>Stop media apps</dt><dd>Wait for Stopped before quitting, sleeping or removing the app. The queue stays on disk. Plex playback is independent.</dd></dl>
-<section><h3>Privacy and troubleshooting</h3>
+<section><h2>Privacy and troubleshooting</h2>
 <p>“This Mac” reports the local NordVPN service. Disconnected is normal when only the download apps use the VPN. A failed download check triggers a stop on the next safety check while the menu is running.</p>
 <p>If setup fails, check Docker, folder access and your service credentials. Stop before repeating setup. The five web interfaces bind to this Mac only. Other local users may reach them. Use a trusted personal Mac.</p>
 <p>Settings and service credentials are local files under ~/Library/Application Support/Beer Volcano. The credentials are unencrypted and restricted to your account. Keep that folder private. Media lives under ~/Movies/Beer Volcano.</p></section>
