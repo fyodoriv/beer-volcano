@@ -103,3 +103,15 @@ Result — Version 0.4.0 passed all ten request tests and the packaged WebKit an
 **Pivot** — Hold publication on any failed gate, extra transfer, scope mismatch, missing privacy check or executable leak. Keep the existing signed app unchanged.
 
 **Anchor** — The owner requested Rust. The previous setup, package and request contracts are recorded in the [Mac checks](scripts/check.sh) and [installation guide](INSTALL.md).
+
+### First-run subtitle readiness
+
+**Hypothesis** — An empty database file can pass the readiness check before Bazarr creates its language tables and English row. Waiting for these records should prevent the subtitle transaction from failing on a fast first run.
+
+**Measurement** — Run the readiness fixture with `heavy-run cargo test --locked subtitle_readiness`. Run `heavy-run bash -c 'bash scripts/offline.sh && build/test/offline && build/test/offline'` and the full Mac checks on both editions.
+
+**Success** — Reject incomplete databases, accept a complete fixture and pass three consecutive fresh offline setups without increasing the startup deadline.
+
+**Pivot** — Hold publication on one incorrect readiness result or one failed setup. Inspect the failing stage without printing private values.
+
+**Anchor** — The offline test failed during the subtitle transaction after the queue and configuration checks. The setup code checked file existence alone before stopping services.
