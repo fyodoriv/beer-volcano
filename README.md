@@ -10,19 +10,27 @@ Start or stop transfers from the menu bar without changing the VPN connection fo
 <p align="center"><b>0.5.0 source preview</b> · Apple silicon · macOS 13 or later<br>
 <a href="INSTALL.md">Install</a> · <a href="#use-cases">Screenshots</a> · <a href="INSTALL.md#troubleshooting">Troubleshooting</a> · <a href="SECURITY.md">Security</a></p>
 
-## Start with your agent
+## Tell your agent
 
-[Download the source](https://github.com/fyodoriv/beer-volcano/archive/refs/heads/feature/authorized-media.zip). In the extracted folder, tell Claude Code or Codex one thing.
-
-> Set up Beer Volcano.
-
-Or run this command in Terminal from that folder.
-
-```sh
-./setup
+```text
+Clone the feature/authorized-media branch of https://github.com/fyodoriv/beer-volcano and run ./setup on my Mac.
 ```
 
-The [setup helper](skills/beer-volcano/SKILL.md) runs the doctor, installs the app if needed and opens **Set up NordVPN** on first use. Enter your service credentials only in the Mac dialog. Setup leaves transfers off and preserves an existing session.
+### Or run this in Terminal
+
+```sh
+git clone --branch feature/authorized-media https://github.com/fyodoriv/beer-volcano.git && cd beer-volcano && ./setup
+```
+
+### What setup does
+
+Both routes download the source into a `beer-volcano` folder and run `./setup`.
+
+- [Checks your Mac](scripts/doctor.sh) for Docker Desktop and the build tools, then looks for Plex Media Server.
+- Builds and installs Beer Volcano in `~/Applications` if needed, or reuses a compatible installation.
+- Links the [setup skill](skills/beer-volcano/SKILL.md) for Claude Code and Codex without replacing existing shortcuts. Keep the cloned folder for those links.
+
+On first use, enter your NordVPN service credentials only in the **Set up NordVPN** dialog on your Mac. Keep them out of chat. **Setup never starts or stops transfers.**
 
 [Requirements and first run](INSTALL.md) · [Troubleshooting](INSTALL.md#troubleshooting)
 

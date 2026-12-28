@@ -4,13 +4,29 @@ This guide covers the **0.5.0 source preview**. The default branch may show an o
 
 [Build the preview](#build-the-preview) · [First session](#first-session) · [English subtitles](#english-subtitles) · [Troubleshooting](#troubleshooting) · [Updates](#updates)
 
-## Set up with an agent
+## Tell your agent
 
-In the extracted source folder, tell your agent **Set up Beer Volcano.** The [skill](skills/beer-volcano/SKILL.md) handles the rest. For Terminal, use the command under [Build the preview](#build-the-preview).
+```text
+Clone the feature/authorized-media branch of https://github.com/fyodoriv/beer-volcano and run ./setup on my Mac.
+```
 
-The helper runs the doctor, checks for Plex Media Server, reuses an existing app or installs a new local build in your Applications folder. It preserves existing agent shortcuts and links the skill for Claude Code and Codex. Leave the project folder in place. Start a new agent session if the command is missing. Use `/beer-volcano` in Claude Code or `$beer-volcano` in Codex to check status.
+### Or run this in Terminal
 
-On first use, enter the two NordVPN service credentials in **Set up NordVPN** and choose **Save setup**. Then continue with [First session](#first-session). Setup leaves services stopped. It cannot confirm tunnel protection until you explicitly start a session. The source preview uses an ad hoc signature. Keep macOS security protections on.
+```sh
+git clone --branch feature/authorized-media https://github.com/fyodoriv/beer-volcano.git && cd beer-volcano && ./setup
+```
+
+### What setup does
+
+Both routes download the source into a `beer-volcano` folder and run `./setup`.
+
+- [Checks your Mac](scripts/doctor.sh) for Docker Desktop and the build tools, then looks for Plex Media Server.
+- Builds and installs Beer Volcano in `~/Applications` if needed, or reuses a compatible installation.
+- Links the [setup skill](skills/beer-volcano/SKILL.md) for Claude Code and Codex without replacing existing shortcuts. Keep the cloned folder for those links.
+
+On first use, enter your NordVPN service credentials only in the **Set up NordVPN** dialog on your Mac. Keep them out of chat. **Setup never starts or stops transfers.**
+
+Use `/beer-volcano` in Claude Code or `$beer-volcano` in Codex to check status. Start a new agent session if the shortcut is missing. You can verify VPN protection once you start the [first session](#first-session).
 
 ## Build the preview
 
@@ -20,12 +36,6 @@ Use a trusted Apple silicon Mac with macOS 13 or later. Choose a version of each
 2. Put [Docker Desktop](https://docs.docker.com/desktop/setup/install/mac-install/) in Applications. Open it and wait for the local engine to start.
 3. Install [Plex Media Server](https://www.plex.tv/media-server-downloads/) on this Mac. Check that [local Plex Web](http://127.0.0.1:32400/web/) opens.
 4. Have a NordVPN subscription and [manual setup service credentials](https://support.nordvpn.com/hc/en-us/articles/19685514639633-How-to-find-your-service-credentials-for-manual-NordVPN-setup). Keep them out of chat and Terminal.
-
-[Download the preview source](https://github.com/fyodoriv/beer-volcano/archive/refs/heads/feature/authorized-media.zip). Open the extracted folder, review the source and run this command there.
-
-```sh
-./setup
-```
 
 The build checks use fictional data. Local builds use ad hoc signing and have no Apple notarization. Keep macOS security protections enabled.
 

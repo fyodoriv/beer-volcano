@@ -31,7 +31,7 @@ class Onboarding(unittest.TestCase):
         self.addCleanup(change.stop)
 
     def test_short_command(self):
-        # Launch exactly the command in the README, even in a path with spaces.
+        # Launch the installer used by both setup paths, even in a path with spaces.
         import os
         command=ROOT/"setup"
         self.assertTrue(os.access(command,os.X_OK))
@@ -45,7 +45,16 @@ class Onboarding(unittest.TestCase):
         bad=subprocess.run(["./setup","start"],cwd=self.source,capture_output=True,text=True)
         self.assertNotEqual(bad.returncode,0)
         self.assertNotIn("Ready.",bad.stdout)
-        self.assertIn("Set up Beer Volcano.",(ROOT/"README.md").read_text())
+
+    def test_setup_from_an_empty_folder(self):
+        repo="https://github.com/fyodoriv/beer-volcano"
+        prompt=f"Clone the feature/authorized-media branch of {repo} and run ./setup on my Mac."
+        manual=f"git clone --branch feature/authorized-media {repo}.git && cd beer-volcano && ./setup"
+        for name in ("README.md","INSTALL.md"):
+            with self.subTest(guide=name):
+                lines=(ROOT/name).read_text().splitlines()
+                self.assertLess(lines.index(prompt),lines.index(manual))
+                self.assertFalse(any("/archive/refs/heads/" in line for line in lines))
 
     def test_earlier_install_prevents_second_setup(self):
         for location in (self.system,self.home/"Applications"):
