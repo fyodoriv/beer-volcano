@@ -1,5 +1,6 @@
 use anyhow::Result;
 use base64::{Engine, engine::general_purpose::STANDARD};
+use beer_volcano::sha256_hex;
 use regex::Regex;
 use sha2::{Digest, Sha256};
 use std::{fs, io::Write, os::unix::fs::PermissionsExt, process::Command};
@@ -130,7 +131,7 @@ fn verified_extraction() -> Result<()> {
         let digest = if fault == "checksum" {
             "0".repeat(64)
         } else {
-            format!("{:x}", Sha256::digest(fs::read(root.join(asset))?))
+            sha256_hex(&fs::read(root.join(asset))?)
         };
         fs::write(root.join("SHA256SUMS"), format!("{digest}  {asset}\n"))?;
         fs::write(

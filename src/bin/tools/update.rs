@@ -1,5 +1,5 @@
 use anyhow::{Context, Result, ensure};
-use sha2::{Digest, Sha256};
+use beer_volcano::sha256_hex;
 use std::{
     fs::{self, File},
     os::unix::fs::PermissionsExt,
@@ -14,7 +14,7 @@ pub fn verify(work: &Path, asset: &str, target: &Path, sha: &str) -> Result<()> 
         "invalid asset"
     );
     let source = work.join(asset);
-    let digest = format!("{:x}  {asset}", Sha256::digest(fs::read(&source)?));
+    let digest = format!("{}  {asset}", sha256_hex(&fs::read(&source)?));
     ensure!(
         fs::read_to_string(work.join("SHA256SUMS"))?
             .lines()
