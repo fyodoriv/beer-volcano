@@ -149,7 +149,8 @@ esac
         fs::set_permissions(root.join("gh"), fs::Permissions::from_mode(0o700))?;
         fs::copy("scripts/update.sh", root.join("update.sh"))?;
         fs::write(root.join("bv"), "exec \"$TOOLS\" \"$@\"\n")?;
-        let output = Command::new("bash")
+        let output = Command::new("/bin/bash")
+            .env_clear()
             .arg(root.join("update.sh"))
             .arg(root)
             .env("TOOLS", env!("CARGO_BIN_EXE_bv-tools"))
@@ -158,7 +159,12 @@ esac
             .env("FAULT", fault)
             .env("PATH", format!("{}:/usr/bin:/bin", root.display()))
             .output()?;
-        assert_eq!(output.status.success(), fault == "none", "case {fault}");
+        assert_eq!(
+            output.status.success(),
+            fault == "none",
+            "case {fault}: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
         assert_eq!(
             root.join("Beer-Volcano-v1.0.0-build.1/README.md").exists(),
             fault == "none"

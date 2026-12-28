@@ -9,6 +9,7 @@ sha=$(gh api "repos/$repo/commits/$tag" --jq '.sha')
 [[ "$sha" =~ ^[a-f0-9]{40}$ ]] || exit 1
 asset="Beer-Volcano-$tag-source.zip"
 target="${1:-$HOME/Downloads}/Beer-Volcano-$tag"
+[[ "$target" = /* ]] || target="$PWD/$target"
 [[ ! -e "$target" && ! -L "$target" ]] || { echo "Already staged at $target. Choose another destination to recheck."; exit 1; }
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT

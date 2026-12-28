@@ -149,3 +149,13 @@ fn short_command() -> Result<()> {
     );
     Ok(())
 }
+
+#[test]
+fn installer_checks_command_status() -> Result<()> {
+    assert_eq!(
+        agent::execute(Command::new("/bin/echo").arg("ready"), 3)?,
+        b"ready\n"
+    );
+    assert!(agent::execute(&mut Command::new("false"), 3).is_err());
+    Ok(())
+}
