@@ -29,9 +29,7 @@ jobs:
           PATH="$RUNNER_TEMP:$PATH" bash scripts/history.sh
       - name: Check distribution policy and request handling
         run: |
-          python3 tests/privacy.py
-          python3 tests/test_onboarding.py
-          python3 tests/test_requests.py
+          cargo test --locked
           for f in scripts/*.sh; do bash -n "$f"; done
 
   mac:
@@ -45,8 +43,8 @@ jobs:
       - name: Build and test the app and extracted package
         run: |
           test "$(uname -m)" = arm64
-          PATH=/usr/bin:/bin:/usr/sbin:/sbin bash scripts/build.sh
-          python3 scripts/package.py
+          bash scripts/build.sh
+          scripts/bv package
           bash scripts/offline.sh --spec-only
 
   services:
@@ -71,7 +69,7 @@ jobs:
               sleep "$delay"
             done
             test "$(docker image inspect "$ref" --format '{{.Architecture}}')" = arm64
-            if [[ "$ref" == */linuxserver/bazarr@* ]]; then bazarr="$ref"; fi
+            if [[ "$ref" == */linuxserver/radarr@* ]]; then radarr="$ref"; fi
           done
           docker run --rm --pull never --network none --cap-drop ALL --read-only \
-            --entrypoint /lsiopy/bin/python3 "$bazarr" -B -c 'import json, sqlite3, urllib.request'
+            --entrypoint curl "$radarr" -q --version

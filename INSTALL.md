@@ -5,7 +5,7 @@
 - Apple silicon Mac with macOS 13 or later and a compatible [Docker Desktop](https://docs.docker.com/desktop/setup/install/mac-install/) in Applications. Start its default local engine.
 - [Plex Media Server](https://www.plex.tv/media-server-downloads/) on the same Mac for the Plex window.
 - A NordVPN subscription with [manual setup service credentials](https://support.nordvpn.com/hc/en-us/articles/19685514639633-How-to-find-your-service-credentials-for-manual-NordVPN-setup).
-- Install Xcode Command Line Tools with `xcode-select --install` if needed. They include Git and Python 3.
+- Install Xcode Command Line Tools with `xcode-select --install` if needed. They include Git. Install [stable Rust and Cargo](https://rustup.rs/) for source builds. The first build downloads locked crates. The installed app needs no Rust tools.
 
 ## Build from source
 

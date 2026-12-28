@@ -36,7 +36,7 @@ Result — Version 0.4.0 passed all ten request tests and the packaged WebKit an
 
 **Hypothesis** — A single Beer Volcano identity lets users recognize the same download, app and setup command. Earlier builds used different labels across these surfaces.
 
-**Measurement** — Run `python3 tests/privacy.py` and `heavy-run --browser bash scripts/check.sh`. Check tracked names and text, the bundle, the extracted archive and the setup command.
+**Measurement** — Run `cargo test --locked --test privacy` and `heavy-run --browser bash scripts/check.sh`. Check tracked names and text, the bundle, the extracted archive and the setup command.
 
 **Success** — One app name, one matching bundle ID, zero retired labels in the current tree and zero failed offline checks.
 
@@ -48,7 +48,7 @@ Result — Version 0.4.0 passed all ten request tests and the packaged WebKit an
 
 **Hypothesis** — One command in the source folder and a four-word request to an agent can use the same installer. A second invocation should reuse the first installation.
 
-**Measurement** — Run `python3 tests/test_onboarding.py` and `heavy-run --browser bash scripts/check.sh`. Exercise a fresh test home, an existing session, duplicate installs and missing prerequisites.
+**Measurement** — Run `cargo test --locked --test onboarding` and `heavy-run --browser bash scripts/check.sh`. Exercise a fresh test home, an existing session, duplicate installs and missing prerequisites.
 
 **Success** — One executable command, one sentence, one build for two fresh setup runs, zero replaced shortcuts and zero transfer actions.
 
@@ -60,25 +60,25 @@ Result — Version 0.4.0 passed all ten request tests and the packaged WebKit an
 
 **Hypothesis** — Including the repository in the agent prompt removes the manual download step. A Terminal user can reach the same installer with one command.
 
-**Measurement** — Run `python3 tests/test_onboarding.py` and `heavy-run --browser bash scripts/check.sh`. Check the documented command in an empty folder with a disposable clone and a test installer.
+**Measurement** — Run `cargo test --locked --test onboarding` and `heavy-run --browser bash scripts/check.sh`. Check the documented command in an empty folder with a disposable clone and a test installer.
 
 **Success** — Both guides give one self-contained agent sentence followed by one clone-and-run command. Both select the intended source version. Setup changes zero transfers.
 
 **Pivot** — Revise the instructions if either route needs a separate download step, targets the wrong branch or fails an onboarding check.
 
-**Anchor** — The owner requested a single agent prompt, a manual alternative and an explanation of what the [installer](scripts/agent.py) changes.
+**Anchor** — The owner requested a single agent prompt, a manual alternative and an explanation of what the [installer](scripts/bv) changes.
 
 ## 2026-12-28 · First install and one logo
 
 **Hypothesis** — A new user can build from a fresh clone without an extra SVG tool. Generating every app mark from one source prevents the README, menu, guide and Finder from showing different artwork.
 
-**Measurement** — Run `python3 tests/privacy.py`, `python3 tests/test_onboarding.py` and `heavy-run --browser bash scripts/check.sh`. Exercise setup twice in an isolated home. Inspect the running app, packaged pages and source guide.
+**Measurement** — Run `cargo test --locked --test privacy`, `cargo test --locked --test onboarding` and `heavy-run --browser bash scripts/check.sh`. Exercise setup twice in an isolated home. Inspect the running app, packaged pages and source guide.
 
 **Success** — One selected PNG, ten Finder sizes, zero old marks, one installed app after two runs, two working skill links, zero changes to live transfers. Setup can reach the credential prompt without Homebrew.
 
 **Pivot** — Stop if one mark differs, a second build runs on repeat setup, the credential step cannot open or any test touches live transfers.
 
-**Anchor** — The owner chose I01C and requested a fresh-user test of the [published setup](README.md#tell-your-agent). The [installer](scripts/agent.py) must preserve existing sessions.
+**Anchor** — The owner chose I01C and requested a fresh-user test of the [published setup](README.md#tell-your-agent). The [installer](scripts/bv) must preserve existing sessions.
 
 ## 2026-12-28 · Screen-by-screen design and usability
 

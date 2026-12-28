@@ -263,12 +263,11 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
                 guard let range=xml.range(of:"<ApiKey>[A-Za-z0-9-]+</ApiKey>",options:.regularExpression) else {throw CocoaError(.fileReadCorruptFile)}
                 keys[kind]=String(xml[range].dropFirst(8).dropLast(9))
             }
-            let source=try String(contentsOf:Bundle.main.url(forResource:"requests_bridge",withExtension:"py")!,encoding:.utf8)
             let p=Process(),input=Pipe(),output=Pipe()
-            p.executableURL=URL(fileURLWithPath:"/Applications/Docker.app/Contents/Resources/bin/docker")
+            p.executableURL=Bundle.main.executableURL?.deletingLastPathComponent().appendingPathComponent("bv-core")
             let home=FileManager.default.homeDirectoryForCurrentUser.path
             p.environment=["HOME":home,"DOCKER_HOST":"unix://"+home+"/.docker/run/docker.sock","PATH":"/usr/local/bin:/usr/bin:/bin"]
-            p.arguments=["exec","-i","--user","\(getuid()):\(getgid())",project+"-bazarr-1","/lsiopy/bin/python3","-c",source]
+            p.arguments=["request",project]
             p.standardInput=input;p.standardOutput=output;p.standardError=FileHandle.nullDevice
             let payload=try JSONSerialization.data(withJSONObject:["keys":keys,"message":body])
             try p.run()

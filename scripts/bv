@@ -1,0 +1,13 @@
+#!/bin/bash
+set -euo pipefail
+umask 077
+cd "$(dirname "$0")/.."
+command -v cargo >/dev/null || { echo "Install Rust and Cargo from rustup.rs, then retry." >&2; exit 1; }
+export MACOSX_DEPLOYMENT_TARGET=13.0
+build=(cargo build --locked --quiet --target-dir target --bin bv-tools)
+if command -v heavy-run >/dev/null; then
+    heavy-run "${build[@]}"
+else
+    "${build[@]}"
+fi
+exec target/debug/bv-tools "$@"

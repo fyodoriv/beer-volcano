@@ -2,9 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 bash scripts/doctor.sh
-python3 tests/privacy.py
-python3 tests/test_onboarding.py
-python3 tests/test_requests.py
+cargo test --locked
 bash scripts/offline.sh
 bash scripts/build.sh
-python3 scripts/package.py
+scripts/bv package
