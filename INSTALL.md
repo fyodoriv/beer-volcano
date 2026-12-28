@@ -52,7 +52,7 @@ If the previous version used different folder names, move its settings folder to
 
 If startup fails, select **Open guide** and follow **Privacy and troubleshooting**. Check **Download apps** in the Beer Volcano menu. **This Mac** tracks a separate connection.
 
-In the Plex window, **Downloads → Start apps** starts the media services and may resume saved transfers. If a VPN check fails, search stays disabled. After the menu shows **Protected**, select **Refresh** in Downloads to check again.
+In the Plex window, **Downloads → Start apps** starts the media services and may resume saved downloads and uploads. If you see **VPN blocked**, check **Set up NordVPN** before selecting **Start apps**. Saving credentials leaves transfers stopped. If a VPN check fails, search stays disabled. After the menu shows **Protected**, select **Refresh** in Downloads to check again.
 
 ## Verify a build
 

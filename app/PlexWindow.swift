@@ -186,7 +186,7 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
             return
         }
         guard m.webView===side,m.name=="requests",m.frameInfo.request.url?.isFileURL==true,
-              let action=body["action"] as? String,["search","add","queue","close","start","stop","label"].contains(action) else{return}
+              let action=body["action"] as? String,["search","add","queue","close","setup","start","stop","label"].contains(action) else{return}
         if action=="label" {
             guard let token=body["token"] as? String,let text=body["text"] as? String,text.count<=64 else{return}
             if !testing {
@@ -196,6 +196,10 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
         }
         if testing {testMessages.append(action);return}
         if action=="close" {setPanel(false);return}
+        if action=="setup" {
+            if currentState=="blocked" && currentWork.isEmpty {control?(action)}
+            return
+        }
         if action=="start" || action=="stop" {
             if currentWork.isEmpty && (action=="start" ? ["off","blocked"].contains(currentState):["on","partial"].contains(currentState)) {
                 control?(action)
@@ -283,7 +287,13 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
     func testPanel(){
         let script="""
         (() => {
+          sessionState('blocked','');
+          if($('#session').dataset.action!=='setup'||$('#retry').offsetHeight<44||!$('#next').textContent.includes('uploads'))return 'blocked recovery';
+          $('#session').click();$('#retry').click();
+          sessionState('blocked','Starting…');
+          if(!$('#session').disabled||!$('#retry').hidden)return 'busy retry';
           sessionState('off','');
+          if(!$('#retry').hidden||!$('#next').textContent.includes('uploads'))return 'resume warning';
           if(!document.querySelector('#refresh').disabled||!document.querySelector('#search').disabled)return 'inactive controls';
           find('Stopped title',2020,'fake',false);
           if(!document.querySelector('#alerts').textContent.includes('Start'))return 'offline click';
@@ -294,7 +304,7 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
           find('Sample',1990);
           response('search',{protected:true,results:[{title:'Sample',kind:'movie',id:123,year:1990},{title:'Sample',kind:'show',id:222,year:1990}]});
           if(document.querySelector('select').value!=='firstSeason')return 'scope';
-          if(Array.from(document.querySelectorAll('button,select,input')).some(b=>b.offsetHeight<44))return Array.from(document.querySelectorAll('button,select,input')).map(b=>b.offsetHeight).join();
+          if(Array.from(document.querySelectorAll('button:not(#retry),select,input')).some(b=>b.offsetHeight<44))return Array.from(document.querySelectorAll('button:not(#retry),select,input')).map(b=>b.offsetHeight).join();
           document.querySelector('#results button').click();
           response('add',{protected:true,notice:'Searching'});
           response('queue',{protected:true,count:1,rows:[{title:'Sample',status:'Downloading',percent:43}]});
@@ -314,7 +324,7 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
         """
         side.evaluateJavaScript(script){value,err in
             DispatchQueue.main.asyncAfter(deadline:.now()+0.3){
-                guard value as? Bool==true,self.testMessages==["start","stop","search","add","queue","search","add","queue"] else {print("FAIL request panel",value ?? "nil",self.testMessages,err?.localizedDescription ?? "");exit(4)}
+                guard value as? Bool==true,self.testMessages==["setup","start","start","stop","search","add","queue","search","add","queue"] else {print("FAIL request panel",value ?? "nil",self.testMessages,err?.localizedDescription ?? "");exit(4)}
                 print("PASS Download, TV selection, pinned progress, import and offline reset");exit(0)
             }
         }

@@ -21,7 +21,8 @@ progress::-webkit-progress-value{background:var(--green);border-radius:5px}
 #connection{margin:6px 0 12px;border-radius:13px;padding:8px 10px 8px 12px;background:var(--card);border:1px solid var(--edge)}
 #status{font-weight:600;line-height:1.3}
 #status[data-verified=true]:before{content:"";display:inline-block;width:8px;height:8px;background:var(--green);border-radius:50%;margin-right:6px}
-#session[data-action=start]{background:#ffc261;color:#211703;border-color:transparent}
+#retry{width:100%;margin-top:12px}
+#session[data-action=start],#session[data-action=setup]{background:#ffc261;color:#211703;border-color:transparent}
 #next:not(:empty){margin-top:12px;padding:14px;border-radius:12px;background:var(--card);font-size:15px;line-height:1.45}
 #count:not(:empty){padding:2px 7px;border-radius:8px;background:var(--card);border:1px solid var(--edge)}
 #alerts:not(:empty){margin:12px 0}
@@ -35,6 +36,7 @@ button:disabled{cursor:default}
 <main>
 <div id="connection" class="row"><p id="status" role="status">Checking the download VPN…</p><button id="session" hidden></button></div>
 <p id="next" role="status"></p>
+<button id="retry" hidden>Start apps</button>
 <section id="focus" aria-label="Current download" aria-live="polite"></section>
 <div id="tools" hidden>
 <label for="term">Find a movie or TV show</label>
@@ -78,6 +80,7 @@ function syncControls(){
  const available=currentState==='on'&&!currentWork;
  $('#refresh').disabled=!available||fetching||pending;
  $('#session').disabled=!!currentWork||pending;
+ $('#retry').disabled=!!currentWork||pending||currentState!=='blocked';
  for(const b of document.querySelectorAll('form button,form input,#results button,select'))b.disabled=!available||pending||verificationFailed;
 }
 function sessionState(state,working){
@@ -88,16 +91,18 @@ function sessionState(state,working){
  if(!available||resuming)verificationFailed=false;
  if(available&&resuming)$('#status').textContent='Checking the download VPN…';
  if(!verificationFailed)$('#next').textContent=available?'':working?'Wait for the session change to finish.':
-  ({off:'Start the media apps to search and see activity. Saved transfers may resume. Plex stays available.',
-    blocked:'Downloads stopped because the VPN check failed. Check NordVPN setup in the Beer Volcano menu before restarting.',
+  ({off:'Start to search and see activity. Saved downloads and uploads may resume. Plex stays available.',
+    blocked:'The VPN check failed. Check your NordVPN service credentials before restarting. Starting may resume saved downloads and uploads.',
     partial:'Stop the media apps, then check the download VPN in Beer Volcano.',
     setup:'Open the Beer Volcano menu and choose Set up NordVPN.',
     unavailable:'Open Docker Desktop, then refresh Beer Volcano from the menu bar.'})[state]||'Check the download VPN in the Beer Volcano menu.';
  const button=$('#session');
- button.dataset.action=['on','partial'].includes(state)?'stop':'start';
+ button.dataset.action=state==='blocked'?'setup':['on','partial'].includes(state)?'stop':'start';
+ $('#retry').hidden=state!=='blocked'||!!working;
+ $('#retry').onclick=()=>{if(!$('#retry').disabled)send({action:'start'})};
  syncControls();
  button.hidden=!working&&!['on','off','blocked','partial'].includes(state);
- button.textContent=working||(button.dataset.action==='stop'?'Stop apps':'Start apps');
+ button.textContent=working||({stop:'Stop apps',setup:'Set up NordVPN',start:'Start apps'})[button.dataset.action];
  button.setAttribute('aria-label',button.textContent);
  if(state==='on'&&!working&&deferredTitle){const args=deferredTitle;deferredTitle=null;find(...args)}
  if(working||state!=='on'){
