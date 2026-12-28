@@ -24,7 +24,7 @@ git clone --branch feature/authorized-media https://github.com/fyodoriv/beer-vol
 
 ### What setup does
 
-**Before you start**, run Docker Desktop and install Plex Media Server on this Mac. You’ll need Apple’s Command Line Tools, Python 3 and a NordVPN subscription. [Check the requirements](INSTALL.md).
+**Before you start**, run Docker Desktop and install Plex Media Server on this Mac. You’ll need Apple’s Command Line Tools, Rust and Cargo and a NordVPN subscription. [Check the requirements](INSTALL.md).
 
 1. Both routes download the source into `beer-volcano` and run `./setup`. The installer [checks your Mac](scripts/doctor.sh) and tells you if a prerequisite is missing.
 2. Setup installs Beer Volcano in `~/Applications` or reuses a compatible copy. Keep the cloned folder for the [Claude Code and Codex shortcuts](skills/beer-volcano/SKILL.md).
@@ -83,7 +83,7 @@ flowchart LR
   D -->|No| E[One request per selection]
 ```
 
-Run `python3 tests/docs.py` to replay [the examples](tests/docs.py) and compare them with the [saved results](docs/proof/metrics.json).
+Run `cargo test --locked --test requests` to replay [the examples](tests/requests.rs) and compare them with the [saved results](docs/proof/metrics.json).
 
 </details>
 <!-- proof:end -->

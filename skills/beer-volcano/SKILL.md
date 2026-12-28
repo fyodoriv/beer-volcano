@@ -7,15 +7,15 @@ Handle the computer steps. Give the user a short status and one next action. Kee
 
 ## First use
 
-Use the trusted project folder. Resolve this file and go up three directories to find it. Confirm that the folder contains `setup`, `scripts/agent.py` and INSTALL.md. If the skill was copied alone, use an existing trusted checkout. Follow [INSTALL.md](../../INSTALL.md) for prerequisites.
+Use the trusted project folder. Resolve this file and go up three directories to find it. Confirm that the folder contains `setup`, `scripts/bv` and INSTALL.md. If the skill was copied alone, use an existing trusted checkout. Follow [INSTALL.md](../../INSTALL.md) for prerequisites.
 
 - For “Set up Beer Volcano”, run `./setup` from the project folder. Resolve any missing prerequisite using INSTALL.md. If Docker Desktop is installed but stopped, open it and retry after it is ready. Keep the folder for subsequent agent use.
-- Let the user enter NordVPN service credentials in **Set up NordVPN** and choose **Save setup**. If the dialog is closed, use the menu bar. Never request credentials in chat. Use `python3 scripts/agent.py check` after the user finishes. The states **off** and **on** confirm configuration.
-- For a status request or bare invocation, only run `python3 scripts/agent.py check`. For development, see CONTRIBUTING.md. On a new library, help the user add the folders shown by **Media folders** in Plex. Keep existing settings, shortcuts and transfers unchanged.
+- Let the user enter NordVPN service credentials in **Set up NordVPN** and choose **Save setup**. If the dialog is closed, use the menu bar. Never request credentials in chat. Use `scripts/bv check` after the user finishes. The states **off** and **on** confirm configuration.
+- For a status request or bare invocation, only run `scripts/bv check`. For development, see CONTRIBUTING.md. On a new library, help the user add the folders shown by **Media folders** in Plex. Keep existing settings, shortcuts and transfers unchanged.
 
 ## Everyday use
 
-- To open Plex, run `python3 scripts/agent.py open`. Existing media plays with transfers off. The Mac window contains **Downloads** and **Activity**.
+- To open Plex, run `scripts/bv open`. Existing media plays with transfers off. The Mac window contains **Downloads** and **Activity**.
 - For a direct session request, use the verified app in Applications or the user's Applications. Its `Contents/MacOS/BeerVolcano` executable lists menu controls with `--action actions`. Read `--action status` first. Only on explicit request, use `--action start` or `--action stop` once and verify status again. Keep the menu running. Starting may resume the queue and uploads. If rights are unclear, leave transfers off.
 - Report download protection separately from the Mac VPN. If the app cannot confirm protection, stop the workflow and use INSTALL.md. Never bypass the firewall.
 - For a movie or season, open Downloads, find the title and check the year. Leave the rights confirmation to the person for each request. Never automate it. Do not add unverified sources. Check Activity before retrying.

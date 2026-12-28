@@ -130,9 +130,6 @@ struct Session {
         defer {timer.cancel()}
         let data=pipe.fileHandleForReading.readDataToEndOfFile()
         p.waitUntilExit()
-        #if TEST
-        if p.terminationStatus != 0, let safe=String(data:data,encoding:.utf8),safe.hasPrefix("Setup failed on line ") {print(safe.prefix(80))}
-        #endif
         guard p.terminationStatus==0 else {throw Failure("Check Docker Desktop and retry.")}
         return String(decoding:data,as:UTF8.self).trimmingCharacters(in:.whitespacesAndNewlines)
     }
@@ -170,12 +167,10 @@ struct Session {
         guard try running().isEmpty else {throw Failure("Stop incomplete. Retry Stop.")}
     }
     func helper(_ mode:String)throws {
-        let source=Bundle.main.url(forResource:"setup",withExtension:"py")!
-        let script=path("setup.py")
-        try write(try Data(contentsOf:source),"setup.py")
-        try run(["run","--rm","--pull","never","--user","\(getuid()):\(getgid())","--cap-drop","ALL",
-                 "--network",mode=="connect" ? "container:"+gateway:"none","-v",path("config").path+":/settings",
-                 "-v",script.path+":/setup.py:ro","--entrypoint","/lsiopy/bin/python3",try images()["bazarr"]!,"/setup.py",mode],150)
+        guard let binary=Bundle.main.executableURL?.deletingLastPathComponent().appendingPathComponent("bv-core") else {
+            throw Failure("Missing setup helper.")
+        }
+        try run([mode,project,path("config").path],150,binary.path)
     }
     // The first-run network has loopback only. Remove it before creating the real gateway.
     func prepare()throws {

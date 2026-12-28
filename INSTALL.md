@@ -18,7 +18,7 @@ git clone --branch feature/authorized-media https://github.com/fyodoriv/beer-vol
 
 ### What setup does
 
-**Before you start**, run Docker Desktop and install Plex Media Server on this Mac. You’ll need Apple’s Command Line Tools, Python 3 and a NordVPN subscription. [Check the requirements](#build-the-preview).
+**Before you start**, run Docker Desktop and install Plex Media Server on this Mac. You’ll need Apple’s Command Line Tools, Rust and Cargo and a NordVPN subscription. [Check the requirements](#build-the-preview).
 
 1. Both routes download the source into `beer-volcano` and run `./setup`. The installer [checks your Mac](scripts/doctor.sh) and tells you if a prerequisite is missing.
 2. Setup installs Beer Volcano in `~/Applications` or reuses a compatible copy. Keep the cloned folder for the [Claude Code and Codex shortcuts](skills/beer-volcano/SKILL.md).
@@ -34,7 +34,7 @@ Use `/beer-volcano` in Claude Code or `$beer-volcano` in Codex to check status. 
 
 Use a trusted Apple silicon Mac with macOS 13 or later. Choose a version of each dependency that supports your Mac.
 
-1. Install Xcode Command Line Tools with `xcode-select --install` if needed. They include Git and Python 3.
+1. Install Xcode Command Line Tools with `xcode-select --install` if needed. They include Git. Install [stable Rust and Cargo](https://rustup.rs/) for source builds. The first build downloads locked crates. The installed app needs no Rust tools.
 2. Put [Docker Desktop](https://docs.docker.com/desktop/setup/install/mac-install/) in Applications. Open it and wait for the local engine to start.
 3. Install [Plex Media Server](https://www.plex.tv/media-server-downloads/) on this Mac. Check that [local Plex Web](http://127.0.0.1:32400/web/) opens.
 4. Have a NordVPN subscription and [manual setup service credentials](https://support.nordvpn.com/hc/en-us/articles/19685514639633-How-to-find-your-service-credentials-for-manual-NordVPN-setup). Keep them out of chat and Terminal.
@@ -139,7 +139,7 @@ Extract the archive only if both checks pass. Continue with [Build the preview](
 
 ### Verify an update
 
-Use **Watch → Custom → Releases** on GitHub for notifications. From a trusted copy of this repository, use a current [GitHub CLI](https://cli.github.com/) signed in to GitHub and Python 3.
+Use **Watch → Custom → Releases** on GitHub for notifications. From a trusted copy of this repository, use Rust, Cargo and a current [GitHub CLI](https://cli.github.com/) signed in to GitHub.
 
 ~~~sh
 bash scripts/update.sh
@@ -151,6 +151,6 @@ Review the changes and follow [Upgrading an existing installation](#upgrading-an
 
 ## Agent troubleshooting
 
-If a shortcut already exists, the helper keeps it. Review the [skill](skills/beer-volcano/SKILL.md) alongside that copy before deciding which to use. Run `python3 scripts/agent.py check` for status. To open Plex without starting transfers, use `python3 scripts/agent.py open`. These steps also work without agentbrew.
+If a shortcut already exists, the helper keeps it. Review the [skill](skills/beer-volcano/SKILL.md) alongside that copy before deciding which to use. Run `scripts/bv check` for status. To open Plex without starting transfers, use `scripts/bv open`. These steps also work without agentbrew.
 
 The helper and skill files have automated checks. The interactive agent hosts still need a manual check after installation. See [Contributing](CONTRIBUTING.md) to report a problem.

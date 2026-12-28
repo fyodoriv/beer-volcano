@@ -50,7 +50,7 @@ Local result — Full-history and staged-file scans, the six image pins, offline
 
 Hypothesis — People can browse an unmodified Plex page and review permission for one movie or season before the companion sends a request. This removes the implicit link between seeing a title and having permission to copy it.
 
-Measurement — Run `python3 tests/test_requests.py` and `heavy-run --browser bash scripts/check.sh`. Use local fixtures to count writes on search, cancellation, missing permission, automatic submissions, whole-series requests and approved selections. Check the packaged browser for injected scripts.
+Measurement — Run `cargo test --locked --test requests` and `heavy-run --browser bash scripts/check.sh`. Use local fixtures to count writes on search, cancellation, missing permission, automatic submissions, whole-series requests and approved selections. Check the packaged browser for injected scripts.
 
 Success — Zero changes to Plex pages, zero writes without deliberate authorization, one request per approved selection and no monitoring of future seasons. Show the permission and upload warning before confirmation.
 
@@ -91,7 +91,7 @@ Local result — Beer Volcano passed the fresh and legacy folder checks, WebKit 
 ## 2026-12-27 • One agent setup command
 
 Hypothesis — One request to an agent can guide a fresh user to the native setup dialog, then return a short status on repeat use.
-Measurement — Run python3 tests/test_onboarding.py and heavy-run --browser bash scripts/check.sh. Exercise missing tools, a fresh build, an installed copy, an earlier installation, conflicts and repeated setup using isolated fixtures.
+Measurement — Run cargo test --locked --test onboarding and heavy-run --browser bash scripts/check.sh. Exercise missing tools, a fresh build, an installed copy, an earlier installation, conflicts and repeated setup using isolated fixtures.
 Success — One agent entry point. Zero rebuilds on repeat setup. Zero automatic transfer starts, credential requests in chat, replaced installs or automatic permission confirmations. The source archive includes the skill.
 Pivot — Withhold the change on a failed offline or privacy gate, a duplicate install or an unverified app launch.
 Anchor — INSTALL.md, app/Session.swift and the existing menu registry.
@@ -123,7 +123,7 @@ Result — Rendered and inspected the 20 cinema concepts and 10 Close-up variati
 
 **Hypothesis** — A single Beer Volcano identity lets users recognize the same download, app and setup command. Earlier builds used different labels across these surfaces.
 
-**Measurement** — Run `python3 tests/privacy.py` and `heavy-run --browser bash scripts/check.sh`. Check tracked names and text, the bundle, the extracted archive and the setup command.
+**Measurement** — Run `cargo test --locked --test privacy` and `heavy-run --browser bash scripts/check.sh`. Check tracked names and text, the bundle, the extracted archive and the setup command.
 
 **Success** — One app name, one matching bundle ID, zero retired labels in the current tree and zero failed offline checks.
 
@@ -135,7 +135,7 @@ Result — Rendered and inspected the 20 cinema concepts and 10 Close-up variati
 
 **Hypothesis** — One command in the source folder and a four-word request to an agent can use the same installer. A second invocation should reuse the first installation.
 
-**Measurement** — Run `python3 tests/test_onboarding.py` and `heavy-run --browser bash scripts/check.sh`. Exercise a fresh test home, an existing session, duplicate installs and missing prerequisites.
+**Measurement** — Run `cargo test --locked --test onboarding` and `heavy-run --browser bash scripts/check.sh`. Exercise a fresh test home, an existing session, duplicate installs and missing prerequisites.
 
 **Success** — One executable command, one sentence, one build for two fresh setup runs, zero replaced shortcuts and zero transfer actions.
 
@@ -147,25 +147,25 @@ Result — Rendered and inspected the 20 cinema concepts and 10 Close-up variati
 
 **Hypothesis** — Including the repository in the agent prompt removes the manual download step. A Terminal user can reach the same installer with one command.
 
-**Measurement** — Run `python3 tests/test_onboarding.py` and `heavy-run --browser bash scripts/check.sh`. Check the documented command in an empty folder with a disposable clone and a test installer.
+**Measurement** — Run `cargo test --locked --test onboarding` and `heavy-run --browser bash scripts/check.sh`. Check the documented command in an empty folder with a disposable clone and a test installer.
 
 **Success** — Both guides give one self-contained agent sentence followed by one clone-and-run command. Both select the intended source version. Setup changes zero transfers.
 
 **Pivot** — Revise the instructions if either route needs a separate download step, targets the wrong branch or fails an onboarding check.
 
-**Anchor** — The owner requested a single agent prompt, a manual alternative and an explanation of what the [installer](scripts/agent.py) changes.
+**Anchor** — The owner requested a single agent prompt, a manual alternative and an explanation of what the [installer](scripts/bv) changes.
 
 ## 2026-12-28 · First install and one logo
 
 **Hypothesis** — A new user can build from a fresh clone without an extra SVG tool. Generating every app mark from one source prevents the README, menu, guide and Finder from showing different artwork.
 
-**Measurement** — Run `python3 tests/privacy.py`, `python3 tests/test_onboarding.py` and `heavy-run --browser bash scripts/check.sh`. Exercise setup twice in an isolated home. Inspect the running app, packaged pages and source guide.
+**Measurement** — Run `cargo test --locked --test privacy`, `cargo test --locked --test onboarding` and `heavy-run --browser bash scripts/check.sh`. Exercise setup twice in an isolated home. Inspect the running app, packaged pages and source guide.
 
 **Success** — One selected PNG, ten Finder sizes, zero old marks, one installed app after two runs, two working skill links, zero changes to live transfers. Setup can reach the credential prompt without Homebrew.
 
 **Pivot** — Stop if one mark differs, a second build runs on repeat setup, the credential step cannot open or any test touches live transfers.
 
-**Anchor** — The owner chose I01C and requested a fresh-user test of the [published setup](README.md#tell-your-agent). The [installer](scripts/agent.py) must preserve existing sessions.
+**Anchor** — The owner chose I01C and requested a fresh-user test of the [published setup](README.md#tell-your-agent). The [installer](scripts/bv) must preserve existing sessions.
 
 ## 2026-12-28 · Screen-by-screen design and usability
 
@@ -178,3 +178,15 @@ Result — Rendered and inspected the 20 cinema concepts and 10 Close-up variati
 **Pivot** — After two mean changes of 0.3 or less, test a structural alternative. Stop after eight rounds. Hold any change that breaks permission checks or transfer controls.
 
 **Anchor** — The owner requested screenshots and three independent reviews. Three reviewers scored a Mac VPN menu at 8.57 UI and 8.27 UX. Apply a 0.3 tolerance and round to one decimal.
+
+## 2026-12-28 · Rust migration
+
+**Hypothesis** — One locked Rust package can replace the first-party interpreter across setup, protected requests, packaging and checks without changing the Mac controls or permission decisions.
+
+**Measurement** — Run `heavy-run --browser bash scripts/check.sh` on both editions. Inspect `git ls-files '*.py'`, the extracted archive, the offline service queue and the first-run and repeat setup fixtures.
+
+**Success** — Zero first-party Python files or invocations, both Mac packages verified, zero unapproved writes in preview fixtures, zero real transfers, one build across two setup attempts. Preserve pinned services, private pipes and checks for the firewall and isolated setup.
+
+**Pivot** — Hold publication on any failed gate, extra transfer, scope mismatch, missing privacy check or executable leak. Keep the existing signed app unchanged.
+
+**Anchor** — The owner requested Rust. The previous setup, package and request contracts are recorded in the [Mac checks](scripts/check.sh) and [installation guide](INSTALL.md).
