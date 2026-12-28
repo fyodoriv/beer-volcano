@@ -91,3 +91,15 @@ Result — Version 0.4.0 passed all ten request tests and the packaged WebKit an
 **Pivot** — After two mean changes of 0.3 or less, test a structural alternative. Stop after eight rounds. Hold any change that breaks permission checks or transfer controls.
 
 **Anchor** — The owner requested screenshots and three independent reviews. Three reviewers scored a Mac VPN menu at 8.57 UI and 8.27 UX. Apply a 0.3 tolerance and round to one decimal.
+
+## 2026-12-28 · Rust migration
+
+**Hypothesis** — One locked Rust package can replace the first-party interpreter across setup, protected requests, packaging and checks without changing the Mac controls or permission decisions.
+
+**Measurement** — Run `heavy-run --browser bash scripts/check.sh` on both editions. Inspect `git ls-files '*.py'`, the extracted archive, the offline service queue and the first-run and repeat setup fixtures.
+
+**Success** — Zero first-party Python files or invocations, both Mac packages verified, zero unapproved writes in preview fixtures, zero real transfers, one build across two setup attempts. Preserve pinned services, private pipes and checks for the firewall and isolated setup.
+
+**Pivot** — Hold publication on any failed gate, extra transfer, scope mismatch, missing privacy check or executable leak. Keep the existing signed app unchanged.
+
+**Anchor** — The owner requested Rust. The previous setup, package and request contracts are recorded in the [Mac checks](scripts/check.sh) and [installation guide](INSTALL.md).
