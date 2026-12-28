@@ -67,3 +67,15 @@ Result — Version 0.4.0 passed all ten request tests and the packaged WebKit an
 **Pivot** — Revise the instructions if either route needs a separate download step, targets the wrong branch or fails an onboarding check.
 
 **Anchor** — The owner requested a single agent prompt, a manual alternative and an explanation of what the [installer](scripts/agent.py) changes.
+
+## 2026-12-28 · First install and one logo
+
+**Hypothesis** — A new user can build from a fresh clone without an extra SVG tool. Generating every app mark from one source prevents the README, menu, guide and Finder from showing different artwork.
+
+**Measurement** — Run `python3 tests/privacy.py`, `python3 tests/test_onboarding.py` and `heavy-run --browser bash scripts/check.sh`. Exercise setup twice in an isolated home. Inspect the running app, packaged pages and source guide.
+
+**Success** — One selected PNG, ten Finder sizes, zero old marks, one installed app after two runs, two working skill links, zero changes to live transfers. Setup can reach the credential prompt without Homebrew.
+
+**Pivot** — Stop if one mark differs, a second build runs on repeat setup, the credential step cannot open or any test touches live transfers.
+
+**Anchor** — The owner chose I01C and requested a fresh-user test of the [published setup](README.md#tell-your-agent). The [installer](scripts/agent.py) must preserve existing sessions.
