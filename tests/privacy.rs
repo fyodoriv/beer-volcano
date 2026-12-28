@@ -80,8 +80,9 @@ fn identity_and_pins() -> Result<()> {
     assert!(pins.status.success());
     let data: serde_json::Value = serde_json::from_slice(&pins.stdout)?;
     assert_eq!(data.as_object().unwrap().len(), 6);
-    let prompt = "Clone the feature/authorized-media branch of https://github.com/fyodoriv/beer-volcano and run ./setup on my Mac.";
-    let manual = "git clone --branch feature/authorized-media https://github.com/fyodoriv/beer-volcano.git && cd beer-volcano && ./setup";
+    let prompt = "Clone https://github.com/fyodoriv/beer-volcano and run ./setup on my Mac.";
+    let manual =
+        "git clone https://github.com/fyodoriv/beer-volcano.git && cd beer-volcano && ./setup";
     for page in ["README.md", "INSTALL.md"] {
         let text = fs::read_to_string(page)?;
         assert!(

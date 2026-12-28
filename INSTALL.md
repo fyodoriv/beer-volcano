@@ -1,24 +1,24 @@
 # Install or update Beer Volcano
 
-This guide covers the **0.5.0 source preview**. The default branch may show an older interface. Check the version in [app/Info.plist](app/Info.plist) if your controls look different.
+This guide covers **Beer Volcano 0.5.0**. Open **Downloads** in the Mac window to review requests. This replaces the title-page button in 0.4.0. Check the version in [app/Info.plist](app/Info.plist) if your controls look different.
 
-[Build the preview](#build-the-preview) · [First session](#first-session) · [English subtitles](#english-subtitles) · [Troubleshooting](#troubleshooting) · [Updates](#updates)
+[Build from source](#build-from-source) · [First session](#first-session) · [English subtitles](#english-subtitles) · [Troubleshooting](#troubleshooting) · [Updates](#updates)
 
 ## Tell your agent
 
 ```text
-Clone the feature/authorized-media branch of https://github.com/fyodoriv/beer-volcano and run ./setup on my Mac.
+Clone https://github.com/fyodoriv/beer-volcano and run ./setup on my Mac.
 ```
 
 ### Or run this in Terminal
 
 ```sh
-git clone --branch feature/authorized-media https://github.com/fyodoriv/beer-volcano.git && cd beer-volcano && ./setup
+git clone https://github.com/fyodoriv/beer-volcano.git && cd beer-volcano && ./setup
 ```
 
 ### What setup does
 
-**Before you start**, run Docker Desktop and install Plex Media Server on this Mac. You’ll need Apple’s Command Line Tools, Rust and Cargo and a NordVPN subscription. [Check the requirements](#build-the-preview).
+**Before you start**, run Docker Desktop and install Plex Media Server on this Mac. You’ll need Apple’s Command Line Tools, Rust and Cargo and a NordVPN subscription. [Check the requirements](#build-from-source).
 
 1. Both routes download the source into `beer-volcano` and run `./setup`. The installer [checks your Mac](scripts/doctor.sh) and tells you if a prerequisite is missing.
 2. Setup installs Beer Volcano in `~/Applications` or reuses a compatible copy. Keep the cloned folder for the [Claude Code and Codex shortcuts](skills/beer-volcano/SKILL.md).
@@ -30,7 +30,7 @@ If setup stops, fix the reported problem and run `./setup` again inside the exis
 
 Use `/beer-volcano` in Claude Code or `$beer-volcano` in Codex to check status. Start a new agent session if the shortcut is missing. You can verify VPN protection once you start the [first session](#first-session).
 
-## Build the preview
+## Build from source
 
 Use a trusted Apple silicon Mac with macOS 13 or later. Choose a version of each dependency that supports your Mac.
 
@@ -113,7 +113,7 @@ Gluetun supplies the VPN network for all five services. The **Downloads** button
 
 ## Updates
 
-The preview is built from source. Check [Releases](https://github.com/fyodoriv/beer-volcano/releases) before using the verification commands below. They require a published, immutable release with a named source ZIP. A branch checkout and GitHub’s generic source archives do not carry that release verification.
+Beer Volcano is built from source. Check [Releases](https://github.com/fyodoriv/beer-volcano/releases) before using the verification commands below. They require a published, immutable release with a named source ZIP. A branch checkout and GitHub’s generic source archives do not carry that release verification.
 
 For an update, stop the media apps and quit the menu. Keep your current bundle and back up your private settings and media. Build the reviewed source in a separate folder. Replace the bundle only after the new build passes its checks. Repeat setup while stopped if the pinned images changed.
 
@@ -135,7 +135,7 @@ Download the named source ZIP from the [latest release](https://github.com/fyodo
 )
 ~~~
 
-Extract the archive only if both checks pass. Continue with [Build the preview](#build-the-preview) using the extracted folder instead of cloning.
+Extract the archive only if both checks pass. Continue with [Build from source](#build-from-source) using the extracted folder instead of cloning.
 
 ### Verify an update
 

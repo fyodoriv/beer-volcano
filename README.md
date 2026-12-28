@@ -6,7 +6,7 @@
 
 Request a movie or TV season on your Mac, then watch it in Plex. Beer Volcano runs the download apps through a separate NordVPN connection, so the rest of your Mac keeps its usual connection.
 
-**Mac app · Source preview 0.5.0** · [Install](#install-on-your-mac) · [Troubleshooting](INSTALL.md#troubleshooting)
+**Mac app · Source beta 0.5.0** · [Install](#install-on-your-mac) · [Troubleshooting](INSTALL.md#troubleshooting)
 
 ## Features
 
@@ -24,7 +24,7 @@ Searching adds nothing. Choose **Review movie** or **Review season** to [check y
 - **Picture quality.** Beer Volcano looks for 4K first and falls back to 1080p. The default limits are 100 GiB per movie release and 20 GiB per TV release.
 - **English subtitles.** The app checks for embedded English tracks. Add providers under **Subtitles** and set English as your preferred language in Plex. Availability varies by title.
 - **Session controls.** Choose **Stop media apps** to stop transfers and keep Plex running. Closing the Plex window leaves transfers running.
-- **Playback.** Watch in Plex after import and a library scan. **Open in Browser** opens regular Plex Web. This preview leaves Plex pages unchanged and has no partial playback or VLC integration.
+- **Playback.** Watch in Plex after import and a library scan. **Open in Browser** opens regular Plex Web. This version leaves Plex pages unchanged and has no partial playback or VLC integration.
 
 ## Before you request anything
 
@@ -38,20 +38,20 @@ Only request media you have permission to download and share. The app provides n
 
 You need an Apple silicon Mac with macOS 13 or later and a NordVPN subscription. Install Plex Media Server on this Mac and start Docker Desktop. Building from source requires Xcode Command Line Tools, Rust and Cargo.
 
-[Check the requirements](INSTALL.md#build-the-preview) · [Upgrade an existing installation](INSTALL.md#upgrading-an-existing-installation)
+[Check the requirements](INSTALL.md#build-from-source) · [Upgrade an existing installation](INSTALL.md#upgrading-an-existing-installation)
 
 ### Tell your agent
 
 Paste this into Claude Code or Codex.
 
 ```text
-Clone the feature/authorized-media branch of https://github.com/fyodoriv/beer-volcano and run ./setup on my Mac.
+Clone https://github.com/fyodoriv/beer-volcano and run ./setup on my Mac.
 ```
 
 ### Or run this in Terminal
 
 ```bash
-git clone --branch feature/authorized-media https://github.com/fyodoriv/beer-volcano.git && cd beer-volcano && ./setup
+git clone https://github.com/fyodoriv/beer-volcano.git && cd beer-volcano && ./setup
 ```
 
 Setup [checks your Mac](scripts/doctor.sh). It installs the app in `~/Applications` or reuses a compatible copy.

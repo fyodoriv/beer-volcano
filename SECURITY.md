@@ -18,13 +18,11 @@ The dedicated VPN covers the five media services. Plex and Docker image download
 
 ## Supported updates
 
-Use the [preview build instructions](INSTALL.md#build-the-preview) for this branch. Once a verified source ZIP appears in [Releases](https://github.com/fyodoriv/beer-volcano/releases), [verify and install updates](INSTALL.md#updates) manually. Fixes target the default branch. Older builds have no separate maintenance stream. Keep macOS, Docker Desktop and Plex Media Server updated separately.
+See [Build from source](INSTALL.md#build-from-source) for the current version. Once a verified source ZIP appears in [Releases](https://github.com/fyodoriv/beer-volcano/releases), [verify and install updates](INSTALL.md#updates) manually. Fixes target the default branch. Older builds have no separate maintenance stream. Keep macOS, Docker Desktop and Plex Media Server updated separately.
 
-The preview configures Dependabot to check the service image manifest daily and GitHub Actions weekly. Review each proposed digest against its publisher and test offline before merging. These checks do not inventory every package inside an image. Check upstream advisories for [Gluetun](https://github.com/qdm12/gluetun/security) and [LinuxServer](https://www.linuxserver.io/) as well. Keep the checksum for the history scanner in sync with its official release.
+Dependabot checks the service image manifest daily and checks GitHub Actions and Rust dependencies weekly. Review each proposed digest against its publisher and test offline before merging. These checks do not inventory every package inside an image. Check upstream advisories for [Gluetun](https://github.com/qdm12/gluetun/security) and [LinuxServer](https://www.linuxserver.io/) as well. Keep the checksum for the history scanner in sync with its official release.
 
 ## Release controls
-
-These checks and update schedules apply once their configuration reaches the default branch.
 
 Pull requests run read-only checks. A push to main must pass history and source checks, the Apple silicon build and the service image checks before the publishing job can run. Only that job can write releases and request build provenance. GitHub locks published release assets. Fixes ship under a new tag.
 
