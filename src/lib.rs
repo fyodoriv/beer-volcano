@@ -11,6 +11,18 @@ use wait_timeout::ChildExt;
 pub mod requests;
 pub mod setup;
 
+/// Lowercase SHA-256 in the same format as sha256sum.
+pub fn sha256_hex(bytes: &[u8]) -> String {
+    use sha2::{Digest, Sha256};
+    use std::fmt::Write;
+
+    let mut hex = String::with_capacity(64);
+    for byte in Sha256::digest(bytes) {
+        write!(hex, "{byte:02x}").expect("writing to a String cannot fail");
+    }
+    hex
+}
+
 pub trait Api: Sync {
     fn call(&self, service: &str, route: &str, method: &str, data: Option<&Value>)
     -> Result<Value>;

@@ -1,6 +1,6 @@
 use anyhow::Result;
+use beer_volcano::sha256_hex;
 use regex::bytes::Regex;
-use sha2::{Digest, Sha256};
 use std::{collections::BTreeSet, fs, path::Path, process::Command};
 
 #[test]
@@ -68,7 +68,7 @@ fn identity_and_pins() -> Result<()> {
     }
     let logo = "art/BeerVolcano.png";
     assert_eq!(
-        format!("{:x}", Sha256::digest(fs::read(logo)?)),
+        sha256_hex(&fs::read(logo)?),
         "fe79a97f8d1577beec1b22b99d42372e6dc3681fe2fe93114d4e725dec2ae64f"
     );
     for page in ["README.md", "resources/Guide.html", "resources/panel.html"] {
