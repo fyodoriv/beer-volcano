@@ -166,3 +166,15 @@ Result — Rendered and inspected the 20 cinema concepts and 10 Close-up variati
 **Pivot** — Stop if one mark differs, a second build runs on repeat setup, the credential step cannot open or any test touches live transfers.
 
 **Anchor** — The owner chose I01C and requested a fresh-user test of the [published setup](README.md#tell-your-agent). The [installer](scripts/agent.py) must preserve existing sessions.
+
+## 2026-12-28 · Screen-by-screen design and usability
+
+**Hypothesis** — Stable controls, a clear primary action and specific recovery guidance will help people start a protected session, find a title and follow its progress without guessing what the app will do.
+
+**Measurement** — Run `heavy-run --browser bash scripts/check.sh`. Capture the native UI and rendered web screens with offline examples. Have three independent reviewers score hierarchy, clarity and finish for UI, then discovery, feedback and recovery for UX. Repeat with fresh reviewers after changes.
+
+**Success** — Each of three reviewers reaches 8.3/10 for UI and 8.0/10 for UX with zero major issues. Every menu state fits at 332 px, controls remain at least 44 px high and repeated renders keep the same order.
+
+**Pivot** — After two mean changes of 0.3 or less, test a structural alternative. Stop after eight rounds. Hold any change that breaks permission checks or transfer controls.
+
+**Anchor** — The owner requested screenshots and three independent reviews. Three reviewers scored a Mac VPN menu at 8.57 UI and 8.27 UX. Apply a 0.3 tolerance and round to one decimal.

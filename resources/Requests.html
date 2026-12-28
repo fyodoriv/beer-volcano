@@ -18,33 +18,47 @@ article{border:1px solid var(--edge);background:var(--card);padding:12px;border-
 progress{margin:9px 0 0;appearance:none;height:5px;width:100%}progress::-webkit-progress-bar{background:var(--edge);border-radius:5px}
 progress::-webkit-progress-value{background:var(--green);border-radius:5px}
 #close{font-size:22px;background:none;border-color:transparent}#close:hover{background:var(--card)}.compact{white-space:nowrap}
-#policy{margin-top:12px;padding:12px;border:1px solid var(--edge);border-radius:12px}
+#policy{font-size:15px;margin-top:12px;padding:12px;border:1px solid var(--edge);border-radius:12px}
 #policy strong{display:block;color:var(--text);margin-bottom:4px}
 dialog{width:calc(100% - 28px);max-width:330px;border:1px solid var(--edge);border-radius:18px;background:var(--paper);color:var(--text);padding:18px}
 dialog::backdrop{background:rgb(0 0 0/.65)}
 dialog h2{margin:8px 0 12px;font-size:20px}dialog p{margin-bottom:12px}
 dialog button{width:100%;margin-top:8px}
 dialog small{font-weight:600;color:var(--gold)}
+#connection{margin:6px 0 12px;border-radius:13px;padding:8px 10px 8px 12px;background:var(--card);border:1px solid var(--edge)}
+#status{font-weight:600;line-height:1.3}
+#status[data-verified=true]:before{content:"";display:inline-block;width:8px;height:8px;background:var(--green);border-radius:50%;margin-right:6px}
+#session[data-action=start]{background:#ffc261;color:#211703;border-color:transparent}
+#next:not(:empty){margin-top:12px;padding:14px;border-radius:12px;background:var(--card);font-size:15px;line-height:1.45}
+#count:not(:empty){padding:2px 7px;border-radius:8px;background:var(--card);border:1px solid var(--edge)}
+#alerts:not(:empty){margin:12px 0}
+#queue>p{border-top:1px solid var(--edge);padding:14px 0}
+#focus article p{margin-top:6px}
+button:disabled{cursor:default}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head>
 <body>
 <header><h1>Downloads</h1><button id="close" aria-label="Close downloads">×</button></header>
-<div class="row"><p id="status" role="status">Checking the download VPN…</p><button id="session" hidden></button></div>
+<main>
+<div id="connection" class="row"><p id="status" role="status">Checking the download VPN…</p><button id="session" hidden></button></div>
 <p id="policy"><strong>Authorized media only</strong>Use sources that allow downloading and sharing. Transfers can upload to others. Starting may resume saved transfers.</p>
 <dialog id="review" aria-labelledby="selection" aria-describedby="terms">
 <small>Review permission</small>
 <h2 id="selection"></h2>
-<p id="terms">Your configured sources may be searched again for this selection. Transfers can upload to other people, even with seeding disabled.</p>
-<p>Confirm you have permission to download and share this media from those sources. Streaming access alone is insufficient.</p>
+<p id="terms">This request can include later episodes in this season and quality upgrades. Transfers can upload to others.</p>
+<p>Confirm you can download and share these files from your sources. Streaming access alone is insufficient.</p>
 <button id="cancel" autofocus>Cancel</button>
 <button class="primary" id="approve">I have permission · Request</button>
 </dialog>
+<p id="next" role="status"></p>
 <section id="focus" aria-label="Current download" aria-live="polite"></section>
+<div id="tools" hidden>
 <label for="term">Find a movie or TV show</label>
 <form><input type="search" id="term" maxlength="140" placeholder="Title" autocomplete="off" required><button class="primary" id="search">Find</button></form>
 <p id="alerts" role="status"></p><section id="results" aria-label="Matches"></section>
 <div class="row" id="queueHeader"><h2>Activity <small id="count"></small></h2><button id="refresh">Refresh</button></div>
-<section id="queue" aria-label="Download activity"></section>
+<section id="queue" aria-label="Download activity"></section></div>
+</main>
 <script>
 const $=s=>document.querySelector(s);
 const node=(tag,txt,cls)=>{let el=document.createElement(tag);if(txt!=null)el.textContent=txt;if(cls)el.className=cls;return el};
@@ -62,6 +76,9 @@ function review(item,scope){
  if(pending||fetching||reviewing||currentState!=='on'||currentWork)return;
  const part=item.kind==='movie'?'Movie':'Season '+(scope==='firstSeason'?1:scope.split(':')[1]);
  $('#selection').textContent=[item.title,item.year||'',part].filter(Boolean).join(' · ');
+ $('#terms').textContent=(item.kind==='movie'?
+  'This request can include later quality upgrades.':
+  'This request can include later episodes in this season and quality upgrades.')+' Transfers can upload to others.';
  reviewing={kind:item.kind,id:item.id,year:item.year,title:item.title,scope,extend:!!item.state};
  $('#review').showModal()
 }
@@ -83,27 +100,49 @@ function pin(item,progress){
  if(pct){
   const bar=node('progress');bar.max=100;bar.value=progress.percent;bar.setAttribute('aria-label',item.title+' progress');card.append(bar)
  }
+ if(progress.status==='Imported')card.append(node('p','Open Plex after your library finishes scanning.'));
  box.append(card);
 }
+// This panel pauses search after a failed verification until the next protected reply.
+let verificationFailed=false;
+function syncControls(){
+ const available=currentState==='on'&&!currentWork;
+ $('#refresh').disabled=!available||fetching||pending;
+ $('#session').disabled=!!currentWork||pending;
+ for(const b of document.querySelectorAll('form button,form input,#results button,select'))b.disabled=!available||pending||verificationFailed;
+}
 function sessionState(state,working){
+ const resuming=currentState!=='on'||currentWork;
  currentState=state;currentWork=working;
+ const available=state==='on'&&!working;
+ $('#tools').hidden=!available;
+ if(!available||resuming)verificationFailed=false;
+ if(available&&resuming)$('#status').textContent='Checking the download VPN…';
+ if(!verificationFailed)$('#next').textContent=available?'':working?'Wait for the session change to finish.':
+  ({off:'Start the media apps to search and see activity. Saved transfers may resume. Plex stays available.',
+    blocked:'Downloads stopped because the VPN check failed. Check NordVPN setup in the Beer Volcano menu before restarting.',
+    partial:'Stop the media apps, then check the download VPN in Beer Volcano.',
+    setup:'Open the Beer Volcano menu and choose Set up NordVPN.',
+    unavailable:'Open Docker Desktop, then refresh Beer Volcano from the menu bar.'})[state]||'Check the download VPN in the Beer Volcano menu.';
  const button=$('#session');
+ button.dataset.action=['on','partial'].includes(state)?'stop':'start';
+ syncControls();
  button.hidden=!working&&!['on','off','blocked','partial'].includes(state);
- button.disabled=!!working;
- button.textContent=working||(['on','partial'].includes(state)?'Stop':'Start');
- button.setAttribute('aria-label',button.textContent+' media apps');
+ button.textContent=working||(button.dataset.action==='stop'?'Stop apps':'Start apps');
+ button.setAttribute('aria-label',button.textContent);
  if(working||state!=='on'){
-  $('#status').textContent=working||(state==='off'?'Downloads stopped':'Check Beer Volcano');
+  $('#status').textContent=working||({off:'Downloads stopped',blocked:'VPN blocked',partial:'VPN unverified',setup:'Setup required',unavailable:'Docker offline'}[state]||'Check Beer Volcano');
   $('#status').dataset.verified='false';
+  $('#alerts').textContent='';
   dismiss();nextSearch=null;tracked=null;$('#queue').replaceChildren();last=null;$('#count').textContent='';
   $('#results').replaceChildren();$('#focus').replaceChildren()
  }
- button.onclick=()=>{if(!button.disabled&&!pending)send({action:button.textContent==='Start'?'start':'stop'})}
+ button.onclick=()=>{if(!button.disabled&&!pending)send({action:button.dataset.action})}
 }
 function busy(state){
  pending=state;
+ syncControls();
  $('form').setAttribute('aria-busy',state);
- for(const b of document.querySelectorAll('form button,form input,#results button,select'))b.disabled=state;
 }
 function activity(){
  if(reviewing||fetching||pending||currentWork||currentState!=='on')return;
@@ -156,7 +195,10 @@ function showResults(results){
  }
 }
 function showQueue(data){
- if(data.progress&&tracked)pin(tracked,data.progress);
+ if(data.progress&&tracked){
+  $('#alerts').textContent='';
+  pin(tracked,data.progress)
+ }
  const key=JSON.stringify(data.rows);if(last===key)return;last=key;
  $('#count').textContent=String(data.count);
  const box=$('#queue');box.replaceChildren();
@@ -177,8 +219,15 @@ function showQueue(data){
 function response(action,data){
  if(action==='queue'){fetching=false;$('#refresh').disabled=false;$('#refresh').textContent='Refresh'}
  else busy(false);
+ if(currentState!=='on'||currentWork){
+  syncControls();
+  return
+ }
+ verificationFailed=!data.protected;
+ syncControls();
  $('#status').dataset.verified=String(!!data.protected);
  $('#status').textContent=data.protected?'Download VPN verified':'Downloads unavailable';
+ $('#next').textContent=data.protected?'':'Check the download VPN in Beer Volcano, then choose Refresh.';
  if(data.error){
   if(action==='queue'){if(tracked)pin(tracked,{status:'Status unavailable'});last=null;$('#queue').replaceChildren(node('p',data.error));$('#count').textContent=''}
   else{$('#results').replaceChildren();$('#alerts').textContent=data.error;tracked=null;$('#focus').replaceChildren()}

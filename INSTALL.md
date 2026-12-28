@@ -74,6 +74,12 @@ On first use, set local logins in the media managers when prompted. Open **Searc
 
 To end the session, choose **Stop media apps**. Wait for **Stopped** before choosing **Quit menu**. Closing the Plex window leaves transfers running.
 
+### If downloads are unavailable
+
+If startup fails, select **Open guide** and follow **Privacy and troubleshooting**. Check **Download apps** in the Beer Volcano menu. **This Mac** tracks a separate connection.
+
+In the Plex window, **Downloads → Start apps** starts the media services and may resume saved transfers. If a VPN check fails, search stays disabled. After the menu shows **Protected**, select **Refresh** in Downloads to check again.
+
 ## English subtitles
 
 Open **Subtitles** to configure providers you are authorized to use. The default setup checks embedded English subtitles. Availability depends on the file and provider.

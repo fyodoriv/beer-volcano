@@ -10,7 +10,7 @@
 main{margin:0 auto;padding:clamp(18px,5vw,60px) 20px;max-width:690px}header{display:flex;align-items:center;gap:15px}
 .mascot{width:86px;height:86px;flex:none}
 small,dt{font-weight:650;color:var(--ink);font-size:15px}h1,h2,h3{line-height:1.17;letter-spacing:-.03em}h1{margin:4px 0;font-size:clamp(25px,5vw,36px)}h2{font-size:23px;margin-top:36px}
-h3{font-size:19px;margin:0}p{margin:8px 0 16px}section{background:var(--box);padding:20px;border-radius:18px}section p:last-child{margin:0}
+h3,section>h2{font-size:19px;margin:0}p{margin:8px 0 16px}section{background:var(--box);padding:20px;border-radius:18px}section p:last-child{margin:0}
 a{display:inline-flex;align-items:center;min-height:44px;color:var(--ink);font-weight:600;transition:background .16s,opacity .16s}
 a:hover,a:focus-visible{background:var(--box);outline:2px solid currentColor}a:active{opacity:.75}
 @media(prefers-reduced-motion:reduce){a{transition:none}}ol{list-style:none;padding:0;counter-reset:step}li{counter-increment:step;position:relative;padding:0 0 10px 46px}
@@ -31,7 +31,7 @@ button:focus-visible,summary:focus-visible,textarea:focus-visible{outline:3px so
 <header><img class="mascot" src="../art/BeerVolcano.png" alt=""><div><small>fyodoriv &nbsp; / &nbsp; Mac beta 0.5</small><h1>Beer Volcano</h1></div></header>
 <p>Beer Volcano takes its name from the beer volcano in the afterlife described by the Church of the Flying Spaghetti Monster. This app is independent of the Church.</p>
 <p>Manage your own recordings and authorized media. This app does not provide media or download sources.</p>
-<section><h3>Authorized media only</h3>
+<section><h2>Authorized media only</h2>
 <p>Use only sources that permit automated downloads and sharing. Transfers can upload to others. A VPN or a streaming subscription does not grant these rights. Do not bypass access controls.</p>
 <p>Starting can resume saved transfers and monitored requests. Check the queue, subtitle permissions and source terms. If unsure, leave the apps stopped.</p></section>
 <h2>Before you start</h2><section><p>Use an Apple silicon Mac with macOS 13 or later, a compatible Docker Desktop installation and a NordVPN subscription. Run Plex Media Server on this Mac to use the Plex window.</p>
@@ -50,7 +50,7 @@ button:focus-visible,summary:focus-visible,textarea:focus-visible{outline:3px so
 <dt>Service controls</dt><dd>Requests made in other apps do not go through this review. New installs limit movies to 100 GiB and TV releases to 20 GiB.</dd>
 <dt>Downloads</dt><dd>Review the Transmission queue. A zero ratio limit requests a stop at completion. Uploads can occur during transfers.</dd>
 <dt>Stop media apps</dt><dd>Wait for Stopped before quitting, sleeping or removing the app. The queue stays on disk. Plex playback is independent.</dd></dl>
-<section><h3>Privacy and troubleshooting</h3>
+<section><h2>Privacy and troubleshooting</h2>
 <p>“This Mac” reports the local NordVPN service. Disconnected is normal when only the download apps use the VPN. A failed download check triggers a stop on the next safety check while the menu is running.</p>
 <p>If setup fails, check Docker, folder access and your service credentials. Stop before repeating setup. The five web interfaces bind to this Mac only. Other local users may reach them. Use a trusted personal Mac.</p>
 <p>Settings and service credentials are local files under ~/Library/Application Support/Beer Volcano. The credentials are unencrypted and restricted to your account. Keep that folder private. Media lives under ~/Movies/Beer Volcano. Choose Media folders to find yours.</p></section>
