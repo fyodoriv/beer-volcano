@@ -28,16 +28,15 @@ final class PlexMenu: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
     let testing = CommandLine.arguments.contains("--check-ui")
     let backgroundLaunch = CommandLine.arguments.contains("--menu-only")
     var showOnLaunch = true
-    lazy var offIcon = toggleIcon("SwitchOff")
-    lazy var onIcon = toggleIcon("SwitchOn")
-
-    func toggleIcon(_ resource: String) -> NSImage? {
-        guard let icon = Bundle.main.image(forResource: resource) else { return nil }
-        icon.size = NSSize(width:26,height:18)
-        icon.isTemplate = true
+    // The menu keeps its own small copy so the app and setup dialog stay full size.
+    lazy var menuIcon: NSImage? = {
+        guard let path = Bundle.main.path(forResource:"BeerVolcano",ofType:"icns"),
+              let icon = NSImage(contentsOfFile:path) else { return nil }
+        icon.size = NSSize(width:18,height:18)
         icon.accessibilityDescription = "Beer Volcano"
         return icon
-    }
+    }()
+
     let worker = DispatchQueue(label:"dev.fyodoriv.beervolcano.operations", qos:.userInitiated)
 
     func invoke(_ action: String) -> [String:String] {
@@ -46,7 +45,7 @@ final class PlexMenu: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
     func setup() {
         panel.performClose(nil)
         let alert=NSAlert()
-        alert.messageText="Connect the download apps"
+        alert.messageText="Set up NordVPN"
         alert.informativeText="Use the service credentials under Nord Account → Manual setup. Both are saved in private files on this Mac. Media goes in Movies → Beer Volcano. Downloads stay off until you press Start."
         let user=NSSecureTextField(), password=NSSecureTextField()
         user.placeholderString="Service username"
@@ -163,9 +162,8 @@ final class PlexMenu: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
         guard guardPending else { print("Guard dropped during status refresh"); exit(7) }
         handling=false
         guardPending=false
-        guard offIcon?.isTemplate == true, onIcon?.isTemplate == true,
-              let path = Bundle.main.path(forResource:"BeerVolcano",ofType:"icns"),
-              NSImage(contentsOfFile:path) != nil else {exit(6)}
+        guard let icon = menuIcon, icon.isValid, !icon.isTemplate,
+              icon.size == NSSize(width:18,height:18) else {exit(6)}
         let json=String(data:try! JSONEncoder().encode(actions),encoding:.utf8)!
         let script="""
         (() => {
@@ -282,9 +280,10 @@ final class PlexMenu: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
             let mark = working.isEmpty ? "exclamationmark.shield" : "clock"
             bar.button?.image=NSImage(systemSymbolName:mark,accessibilityDescription:"Beer Volcano")
         } else {
-            bar.button?.image = state=="on" ? onIcon : offIcon
+            bar.button?.image = menuIcon
         }
-        bar.button?.title = " Beer Volcano"
+        let suffix = state=="on" ? " · On" : state=="off" ? " · Off" : ""
+        bar.button?.title = " Beer Volcano" + (working.isEmpty ? suffix : "")
         bar.button?.toolTip="Beer Volcano · Open for live VPN status"
         guard ready else {return}
         let data:[String:Any]=["actions":actions,"state":state,"message":message,"busy":working,"macVPN":macVPN]

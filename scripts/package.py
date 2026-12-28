@@ -15,8 +15,7 @@ dist.mkdir(exist_ok=True)
 files = {"Info.plist", "MacOS/BeerVolcano", "_CodeSignature/CodeResources"}
 files |= {"Resources/" + name for name in (
     "BeerVolcano.icns", "panel.html", "Guide.html", "images.json", "setup.py",
-    "Requests.html", "title.js", "requests_bridge.py",
-    "SwitchOff.png", "SwitchOn.png", "SwitchOff@2x.png", "SwitchOn@2x.png")}
+    "Requests.html", "title.js", "requests_bridge.py")}
 assert app.name == "Beer Volcano.app" and not app.is_symlink()
 assert {str(p.relative_to(app / "Contents")) for p in app.rglob("*") if p.is_file()} == files
 assert all(not p.is_symlink() for p in app.rglob("*"))

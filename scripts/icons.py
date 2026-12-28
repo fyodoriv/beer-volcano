@@ -1,4 +1,4 @@
-"""Render scalable artwork to Finder and menu bar resources."""
+"""Use one PNG for Finder, the menu bar and the embedded pages."""
 from pathlib import Path
 import base64
 from subprocess import run
@@ -7,10 +7,6 @@ import sys
 from tempfile import TemporaryDirectory
 
 ART = Path(__file__).parents[1] / "art"
-
-def render(art, width, output):
-    run(['rsvg-convert', '-w', str(width), '-o', str(output)],input=art,check=True)
-    assert struct.unpack('>I',output.read_bytes()[16:20])[0] == width
 
 def build(resources):
     resources.mkdir(parents=True, exist_ok=True)
@@ -36,12 +32,5 @@ def build(resources):
         run(['iconutil','-c','iconset','-o',str(check),str(target)],check=True)
         assert {p.name for p in images.glob('*.png')} <= {p.name for p in check.glob('*.png')}
         print('PASS Finder icon round trip at ten sizes')
-    for name,mark in [('Off','M10.5 9h5v5h-5Z'),('On','M11 8.1L16.7 11.5L11 14.9Z')]:
-        art=(ART/'Menu.svg').read_text().replace('M10.5 9h5v5h-5Z',mark).encode()
-        for scale,suffix in [(1,''),(2,'@2x')]:
-            render(art,26*scale,resources/f'Switch{name}{suffix}.png')
-    assert (resources/'SwitchOff.png').read_bytes() != (resources/'SwitchOn.png').read_bytes()
-    print('PASS distinct template icons at both scales')
-
 if __name__=='__main__':
     build(Path(sys.argv[1]))

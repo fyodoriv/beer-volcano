@@ -1,15 +1,13 @@
 <p align="center">
-  <img src="art/BeerVolcano.png" width="176" height="176" alt="Beer Volcano cinema logo">
+  <img src="art/BeerVolcano.png" width="176" height="176" alt="Beer Volcano with a yellow play button and a red pop-art background">
 </p>
 
 <h1 align="center">Beer Volcano</h1>
 
-<p align="center"><strong>A Mac companion for Plex.</strong><br>
+<p align="center"><strong>Browse Plex, request movies and shows, and track downloads on your Mac.</strong><br>
 Apple silicon · macOS 13+ · Source beta 0.4.0</p>
 
-Browse Plex, download a movie or show, and follow its progress from one Mac window. Five media services use a dedicated NordVPN connection. You decide when they run.
-
-Named for the beer volcano in the [Church of the Flying Spaghetti Monster](https://www.spaghettimonster.org/about/)’s account of the afterlife. This independent project has no official affiliation.
+Five media services share a dedicated NordVPN connection. You decide when they run. The rest of your Mac keeps its own connection. Only request media you have permission to download and share.
 
 ## Tell your agent
 
@@ -25,13 +23,15 @@ git clone https://github.com/fyodoriv/beer-volcano.git && cd beer-volcano && ./s
 
 ### What setup does
 
-Both routes download the source into a `beer-volcano` folder and run `./setup`.
+**Before you start**, run Docker Desktop and install Plex Media Server on this Mac. You’ll need Apple’s Command Line Tools, Python 3 and a NordVPN subscription. [Check the requirements](INSTALL.md).
 
-- [Checks your Mac](scripts/doctor.sh) for Docker Desktop and the build tools, then looks for Plex Media Server.
-- Builds and installs Beer Volcano in `~/Applications` if needed, or reuses a compatible installation.
-- Links the [setup skill](skills/beer-volcano/SKILL.md) for Claude Code and Codex without replacing existing shortcuts. Keep the cloned folder for those links.
+1. Both routes download the source into `beer-volcano` and run `./setup`. The installer [checks your Mac](scripts/doctor.sh) and tells you if a prerequisite is missing.
+2. Setup installs Beer Volcano in `~/Applications` or reuses a compatible copy. Keep the cloned folder for the [Claude Code and Codex shortcuts](skills/beer-volcano/SKILL.md).
+3. On first use, enter your **NordVPN service credentials** in the **Set up NordVPN** window on your Mac. Keep them out of chat. Choose **Save setup**.
 
-On first use, enter your NordVPN service credentials only in the **Set up NordVPN** dialog on your Mac. Keep them out of chat. **Setup never starts or stops transfers.**
+**Setup never starts or stops transfers.** When you’re ready, choose **Beer Volcano → Start media apps** in the menu bar. Wait for **Download apps · Protected**. The separate **This Mac** indicator can stay disconnected.
+
+If setup stops, fix the reported problem and run `./setup` again inside the existing folder.
 
 [Requirements and first run](INSTALL.md) · [Agent shortcut](commands/beer-volcano.md)
 
@@ -68,4 +68,6 @@ These controls appear in the Mac window opened by Beer Volcano. They add content
 
 See [installation and verification](INSTALL.md) and [how to report a problem](CONTRIBUTING.md). Use only content you have permission to download.
 
-Inspired by the Church of the Flying Spaghetti Monster. This independent project by **fyodoriv** has no affiliation with the Church, Plex or NordVPN. R’Amen.
+## Why Beer Volcano?
+
+The name comes from the beer volcano in the [Church of the Flying Spaghetti Monster](https://www.spaghettimonster.org/about/)’s account of the afterlife. This independent project has no affiliation with the Church, Plex or NordVPN. R’Amen.
