@@ -54,7 +54,7 @@ final class PlexMenu: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
         panel.performClose(nil)
         let alert=NSAlert()
         alert.messageText="Set up NordVPN"
-        alert.informativeText="Use Nord Account → Manual setup. Your regular password won’t work.\n\nCredentials stay in unencrypted files only your account can read. Saving leaves transfers off. Starting may resume saved downloads and uploads."
+        alert.informativeText="Use Nord Account → Manual setup. Your regular password won’t work.\n\nCredentials stay in unencrypted files only your account can read. Saving leaves transfers off. Starting may resume saved transfers and uploads. Only use sources that permit both."
         let user=NSSecureTextField(), password=NSSecureTextField()
         let userTitle=NSTextField(labelWithString:"Service username")
         let passwordTitle=NSTextField(labelWithString:"Service password")

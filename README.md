@@ -6,33 +6,39 @@
 
 Request a movie or TV season on your Mac, then watch it in Plex. Beer Volcano runs the download apps through a separate NordVPN connection, so the rest of your Mac keeps its usual connection.
 
-**Mac app · Source beta 0.4.0** · [Install](#install-on-your-mac) · [Troubleshooting](INSTALL.md#if-downloads-are-unavailable)
+**Mac app · Source beta 0.5.0** · [Install](#install-on-your-mac) · [Troubleshooting](INSTALL.md#troubleshooting)
 
 ## Features
 
-Choose **Open Plex** in the Beer Volcano menu. The Mac window adds **↓ Download** to title pages. Regular Plex clients keep their usual controls.
+Choose **Open Plex**, then **Downloads** in the Mac window’s toolbar. This opens the request panel. The menu bar’s **Downloads** opens Transmission instead.
 
-1. **Choose a title.** Click **↓ Download**. An exact movie match by title and year can start a transfer **without another prompt**. Pick a match if asked. For TV, select a season or **All seasons** for a new show.
-2. **Follow the download.** The button shows progress. Open **Downloads** in the Plex window to see active transfers or search by title if the button is missing. Progress refreshes every eight seconds while the panel is open.
-3. **Watch in Plex.** Once the download finishes, the app imports it into your library. Wait for Plex to scan the file before playing it. Partial downloads cannot play.
+| Check the connection | Review a request | Follow the download |
+| --- | --- | --- |
+| [![Menu showing protected downloads with the Mac VPN disconnected](docs/screenshots/session.png)](docs/screenshots/session.png) | [![Permission review for season two of Field Notes](docs/screenshots/review.png)](docs/screenshots/review.png) | [![Activity showing an episode at 72 percent](docs/screenshots/activity.png)](docs/screenshots/activity.png) |
+| Check **Download apps** in the menu bar. | Enter a title and choose **Find**. Check the year and select one movie or season. | **Activity** refreshes every eight seconds while the panel is open. |
 
-The menu bar’s **Downloads** opens Transmission. For requests, stay in the Plex window.
+Select a screenshot to enlarge it. These examples use simulated data.
+
+Searching adds nothing. Choose **Review movie** or **Review season** to [check your selection](INSTALL.md#request-a-movie-or-season). Choose **I have permission · Request** to send it, or **Cancel** if unsure.
 
 - **Picture quality.** Beer Volcano looks for 4K first and falls back to 1080p. The default limits are 100 GiB per movie release and 20 GiB per TV release.
 - **English subtitles.** The app checks for embedded English tracks. Add providers under **Subtitles** and set English as your preferred language in Plex. Availability varies by title.
 - **Session controls.** Choose **Stop media apps** to stop transfers and keep Plex running. Closing the Plex window leaves transfers running.
+- **Playback.** Watch in Plex after import and a library scan. **Open in Browser** opens regular Plex Web. This version leaves Plex pages unchanged and has no partial playback or VLC integration.
 
-## Before you start
+## Before you request anything
 
-Use only media you have permission to download and share. Beer Volcano provides no media or search sources.
+Only request media you have permission to download and share. The app provides no media, subscriptions or search sources. A streaming subscription, VPN or Plex listing does not grant sharing rights.
 
-Transfers can upload data to others even with a zero seeding target. **Starting the apps can resume saved transfers.**
+- Check the license for the edition, music and subtitles. A season can include future episodes. Services may keep searching for releases and upgrades.
+- **Starting the apps can resume saved transfers.** Transfers can upload to others even with a zero seeding target.
+- Requests made through other services and existing automations skip the review panel. [Check them before starting](INSTALL.md#first-session).
 
 ## Install on your Mac
 
 You need an Apple silicon Mac with macOS 13 or later and a NordVPN subscription. Install Plex Media Server on this Mac and start Docker Desktop. Building from source requires Xcode Command Line Tools, Rust and Cargo.
 
-[Check the requirements](INSTALL.md#requirements) · [Upgrade an existing installation](INSTALL.md#upgrading-an-existing-installation)
+[Check the requirements](INSTALL.md#build-from-source) · [Upgrade an existing installation](INSTALL.md#upgrading-an-existing-installation)
 
 ### Tell your agent
 
@@ -60,21 +66,50 @@ Setup [checks your Mac](scripts/doctor.sh). It installs the app in `~/Applicatio
 
 Keep the cloned folder for the [agent shortcuts](skills/beer-volcano/SKILL.md). Check status with `/beer-volcano` in Claude Code or `$beer-volcano` in Codex.
 
-## What runs on your Mac
+## Privacy and support
 
-| Job | Service |
-| --- | --- |
-| Find movie and TV releases | Radarr and Sonarr |
-| Search the sources you configure | Prowlarr |
-| Manage the transfer queue | Transmission |
-| Find English subtitles | Bazarr |
-| Route those five services through NordVPN in Canada | Gluetun |
+Five [media services](INSTALL.md#service-reference) share the download VPN through Canada. Docker fetches missing software over your Mac’s usual connection.
 
-The app checks the VPN before downloads start and every 30 seconds while running. Docker fetches missing software over your Mac’s usual connection.
+Use a trusted Mac. Other users on it may reach the local service pages. Beer Volcano stores your service credentials in unencrypted files that only your account can read by default.
 
-Use a trusted Mac. Other users on it may reach the local service pages. Beer Volcano stores service credentials in unencrypted files under `~/Library/Application Support/Beer Volcano`. Only your account has access by default.
+[Local data](SECURITY.md#local-data) · [Report a security issue privately](SECURITY.md) · [Report a bug](CONTRIBUTING.md#report-problems-and-ideas) · [Verify updates](INSTALL.md#updates)
 
-This beta is built from source, signed locally and not notarized by Apple. [Verify a build](INSTALL.md#verify-a-build) · [Report a problem](CONTRIBUTING.md#report-problems-and-ideas)
+The project reserves its rights. See [reuse and third-party terms](NOTICE.md). There is no general open-source license.
+
+## Proof
+
+<!-- proof:start -->
+We counted requests sent to simulated media services. No live transfers or accounts were used.
+
+| Action | Why | New requests | Evidence |
+| --- | --- | ---: | --- |
+| Find a title | Search only reads matches | 0 | local run |
+| Submit a movie and a season without confirmation | Both require permission | 0 | local run |
+| Confirm one movie and one season | Each selection creates one request | 2 | local run |
+| Request the same movie again | The manager already has it | 0 | local run |
+
+<details>
+<summary>Request flow and test results · 2026-12-27</summary>
+
+```mermaid
+flowchart LR
+  A[Find a title] --> B{Confirm permission?}
+  B -->|No| C[0 new requests]
+  B -->|Yes| D{Already added?}
+  D -->|Yes| C
+  D -->|No| E[One request per selection]
+```
+
+Run `cargo test --locked --test requests` to replay [the examples](tests/requests.rs) and compare them with the [saved results](docs/proof/metrics.json).
+
+</details>
+<!-- proof:end -->
+
+## Host a local gathering
+
+Open **Guide → Host a local Flying Spaghetti Monster gathering** to draft an invitation for a spaghetti night or pantry drive. You can also open [the guide](resources/Guide.html) locally without installing the app.
+
+Each group picks a cause and shares its own plain-text invitation. There’s no central directory, account, dues or payment processing. Participation is optional.
 
 ## Why Beer Volcano?
 

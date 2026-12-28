@@ -1,6 +1,6 @@
 use anyhow::Result;
+use beer_volcano::sha256_hex;
 use regex::bytes::Regex;
-use sha2::{Digest, Sha256};
 use std::{collections::BTreeSet, fs, path::Path, process::Command};
 
 #[test]
@@ -8,7 +8,7 @@ fn public_inventory() -> Result<()> {
     let allowed="
 .github/workflows/ci.yml .github/dependabot.yml .gitignore AGENTS.md Agentfile.yaml CONTRIBUTING.md INSTALL.md PLAN.md README.md
 Cargo.toml Cargo.lock app/Info.plist app/PlexWindow.swift app/Session.swift app/main.swift art/BeerVolcano.png
-commands/beer-volcano.md resources/Guide.html resources/Requests.html resources/images.json resources/panel.html resources/title.js
+commands/beer-volcano.md resources/Guide.html resources/Requests.html resources/Dockerfile resources/panel.html NOTICE.md SECURITY.md scripts/update.sh docs/proof/metrics.json docs/screenshots/session.png docs/screenshots/review.png docs/screenshots/activity.png tests/delivery.rs src/bin/tools/update.rs
 scripts/build.sh scripts/bv scripts/check.sh scripts/core.sh scripts/doctor.sh scripts/history.sh scripts/offline.sh scripts/setup.sh
 setup skills/beer-volcano/SKILL.md src/bin/bv-core.rs src/bin/bv-tools.rs src/bin/tools/agent.rs src/bin/tools/package.rs
 src/lib.rs src/requests.rs src/setup.rs tests/main.swift tests/privacy.rs tests/onboarding.rs tests/requests.rs";
@@ -68,7 +68,7 @@ fn identity_and_pins() -> Result<()> {
     }
     let logo = "art/BeerVolcano.png";
     assert_eq!(
-        format!("{:x}", Sha256::digest(fs::read(logo)?)),
+        sha256_hex(&fs::read(logo)?),
         "fe79a97f8d1577beec1b22b99d42372e6dc3681fe2fe93114d4e725dec2ae64f"
     );
     for page in ["README.md", "resources/Guide.html", "resources/panel.html"] {

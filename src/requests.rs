@@ -221,10 +221,15 @@ fn matches_card(k: Kind, record: &V, msg: &V) -> bool {
 fn submit(api: &impl Api, msg: &V) -> Result<V> {
     let (k, id) = identify(msg)?;
     let app = k.service();
+    ensure!(
+        msg["rightsConfirmed"] == true && msg.get("automatic").is_none(),
+        "permission required"
+    );
     let season = if k.movie() {
+        ensure!(msg.get("scope").is_none_or(|v| v == ""), "unexpected scope");
         None
     } else {
-        scope(&msg["scope"])?
+        Some(scope(&msg["scope"])?.context("one season required")?)
     };
     if let Some(mut record) = existing(api, k, id)? {
         if !k.movie() && msg["extend"] == true {
@@ -293,36 +298,17 @@ fn submit(api: &impl Api, msg: &V) -> Result<V> {
             s["monitored"] = json!(n > 0 && season.is_none_or(|requested| n == requested));
         }
         let monitor = match season {
-            None => "all",
             Some(1) => "firstSeason",
-            Some(_) => "skip",
+            _ => "skip",
         };
         record["seasonFolder"] = json!(true);
-        record["monitorNewItems"] = json!(if season.is_none() { "all" } else { "none" });
+        record["monitorNewItems"] = json!("none");
         record["addOptions"] = json!({"monitor":monitor,"searchForMissingEpisodes":true});
     }
     let result = api.write(app, route, "POST", &record)?;
     ensure!(number(&result["id"]) > 0, "unconfirmed");
     Ok(json!({"notice":format!("Added {}. Searching for a release.",title(&record))}))
 }
-fn direct(results: &[V], msg: &V, term: &str, partial: bool) -> V {
-    let year = number(&msg["year"]);
-    if partial || msg["fromTitle"] != true || !(1888..=2200).contains(&year) {
-        return V::Null;
-    }
-    let mut candidates = results
-        .iter()
-        .filter(|r| title(r).to_lowercase() == term && (r["year"] == year || r["year"] == 0));
-    match (candidates.next(), candidates.next()) {
-        (Some(row), None)
-            if row["kind"] == "movie" && row["year"] == year && row.get("state").is_none() =>
-        {
-            row.clone()
-        }
-        _ => V::Null,
-    }
-}
-
 pub fn dispatch(api: &impl Api, msg: &V) -> Result<V> {
     match msg["action"].as_str() {
         Some("add") => submit(api, msg),
@@ -354,9 +340,9 @@ pub fn dispatch(api: &impl Api, msg: &V) -> Result<V> {
             list.extend(b.unwrap_or_default());
             let folded = term.to_lowercase();
             list.sort_by_key(|r| (title(r).to_lowercase() != folded, r["year"] != msg["year"]));
-            let selection = direct(&list, msg, &folded, partial);
+
             list.truncate(12);
-            Ok(json!({"results":list,"partial":partial,"direct":selection}))
+            Ok(json!({"results":list,"partial":partial}))
         }
         _ => bail!("unknown action"),
     }

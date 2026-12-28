@@ -1,15 +1,10 @@
-# Install or update
+# Install or update Beer Volcano
 
-## Requirements
+This guide covers **Beer Volcano 0.5.0**. Open **Downloads** in the Mac window to review requests. This replaces the title-page button in 0.4.0. Check the version in [app/Info.plist](app/Info.plist) if your controls look different.
 
-- Apple silicon Mac with macOS 13 or later and a compatible [Docker Desktop](https://docs.docker.com/desktop/setup/install/mac-install/) in Applications. Start its default local engine.
-- [Plex Media Server](https://www.plex.tv/media-server-downloads/) on the same Mac for the Plex window.
-- A NordVPN subscription with [manual setup service credentials](https://support.nordvpn.com/hc/en-us/articles/19685514639633-How-to-find-your-service-credentials-for-manual-NordVPN-setup).
-- Install Xcode Command Line Tools with `xcode-select --install` if needed. They include Git. Install [stable Rust and Cargo](https://rustup.rs/) for source builds. The first build downloads locked crates. The installed app needs no Rust tools.
+[Build from source](#build-from-source) · [First session](#first-session) · [English subtitles](#english-subtitles) · [Troubleshooting](#troubleshooting) · [Updates](#updates)
 
-## Build from source
-
-### Tell your agent
+## Tell your agent
 
 ```text
 Clone https://github.com/fyodoriv/beer-volcano and run ./setup on my Mac.
@@ -23,17 +18,28 @@ git clone https://github.com/fyodoriv/beer-volcano.git && cd beer-volcano && ./s
 
 ### What setup does
 
-Both routes download the source into a `beer-volcano` folder and run `./setup`.
+**Before you start**, run Docker Desktop and install Plex Media Server on this Mac. You’ll need Apple’s Command Line Tools, Rust and Cargo and a NordVPN subscription. [Check the requirements](#build-from-source).
 
-- [Checks your Mac](scripts/doctor.sh) for Docker Desktop and the build tools, then looks for Plex Media Server.
-- Builds and installs Beer Volcano in `~/Applications` if needed, or reuses a compatible installation.
-- Links the [setup skill](skills/beer-volcano/SKILL.md) for Claude Code and Codex without replacing existing shortcuts. Keep the cloned folder for those links.
+1. Both routes download the source into `beer-volcano` and run `./setup`. The installer [checks your Mac](scripts/doctor.sh) and tells you if a prerequisite is missing.
+2. Setup installs Beer Volcano in `~/Applications` or reuses a compatible copy. Keep the cloned folder for the [Claude Code and Codex shortcuts](skills/beer-volcano/SKILL.md).
+3. On first use, enter your **NordVPN service credentials** in the **Set up NordVPN** window on your Mac. Keep them out of chat. Choose **Save setup**.
 
-On first use, enter your NordVPN service credentials only in the **Set up NordVPN** dialog on your Mac. Keep them out of chat. **Setup never starts or stops transfers.**
+**Setup never starts or stops transfers.** When you’re ready, choose **Beer Volcano → Start media apps** in the menu bar. Wait for **Download apps · Protected**. The separate **This Mac** indicator can stay disconnected.
 
-The build is locally signed and has no Apple notarization. Keep macOS security protections on.
+If setup stops, fix the reported problem and run `./setup` again inside the existing folder.
 
-When updating, stop the media apps and quit the menu before replacing the app. Keep the previous bundle until the new build passes the checks. If the pinned images or settings changed, repeat **Set up NordVPN** while stopped.
+Use `/beer-volcano` in Claude Code or `$beer-volcano` in Codex to check status. Start a new agent session if the shortcut is missing. You can verify VPN protection once you start the [first session](#first-session).
+
+## Build from source
+
+Use a trusted Apple silicon Mac with macOS 13 or later. Choose a version of each dependency that supports your Mac.
+
+1. Install Xcode Command Line Tools with `xcode-select --install` if needed. They include Git. Install [stable Rust and Cargo](https://rustup.rs/) for source builds. The first build downloads locked crates. The installed app needs no Rust tools.
+2. Put [Docker Desktop](https://docs.docker.com/desktop/setup/install/mac-install/) in Applications. Open it and wait for the local engine to start.
+3. Install [Plex Media Server](https://www.plex.tv/media-server-downloads/) on this Mac. Check that [local Plex Web](http://127.0.0.1:32400/web/) opens.
+4. Have a NordVPN subscription and [manual setup service credentials](https://support.nordvpn.com/hc/en-us/articles/19685514639633-How-to-find-your-service-credentials-for-manual-NordVPN-setup). Keep them out of chat and Terminal.
+
+The build checks use fictional data. Local builds use ad hoc signing and have no Apple notarization. Keep macOS security protections enabled.
 
 ### Upgrading an existing installation
 
@@ -43,10 +49,30 @@ If the previous version used different folder names, move its settings folder to
 
 ## First session
 
-1. Use the setup dialog. If it is closed, choose **Beer Volcano → Set up NordVPN** in the menu bar. Paste the service username and password into the native fields. Never share either value in a chat, issue, log or command.
-2. Click **Start media apps**. The initial image downloads can take several minutes. Wait for **Running** and **Download apps · Protected**. The Mac VPN is controlled separately.
-3. Open **Guide** in the menu. Follow its steps to set local logins, add authorized sources and subtitle providers, and point Plex at the Movies and TV Shows folders inside **Movies → Beer Volcano**.
-4. Use **Open Plex** to sign in. Select **Downloads** to check activity. Click **Download** on a movie page only when ready to add it. The normal browser player remains available through **Open in Browser**.
+Read the [authorized-use rules](README.md#before-you-request-anything) and [local storage details](SECURITY.md#local-data). Starting can resume old transfers. Leave the services stopped if you cannot verify the queue, sources or existing monitors. Keep automatic watchlist imports off.
+
+### Connect once
+
+1. Open the menu bar icon and choose **Set up NordVPN**. Enter the service username and password in the Mac dialog. **Save setup** leaves transfers off.
+2. Choose **Media folders**. In Plex Media Server, create separate libraries pointing to the **Movies** and **TV Shows** folders inside `~/Movies/Beer Volcano` on a new installation.
+3. Choose **Open Plex** to sign in. You can play an existing library with transfers stopped.
+
+### Start and check the connection
+
+Choose **Start media apps**. The first run can take several minutes while Docker fetches software. Wait for **Running** and **Download apps · Protected**.
+
+**This Mac · Disconnected** can be normal. It describes the separate Mac VPN. See the [example menu](docs/screenshots/session.png).
+
+On first use, set local logins in the media managers when prompted. Open **Search sources** and configure only sources that permit automated access and sharing. There are no bundled sources.
+
+### Request a movie or season
+
+1. In the Mac window, open **Downloads** in the toolbar. Type a title and choose **Find**.
+2. Check the year. For TV, choose one season. Select **Review movie** or **Review season**.
+3. Read the [permission prompt](docs/screenshots/review.png). Choose **Cancel** if unsure. Otherwise choose **I have permission · Request**.
+4. Watch [Activity](docs/screenshots/activity.png). The panel refreshes every eight seconds while open. Once the manager imports the file, give Plex time to scan the library.
+
+To end the session, choose **Stop media apps**. Wait for **Stopped** before choosing **Quit menu**. Closing the Plex window leaves transfers running.
 
 ### If downloads are unavailable
 
@@ -54,18 +80,77 @@ If startup fails, select **Open guide** and follow **Privacy and troubleshooting
 
 In the Plex window, **Downloads → Start apps** starts the media services and may resume saved downloads and uploads. If you see **VPN blocked**, check **Set up NordVPN** before selecting **Start apps**. Saving credentials leaves transfers stopped. If a VPN check fails, search stays disabled. After the menu shows **Protected**, select **Refresh** in Downloads to check again.
 
-## Verify a build
+## English subtitles
 
-Run `bash scripts/doctor.sh` for a quick check. For the full gate, use a Git checkout. Review [the pinned images](resources/images.json) and ensure Docker has each one locally. The first session fetches missing images. To prepare an offline test without signing in, pull the listed image references with Docker Desktop.
+Open **Subtitles** to configure providers you are authorized to use. The default setup checks embedded English subtitles. Availability depends on the file and provider.
+
+In Plex, select English as your preferred subtitle language and enable subtitles by default. Check the selected track during playback. If no English track appears, check the file and provider results before trying another scan.
+
+## Troubleshooting
+
+| What you see | What to do |
+| --- | --- |
+| Build stops before the app opens | Run `bash scripts/doctor.sh`. Check the named tool, Docker Desktop location and local engine. |
+| **VPN blocked** or **Check VPN** | Stop the session. Check Docker and NordVPN service credentials. Retry only when the issue is resolved. |
+| **Settings changed. Repeat setup.** | Stop the services. Review the new settings or image pins, then run **Set up NordVPN** again. |
+| No Downloads panel in the browser | Use **Open Plex** from the menu bar. The companion panel lives in the Mac app. |
+| No results or no transfer | Check the year, source permissions, configured indexers and release limits. Avoid duplicate requests. |
+| Transfer finished but Plex shows nothing | Check the import in Radarr or Sonarr. Confirm the library folder, then scan the matching Plex library. |
+
+If the issue persists, [report it without private data](CONTRIBUTING.md).
+
+## Service reference
+
+| Menu item | Service | Purpose |
+| --- | --- | --- |
+| Add a movie | Radarr | Movie profiles and imports |
+| Add a show | Sonarr | TV seasons and episode imports |
+| Search sources | Prowlarr | Authorized indexers |
+| Downloads in the menu bar | Transmission | Transfer queue and upload settings |
+| Subtitles | Bazarr | English subtitle providers |
+
+Gluetun supplies the VPN network for all five services. The **Downloads** button in the Plex window opens the companion panel. Direct changes in the service interfaces can bypass its confirmation step.
+
+## Updates
+
+Beer Volcano is built from source. Check [Releases](https://github.com/fyodoriv/beer-volcano/releases) before using the verification commands below. They require a published, immutable release with a named source ZIP. A branch checkout and GitHub’s generic source archives do not carry that release verification.
+
+For an update, stop the media apps and quit the menu. Keep your current bundle and back up your private settings and media. Build the reviewed source in a separate folder. Replace the bundle only after the new build passes its checks. Repeat setup while stopped if the pinned images changed.
+
+### Verify your first download
+
+Download the named source ZIP from the [latest release](https://github.com/fyodoriv/beer-volcano/releases). Use the current [GitHub CLI](https://cli.github.com/) signed in to GitHub. In the download folder, run these commands together. They verify the exact release asset and the workflow that built it.
 
 ~~~sh
-bash scripts/check.sh
+(
+  set -eu
+  repo=fyodoriv/beer-volcano
+  tag=$(gh api "repos/$repo/releases/latest" --jq 'select(.immutable) | .tag_name')
+  test -n "$tag"
+  asset="Beer-Volcano-$tag-source.zip"
+  gh release verify-asset "$tag" "$asset" -R "$repo"
+  gh attestation verify "$asset" --repo "$repo" --deny-self-hosted-runners \
+    --signer-workflow "$repo/.github/workflows/ci.yml" --source-ref refs/heads/main \
+    --source-digest "$(gh api "repos/$repo/commits/$tag" --jq .sha)"
+)
 ~~~
 
-If your development machine uses heavy-run, run `heavy-run --browser bash scripts/check.sh` instead. The gate uses empty test data and an isolated network. It checks the app, title action, queue UI, icon sizes and ZIP contents. Find the resulting archive in `dist/`.
+Extract the archive only if both checks pass. Continue with [Build from source](#build-from-source) using the extracted folder instead of cloning.
 
-## Optional agent setup
+### Verify an update
 
-Use `/beer-volcano` in Claude Code or `$beer-volcano` in Codex to check status. Start a new agent session if the shortcut is missing.
+Use **Watch → Custom → Releases** on GitHub for notifications. From a trusted copy of this repository, use Rust, Cargo and a current [GitHub CLI](https://cli.github.com/) signed in to GitHub.
 
-Agent integrations have not been verified across Claude Code, Codex, OpenCode, Orca, Kimi, OpenHands or aider. The native app works without an agent.
+~~~sh
+bash scripts/update.sh
+~~~
+
+The command checks the latest immutable release, the archive's GitHub provenance, its commit on the main workflow and its SHA-256 checksum. It extracts verified source into a new folder in Downloads. It never executes the download or changes your installed app. If verification fails, keep your current copy and check [security guidance](SECURITY.md).
+
+Review the changes and follow [Upgrading an existing installation](#upgrading-an-existing-installation). The attached source ZIP is the verified asset. GitHub also generates separate, generic source archives.
+
+## Agent troubleshooting
+
+If a shortcut already exists, the helper keeps it. Review the [skill](skills/beer-volcano/SKILL.md) alongside that copy before deciding which to use. Run `scripts/bv check` for status. To open Plex without starting transfers, use `scripts/bv open`. These steps also work without agentbrew.
+
+The helper and skill files have automated checks. The interactive agent hosts still need a manual check after installation. See [Contributing](CONTRIBUTING.md) to report a problem.

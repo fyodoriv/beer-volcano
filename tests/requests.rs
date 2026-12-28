@@ -13,7 +13,6 @@ struct Fake {
     movie: bool,
     show: bool,
     partial: bool,
-    ambiguous: bool,
     imported: bool,
 }
 impl Api for Fake {
@@ -37,11 +36,6 @@ impl Api for Fake {
             });
         }
         if path.contains("lookup?") {
-            if self.ambiguous && movie {
-                return Ok(
-                    json!([{"title":"Sample","year":1990,"tmdbId":9},{"title":"Sample","year":1990,"tmdbId":10}]),
-                );
-            }
             return Ok(
                 json!([{"title":if movie{"Sample"}else{"Show"},"year":1990,"tmdbId":9,"tvdbId":7,"seasons":[{"seasonNumber":0},{"seasonNumber":1},{"seasonNumber":2}]}]),
             );
@@ -194,22 +188,69 @@ fn quality_priority() -> Result<()> {
 }
 
 #[test]
-fn direct_requires_complete_exact_match() -> Result<()> {
+fn permission_and_saved_counts() -> Result<()> {
     let mut api = Fake::default();
-    let mut msg = json!({"action":"search","term":"Sample","year":1990});
-    assert!(dispatch(&api, &msg)?["direct"].is_null());
-    msg["fromTitle"] = json!(true);
-    assert_eq!(dispatch(&api, &msg)?["direct"]["id"], 9);
-    for year in [json!(1991), json!(null), json!("1990")] {
-        msg["year"] = year;
-        assert!(dispatch(&api, &msg)?["direct"].is_null())
+    let matches = dispatch(
+        &api,
+        &json!({"action":"search","term":"Sample","fromTitle":true,"year":1990}),
+    )?;
+    assert!(matches.get("direct").is_none());
+    let searches = api.writes.lock().unwrap().len();
+    for item in [movie(), show()] {
+        for extra in [
+            json!({}),
+            json!({"rightsConfirmed":false}),
+            json!({"rightsConfirmed":"true"}),
+            json!({"rightsConfirmed":1}),
+            json!({"rightsConfirmed":true,"automatic":true}),
+            json!({"rightsConfirmed":true,"scope":"all"}),
+        ] {
+            let mut m = item.clone();
+            m.as_object_mut().unwrap().remove("rightsConfirmed");
+            m.as_object_mut()
+                .unwrap()
+                .extend(extra.as_object().unwrap().clone());
+            assert!(dispatch(&api, &m).is_err());
+        }
     }
-    msg["year"] = json!(1990);
-    api.ambiguous = true;
-    assert!(dispatch(&api, &msg)?["direct"].is_null());
-    api.ambiguous = false;
-    api.partial = true;
-    assert!(dispatch(&api, &msg)?["direct"].is_null());
-    assert!(api.writes.lock().unwrap().is_empty());
+    let unconfirmed = api.writes.lock().unwrap().len() - searches;
+    dispatch(&api, &movie())?;
+    dispatch(&api, &show())?;
+    let confirmed = api.writes.lock().unwrap().len() - unconfirmed - searches;
+    api.movie = true;
+    dispatch(&api, &movie())?;
+    let duplicate = api.writes.lock().unwrap().len() - searches - unconfirmed - confirmed;
+    assert_eq!((searches, unconfirmed, confirmed, duplicate), (0, 0, 2, 0));
+    let metrics: V = serde_json::from_str(include_str!("../docs/proof/metrics.json"))?;
+    assert_eq!(
+        metrics["writes"],
+        json!({"search":searches,"unconfirmed":unconfirmed,"confirmed":confirmed,"duplicate":duplicate})
+    );
+    let readme = include_str!("../README.md");
+    let block = readme
+        .split_once("<!-- proof:start -->")
+        .unwrap()
+        .1
+        .split_once("<!-- proof:end -->")
+        .unwrap()
+        .0;
+    let counts: Vec<_> = block
+        .lines()
+        .filter(|l| l.starts_with("| "))
+        .skip(2)
+        .map(|line| {
+            line.split('|')
+                .nth(3)
+                .unwrap()
+                .trim()
+                .parse::<usize>()
+                .unwrap()
+        })
+        .collect();
+    assert_eq!(counts, [searches, unconfirmed, confirmed, duplicate]);
+    assert!(
+        block.contains(metrics["date"].as_str().unwrap())
+            && block.matches(metrics["kind"].as_str().unwrap()).count() == 4
+    );
     Ok(())
 }

@@ -2,11 +2,16 @@
 mod agent;
 #[path = "tools/package.rs"]
 mod package;
+#[path = "tools/update.rs"]
+mod update;
 use anyhow::{Result, bail, ensure};
 use std::{env, path::Path};
 fn run() -> Result<()> {
     let args: Vec<_> = env::args().skip(1).collect();
     match args.first().map(String::as_str).unwrap_or("check") {
+        "verify" if args.len() == 5 => {
+            update::verify(Path::new(&args[1]), &args[2], Path::new(&args[3]), &args[4])
+        }
         "icons" if args.len() == 2 => package::icons(Path::new(&args[1])),
         "pins" => {
             println!("{}", package::pins()?);

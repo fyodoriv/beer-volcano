@@ -16,11 +16,6 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
     lazy var side=WKWebView(frame:.zero)
     var panelWidth:NSLayoutConstraint!
     var loaded=false
-    var selected:Payload?
-    // Only a trusted click in this window can authorize the next exact movie match.
-    let titleWorld=WKContentWorld.world(name:"BeerVolcanoTitle")
-    var titleClick:String?
-    var tracking=false
     var poll:Timer?
     var popup:NSWindow?
     let worker=DispatchQueue(label:"dev.fyodoriv.beervolcano.requests")
@@ -63,11 +58,6 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
             browser.load(URLRequest(url:URL(string:"http://127.0.0.1:32400/web/")!))
             return
         }
-        let ctl=browser.configuration.userContentController
-        let world=titleWorld
-        let script=try! String(contentsOf:Bundle.main.url(forResource:"title",withExtension:"js")!,encoding:.utf8)
-        ctl.add(self,contentWorld:world,name:"titleRequest")
-        ctl.addUserScript(WKUserScript(source:"if(location.origin==='http://127.0.0.1:32400'||location.origin==='https://app.plex.tv'){\n"+script+"\n}",injectionTime:.atDocumentEnd,forMainFrameOnly:true,in:world))
         browser.uiDelegate=self
         browser.allowsBackForwardNavigationGestures=true
         side.configuration.userContentController.add(self,name:"requests")
@@ -115,21 +105,16 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
     func setPanel(_ open:Bool) {
         panelWidth.constant=open ? 346:0
         window.contentView?.layoutSubtreeIfNeeded()
-        if open {refresh()} else if !tracking {poll?.invalidate();poll=nil;selected=nil}
+        if open {refresh()} else {poll?.invalidate();poll=nil;side.evaluateJavaScript("dismiss()")}
     }
-    func windowWillClose(_ note:Notification){titleClick=nil;tracking=false;poll?.invalidate();poll=nil;popup?.close();popup=nil}
+    func windowWillClose(_ note:Notification){side.evaluateJavaScript("dismiss()");poll?.invalidate();poll=nil;popup?.close();popup=nil}
     func refresh() {
         guard loaded && !testing && panelWidth.constant>0 else {return}
-        if let selection=selected,let term=selection["term"] as? String {
-            selected=nil
-            let arguments:Payload=["term":term,"year":selection["year"] as? Int ?? 0,
-                                   "token":selection["token"] as? String ?? "","show":selection["show"] as? Bool ?? true]
-            side.callAsyncJavaScript("find(term,year,token,show)",arguments:arguments,in:nil,in:.page,completionHandler:nil)
-        } else {side.evaluateJavaScript("activity()")}
+        side.evaluateJavaScript("activity()")
         if poll==nil {
             poll=Timer.scheduledTimer(withTimeInterval:8,repeats:true){[weak self] _ in
                 guard let self=self,self.window.isVisible,!self.window.isMiniaturized else{return}
-                if self.panelWidth.constant==0 && !self.tracking {
+                if self.panelWidth.constant==0 {
                     self.poll?.invalidate();self.poll=nil;return
                 }
                 self.side.evaluateJavaScript("activity()")
@@ -147,13 +132,9 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
             return
         }
         if webView===browser && testing {
-            DispatchQueue.main.asyncAfter(deadline:.now()+1.5) {
-                self.browser.evaluateJavaScript("document.querySelectorAll('#ps-request').length===1 && document.querySelector('#ps-request').offsetHeight>=44 && document.querySelector('#ps-request').textContent.includes('Download')"){ value,_ in
-                    guard value as? Bool==true else {print("FAIL Plex title action");exit(5)}
-                    print("PASS title action on isolated WebKit fixture")
-                    self.loadSidebar()
-                }
-            }
+            guard browser.configuration.userContentController.userScripts.isEmpty else {exit(5)}
+            print("PASS Plex browser has no injected scripts")
+            loadSidebar()
             return
         }
         guard webView===side else{return}
@@ -174,25 +155,16 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
     func webViewDidClose(_ view:WKWebView){if view===popup?.contentView {popup?.close();popup=nil}}
     func userContentController(_ ctl:WKUserContentController,didReceive m:WKScriptMessage){
         guard m.frameInfo.isMainFrame,let body=m.body as? Payload else{return}
-        if m.webView===browser && m.name=="titleRequest" {
-            let origin=m.frameInfo.securityOrigin
-            guard (origin.protocol=="http" && origin.host=="127.0.0.1" && origin.port==32400) ||
-                  (origin.protocol=="https" && origin.host=="app.plex.tv"),
-                  let text=body["term"] as? String,!text.isEmpty,text.count<=140 else{return}
-            guard let token=body["token"] as? String, UUID(uuidString:token) != nil else{return}
-            titleClick=token
-            selected=body
-            setPanel(true)
-            return
-        }
-        guard m.webView===side,m.name=="requests",m.frameInfo.request.url?.isFileURL==true,
-              let action=body["action"] as? String,["search","add","queue","close","setup","start","stop","label"].contains(action) else{return}
-        if action=="label" {
-            guard let token=body["token"] as? String,let text=body["text"] as? String,text.count<=64 else{return}
-            if !testing {
-                browser.callAsyncJavaScript("window.psSetProgress?.(token,text)",arguments:["token":token,"text":text],in:nil,in:titleWorld,completionHandler:nil)
+        guard m.webView===side,m.name=="requests",
+              let page=Bundle.main.url(forResource:"Requests",withExtension:"html"),
+              m.frameInfo.request.url?.standardizedFileURL==page.standardizedFileURL,
+              let action=body["action"] as? String,["search","add","queue","close","setup","start","stop"].contains(action) else{return}
+        if action=="add" {
+            guard body["rightsConfirmed"] as? Bool==true,body["automatic"]==nil else{return}
+            if !testing && (currentState != "on" || !window.isVisible || panelWidth.constant==0) {
+                side.evaluateJavaScript("response('add',{error:'Open Downloads and review permission again.'})")
+                return
             }
-            return
         }
         if testing {testMessages.append(action);return}
         if action=="close" {setPanel(false);return}
@@ -215,37 +187,14 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
             return
         }
         inFlight=true
-        if action=="add",body["automatic"] as? Bool==true {
-            guard let token=body["token"] as? String,token==titleClick,body["kind"] as? String=="movie" else {
-                cancelAuto();return
-            }
-            browser.callAsyncJavaScript("return window.psCheckTitle?.(token)===true",arguments:["token":token],in:nil,in:titleWorld){ [weak self] result in
-                guard let self=self else{return}
-                guard case .success(let match)=result,match as? Bool==true,self.titleClick==token,
-                      self.currentState=="on",self.currentWork.isEmpty,self.panelWidth.constant>0,
-                      self.window.isVisible else {self.cancelAuto();return}
-                self.titleClick=nil
-                self.runRequest(body,action)
-            }
-            return
-        }
         runRequest(body,action)
     }
-    func cancelAuto(){
-        inFlight=false
-        side.evaluateJavaScript("response('add',{error:'Title changed. No download started. Select the title again.'})")
-    }
     func runRequest(_ body:Payload,_ action:String) {
-        if action=="search" {tracking=false}
         worker.async {
             let reply=self.request(body)
             DispatchQueue.main.async {
                 self.inFlight=false
                 let result:Payload = self.currentWork.isEmpty && self.currentState=="on" ? reply : ["error":"Press Start to use Downloads."]
-                if action=="add" {self.tracking=result["notice"] != nil}
-                if action=="queue",let status=(result["progress"] as? Payload)?["status"] as? String {
-                    self.tracking = !["Imported","Not added"].contains(status)
-                }
                 guard let encoded=try? JSONSerialization.data(withJSONObject:result) else{return}
                 self.side.evaluateJavaScript("response('\(action)',\(String(decoding:encoded,as:UTF8.self)))")
             }
@@ -294,17 +243,23 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
           sessionState('off','');
           if(!$('#retry').hidden||!$('#next').textContent.includes('uploads'))return 'resume warning';
           if(!document.querySelector('#refresh').disabled||!document.querySelector('#search').disabled)return 'inactive controls';
-          find('Stopped title',2020,'fake',false);
+          find('Stopped title');
           if(!document.querySelector('#alerts').textContent.includes('Start'))return 'offline click';
-          deferredTitle=null;
           document.querySelector('#session').click();
           sessionState('on','');
           document.querySelector('#session').click();
-          find('Sample',1990);
+          find('Sample');
           response('search',{protected:true,results:[{title:'Sample',kind:'movie',id:123,year:1990},{title:'Sample',kind:'show',id:222,year:1990}]});
           if(document.querySelector('select').value!=='firstSeason')return 'scope';
-          if(Array.from(document.querySelectorAll('button:not(#retry),select,input')).some(b=>b.offsetHeight<44))return Array.from(document.querySelectorAll('button:not(#retry),select,input')).map(b=>b.offsetHeight).join();
-          document.querySelector('#results button').click();
+          if(Array.from(document.querySelectorAll('button:not(dialog button):not(#retry),select,input')).some(b=>b.offsetHeight<44))return Array.from(document.querySelectorAll('button:not(dialog button):not(#retry),select,input')).map(b=>b.offsetHeight).join();
+          const first=document.querySelector('#results button');
+          first.click();
+          if($('#approve').offsetHeight<44||$('#cancel').offsetHeight<44||!$('#review').open||!$('#selection').textContent.includes('Sample')||!$('#terms').textContent.includes('upload'))return 'permission';
+          $('#cancel').click();$('#approve').click();
+          if($('#review').open||pending)return 'cancel';
+          first.click();$('#approve').click();
+          if(!$('#review').open||pending)return 'synthetic confirmation';
+          approveReview();approveReview();
           response('add',{protected:true,notice:'Searching'});
           response('queue',{protected:true,count:1,rows:[{title:'Sample',status:'Downloading',percent:43}]});
           if(document.querySelector('progress').value!==43||document.body.scrollWidth>346)return 'width '+document.body.scrollWidth;
@@ -312,8 +267,17 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
           sessionState('on','');
           if(!document.querySelector('#search').disabled||document.querySelector('#refresh').disabled)return 'failed verification controls';
           if(document.querySelector('progress') || document.querySelector('#queue').innerText!=='Offline')return 'offline';
-          find('Demo',1990,'test-selection',false);
-          response('search',{protected:true,direct:{title:'Demo',year:1990,id:99,kind:'movie'},results:[]});
+          find('Demo');
+          response('search',{protected:true,results:[{title:'Demo',year:1990,id:99,kind:'show',seasons:[1,2]}]});
+          if(document.querySelectorAll('option').length!==2)return 'all seasons';
+          document.querySelector('select').value='season:2';
+          document.querySelector('#results button').click();
+          if(!$('#selection').textContent.includes('Season 2'))return 'season review';
+          sessionState('off','');sessionState('on','');$('#approve').click();
+          if($('#review').open||pending)return 'expired review';
+          find('Demo');
+          response('search',{protected:true,results:[{title:'Demo',year:1990,id:99,kind:'show',seasons:[2]}]});
+          document.querySelector('#results button').click();approveReview();
           response('add',{protected:true,notice:'Searching'});
           response('queue',{protected:true,rows:[],count:0,progress:{status:'Downloading',percent:64}});
           if(document.querySelector('#focus progress')?.value!==64)return 'pinned progress';
@@ -323,8 +287,8 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
         """
         side.evaluateJavaScript(script){value,err in
             DispatchQueue.main.asyncAfter(deadline:.now()+0.3){
-                guard value as? Bool==true,self.testMessages==["setup","start","start","stop","search","add","queue","search","add","queue"] else {print("FAIL request panel",value ?? "nil",self.testMessages,err?.localizedDescription ?? "");exit(4)}
-                print("PASS Download, TV selection, pinned progress, import and offline reset");exit(0)
+                guard value as? Bool==true,self.testMessages==["setup","start","start","stop","search","add","queue","search","search","add","queue"] else {print("FAIL request panel",value ?? "nil",self.testMessages,err?.localizedDescription ?? "");exit(4)}
+                print("PASS movie and season review, cancellation, synthetic click rejection, single submission, progress and offline reset");exit(0)
             }
         }
     }

@@ -1,7 +1,12 @@
-name: Verify Beer Volcano
+name: Verify and release
 on:
   pull_request:
     branches: [main]
+  push:
+    branches: [main]
+  schedule:
+    - cron: '23 8 * * 2'
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -59,7 +64,7 @@ jobs:
       - name: Check that every pinned image is available for Apple silicon
         run: |
           set -euo pipefail
-          cp resources/images.json  "$RUNNER_TEMP/images.json"
+          scripts/bv pins > "$RUNNER_TEMP/images.json"
           for ref in $(jq -r '.[]' "$RUNNER_TEMP/images.json"); do
             for delay in 5 15 45 0; do
               if docker pull --quiet --platform linux/arm64 "$ref"; then break; fi
@@ -74,3 +79,68 @@ jobs:
           done
           docker run --rm --pull never --network none --cap-drop ALL --read-only \
             --entrypoint curl "$radarr" -q --version
+
+  publish:
+    name: Publish verified source
+    needs: [privacy, mac, services]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'fyodoriv/beer-volcano'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - name: Archive the tested commit without running repository code
+        id: archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          version=$(sed -n 's|.*<key>CFBundleShortVersionString</key><string>\([^<]*\)</string>.*|\1|p' app/Info.plist)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          tag="v$version-build.$GITHUB_RUN_NUMBER"
+          asset="Beer-Volcano-$tag-source.zip"
+          mkdir "$RUNNER_TEMP/release"
+          git archive --format=zip -o "$RUNNER_TEMP/release/$asset" "$GITHUB_SHA"
+          cd "$RUNNER_TEMP/release"
+          unzip -tq "$asset"
+          sha256sum "$asset" > SHA256SUMS
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "asset=$asset" >> "$GITHUB_OUTPUT"
+      - name: Attest the archive
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: ${{ runner.temp }}/release/*.zip
+      - name: Publish once without overwriting an existing tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.archive.outputs.tag }}
+          ASSET: ${{ steps.archive.outputs.asset }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/release"
+          repo="$GITHUB_REPOSITORY"
+          if gh release view "$TAG" -R "$repo" >/dev/null 2>&1; then
+            test "$(gh api "repos/$repo/commits/$TAG" --jq .sha)" = "$GITHUB_SHA"
+            gh release verify-asset "$TAG" "$ASSET" -R "$repo"
+            exit 0
+          fi
+          latest=false
+          if [[ $(gh api "repos/$repo/branches/main" --jq .commit.sha) == "$GITHUB_SHA" ]]; then latest=true; fi
+          cat > "$RUNNER_TEMP/notes.md" <<EOF
+          Build the Mac app from the attached **$ASSET** using [INSTALL.md](https://github.com/$repo/blob/$GITHUB_SHA/INSTALL.md).
+          The attached archive has a SHA-256 checksum and a GitHub build attestation. This source beta includes no prebuilt app or media.
+
+          [Review the tested commit](https://github.com/$repo/commit/$GITHUB_SHA)
+
+          ---
+          _🤖 Written by an agent, not Fyodor. Ping me if this looks off._
+          EOF
+          gh release create "$TAG" -R "$repo" --target "$GITHUB_SHA" --latest="$latest" \
+            --title "Beer Volcano $TAG" --notes-file "$RUNNER_TEMP/notes.md" "$ASSET" SHA256SUMS

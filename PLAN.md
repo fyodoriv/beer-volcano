@@ -32,6 +32,93 @@ Anchor — Installed Plex Web 4.162.1 primary title layout and https://support.p
 
 Result — Version 0.4.0 passed all ten request tests and the packaged WebKit and offline startup checks. In an isolated browser test, one trusted click submitted one exact movie request and showed progress. Navigation cancelled a pending match. Season selection, synthetic click rejection and the stopped-session guard passed. Live submission from a signed-in Plex account remains untested.
 
+## 2026-12-27 • Release integrity and updates
+
+Hypothesis — A protected default branch, versioned release workflow, explicit reuse terms and reviewed update proposals can prevent unchecked publication and make upgrades reproducible.
+
+Measurement — Run the local offline gate, the full-history privacy check and the repository CI workflow. Compare the release archive and attestation with the tested Git commit. Check branch and dependency settings through the GitHub API.
+
+Success — All known public refs pass history checks. Zero broad credentials in build jobs. Every main push runs privacy, app and package checks before publication. No release from pull requests. One verified release for the first passing main change. Updates preserve explicit start and VPN controls.
+
+Pivot — Stop publication on a failed gate, identity mismatch or missing provenance. Preserve existing history. Keep distribution source-only unless a different release format is approved.
+
+Anchor — GitHub Actions secure use reference, https://docs.github.com/en/actions/reference/security/secure-use
+
+Local result — Full-history and staged-file scans, the six image pins, offline Docker setup, WebKit checks and extracted app signature passed. The update test rejected five invalid fixtures and accepted one verified fixture. Hosted checks and release provenance are recorded in GitHub Actions for each main change.
+
+## 2026-12-27 • Authorized use in the public app
+
+Hypothesis — People can browse an unmodified Plex page and review permission for one movie or season before the companion sends a request. This removes the implicit link between seeing a title and having permission to copy it.
+
+Measurement — Run `cargo test --locked --test requests` and `heavy-run --browser bash scripts/check.sh`. Use local fixtures to count writes on search, cancellation, missing permission, automatic submissions, whole-series requests and approved selections. Check the packaged browser for injected scripts.
+
+Success — Zero changes to Plex pages, zero writes without deliberate authorization, one request per approved selection and no monitoring of future seasons. Show the permission and upload warning before confirmation.
+
+Pivot — Keep publication on hold if one unconfirmed write or one injected script remains. Permission is a user declaration. The app cannot independently determine legal rights.
+
+Anchor — Canada Copyright Act section 27(2.3)–(2.4), https://laws-lois.justice.gc.ca/eng/acts/C-42/section-27.html and Plex Terms of Service, https://www.plex.tv/about/privacy-legal/plex-terms-of-service/
+
+Local result — The original handler failed the new permission tests. The revised app and extracted ZIP passed with zero injected scripts, zero requests on cancellation, an expired review or a synthetic confirmation, and one request on approval. Ten request tests, four delivery tests and the offline Docker and WebKit checks passed. These tests use fixtures. They do not establish rights to third-party media.
+
+## 2026-12-27 • Preview documentation and screenshots
+
+Hypothesis — A visible source preview, three illustrated tasks and a tested installation path will help readers try the public app without looking for an unpublished release or opening a live transfer.
+
+Measurement — Run the README checker, validate local links and PNGs, build a clean checkout with `bash scripts/setup.sh`, then check the published branch and repository description through GitHub.
+
+Success — Three real WebKit views with fixture data, zero private records, zero broken local links and one successful clean build. The first-run path must work with zero published releases.
+
+Pivot — Remove an unverified image or claim. Hold the About link until the documented preview and screenshots are reachable. Keep the protected branch and the release draft unchanged.
+
+Anchor — The installation script, the packaged menu and request panel, and https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-readmes
+
+Local result — A clean checkout built successfully and passed the doctor and signature checks. The README checker went from six findings to zero. The offline gate passed, including the three fixture screenshots and the saved request counts. Negative checks rejected missing pages, missing headings, changed counts and EXIF metadata. The running app and the installation scripts were unchanged.
+
+## 2026-12-27 • Independent groups and product naming
+
+Hypothesis — A name inspired by the Flying Spaghetti Monster and a local invitation in the existing guide can help independent groups organize without a membership service or a new daily workflow.
+
+Measurement — Run `heavy-run --browser bash scripts/check.sh`, replay the offline guide in a clean browser context, compare a downloaded invitation to synthetic input, and verify the public branch and screenshot. Check fresh and legacy data roots with temporary folders.
+
+Success — One consistent public name in app, command, docs and release asset. Zero changes to existing media or credentials. Zero new daily menu actions. One usable invitation with no network requests, central directory, account or automatic sharing.
+
+Pivot — Do not publish if the original library is lost, the guide contacts an external service by itself or the app requires community participation. Keep the repository address and bundle identifier stable by default.
+
+Anchor — https://www.spaghettimonster.org/about/ and the app’s existing Guide action.
+
+Local result — Beer Volcano passed the fresh and legacy folder checks, WebKit controls, isolated service setup and extracted ZIP verification. The local invitation editor rejected blank input and exported the expected text with zero external requests in four browser checks. The menu action list stayed unchanged.
+
+## 2026-12-27 • One agent setup command
+
+Hypothesis — One request to an agent can guide a fresh user to the native setup dialog, then return a short status on repeat use.
+Measurement — Run cargo test --locked --test onboarding and heavy-run --browser bash scripts/check.sh. Exercise missing tools, a fresh build, an installed copy, an earlier installation, conflicts and repeated setup using isolated fixtures.
+Success — One agent entry point. Zero rebuilds on repeat setup. Zero automatic transfer starts, credential requests in chat, replaced installs or automatic permission confirmations. The source archive includes the skill.
+Pivot — Withhold the change on a failed offline or privacy gate, a duplicate install or an unverified app launch.
+Anchor — INSTALL.md, app/Session.swift and the existing menu registry.
+
+Result — Five onboarding scenarios, the skill validator and the full Mac gate passed. A temporary home received the real signed build and both skill links. Its action registry passed twice. The launch and account state in that test were simulated. No credentials were entered. Interactive agent clients and a live first connection still need user testing.
+
+## 2026-12-27 • Beer Volcano
+
+Hypothesis — Naming the app, menu, setup command and update artifacts Beer Volcano lets a user find the same product at each step without losing an existing installation.
+Measurement — Run `heavy-run --browser bash scripts/check.sh`. Check the app name, command, previous installation paths, package and agent setup. Render ten labelled icon concepts and verify that every full-size icon has the name and signature.
+Success — One app per Mac, 10 distinct concepts, zero duplicate installs, zero lost settings and zero failed required checks.
+Pivot — Hold rollout on any duplicate, changed data path for an existing setup, or failed verification. Keep stable installation identifiers and allow rollback.
+Anchor — The [Church of the Flying Spaghetti Monster](https://www.spaghettimonster.org/) describes a Beer Volcano in the afterlife. The app is independent of the Church.
+
+Result — The Beer Volcano build passed fresh setup, both legacy data locations, isolation, WebKit, menu states and signed ZIP checks. Six onboarding tests passed. The selected Foam Peak artwork uses a film frame. The menu screenshot uses simulated status. The name does not imply Church affiliation.
+
+## 2026-12-27 • Cinema icon review
+
+The owner replaced the initial signed concept with a request for 20 unsigned alternatives. Final artwork is pending review.
+Hypothesis — Removing the handwritten signature and testing the film mark at small sizes will give the title and symbol more room.
+Measurement — Render each SVG at 1024 pixels, inspect the contact sheet and the 16, 32 and 48 pixel samples, then run `heavy-run --browser bash scripts/check.sh`.
+Success — 20 distinct designs, 20 matching vector and raster pairs, zero handwritten signatures. Keep the app code signature intact.
+Pivot — Hold final selection if any signature remains or any icon fails to render.
+Anchor — The requested Foam Peak design uses cinema imagery and the Beer Volcano name.
+
+Result — Rendered and inspected the 20 cinema concepts and 10 Close-up variations. All 30 PNG and SVG pairs passed the size, title and distinctness checks. Removed the handwritten signature from the draft artwork and regenerated the menu screenshot. The Mac build and extracted app passed signature verification. Final icon selection stays open.
+
 ## 2026-12-27 · One application name
 
 **Hypothesis** — A single Beer Volcano identity lets users recognize the same download, app and setup command. Earlier builds used different labels across these surfaces.
@@ -127,3 +214,15 @@ Result — Version 0.4.0 passed all ten request tests and the packaged WebKit an
 **Pivot** — Revise on any lower score, broken link or mismatch with the app. Hold publication if a required check fails.
 
 **Anchor** — The owner requested features before installation, the naming story last and three independent reviews. The [first session](INSTALL.md#first-session) defines the behavior to explain.
+
+## 2026-12-28 · Publish the reviewed source
+
+**Hypothesis** — Using the default branch for setup and keeping the new digest format compatible with release checks will let readers build the reviewed edition after branch cleanup.
+
+**Measurement** — Run `heavy-run --browser bash scripts/check.sh` on the combined revision. Compare the icon and archive checksums against the expected bytes. Run `bash scripts/update.sh` with a fresh destination after publication.
+
+**Success** — The three README reviewers pass the published instructions. Both setup routes match the default branch. Zero writes on cancellation, one per approval, zero injected scripts. All required checks pass and the verified source archive matches the published commit.
+
+**Pivot** — Stop on one changed checksum, one unapproved request, one stale setup link or one missing release check. Never replace the installed app during release verification.
+
+**Anchor** — [Dependency update](https://github.com/fyodoriv/beer-volcano/pull/9) and [release workflow](.github/workflows/ci.yml). The updated digest type lacks direct hexadecimal formatting.

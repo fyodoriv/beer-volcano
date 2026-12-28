@@ -18,5 +18,5 @@ Use the trusted project folder. Resolve this file and go up three directories to
 - To open Plex, run `scripts/bv open`. Existing media plays with transfers off. The Mac window contains **Downloads** and **Activity**.
 - For a direct session request, use the verified app in Applications or the user's Applications. Its `Contents/MacOS/BeerVolcano` executable lists menu controls with `--action actions`. Read `--action status` first. Only on explicit request, use `--action start` or `--action stop` once and verify status again. Keep the menu running. Starting may resume the queue and uploads. If rights are unclear, leave transfers off.
 - Report download protection separately from the Mac VPN. If the app cannot confirm protection, stop the workflow and use INSTALL.md. Never bypass the firewall.
-- For a movie or season, open Downloads, find the title and check the year. A click on Download can submit immediately. Only click after an explicit request for that movie or season. Do not add unverified sources. Check Activity before retrying.
+- For a movie or season, open Downloads, find the title and check the year. Leave the rights confirmation to the person for each request. Never automate it. Do not add unverified sources. Check Activity before retrying.
 - Use **Guide** for the optional local invitation editor. Saving and sharing stay with the organizer.

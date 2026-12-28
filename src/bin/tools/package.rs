@@ -13,7 +13,19 @@ use std::{
 use zip::{ZipArchive, ZipWriter, write::SimpleFileOptions};
 
 pub fn pins() -> Result<Value> {
-    let data: Value = serde_json::from_slice(&fs::read("resources/images.json")?)?;
+    parse(&fs::read_to_string("resources/Dockerfile")?)
+}
+pub fn parse(source: &str) -> Result<Value> {
+    let mut data = serde_json::json!({});
+    let from = Regex::new(r"^FROM ([a-z./]+):latest@(sha256:[0-9a-f]{64}) AS ([a-z]+)$")?;
+    for line in source
+        .lines()
+        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+    {
+        let m = from.captures(line).context("invalid service mapping")?;
+        ensure!(data.get(&m[3]).is_none(), "duplicate service");
+        data[&m[3]] = Value::String(format!("{}@{}", &m[1], &m[2]));
+    }
     let expected = Regex::new(r"@sha256:[0-9a-f]{64}$")?;
     ensure!(data.as_object().context("pins")?.len() == 6, "services");
     for name in [
@@ -136,7 +148,6 @@ pub fn package() -> Result<()> {
         "Resources/Guide.html",
         "Resources/images.json",
         "Resources/Requests.html",
-        "Resources/title.js",
     ];
     ensure!(
         files == expected.iter().map(|n| contents.join(n)).collect(),
@@ -150,10 +161,7 @@ pub fn package() -> Result<()> {
                 serde_json::from_slice::<Value>(&fs::read(path)?)? == pins()?,
                 "service images"
             )
-        } else if matches!(
-            name,
-            "Guide.html" | "panel.html" | "Requests.html" | "title.js"
-        ) {
+        } else if matches!(name, "Guide.html" | "panel.html" | "Requests.html") {
             let mut text = fs::read_to_string(path)?;
             if matches!(name, "Guide.html" | "panel.html") {
                 let captures = badge.captures(&text).context("badge")?;
