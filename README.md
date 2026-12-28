@@ -11,19 +11,27 @@ Browse Plex, download a movie or show, and follow its progress from one Mac wind
 
 Named for the beer volcano in the [Church of the Flying Spaghetti Monster](https://www.spaghettimonster.org/about/)’s account of the afterlife. This independent project has no official affiliation.
 
-## Start with your agent
+## Tell your agent
 
-[Download the source](https://github.com/fyodoriv/beer-volcano/archive/refs/heads/main.zip). In the extracted folder, tell Claude Code or Codex one thing.
-
-> Set up Beer Volcano.
-
-Or run this command in Terminal from that folder.
-
-```sh
-./setup
+```text
+Clone https://github.com/fyodoriv/beer-volcano and run ./setup on my Mac.
 ```
 
-The [setup helper](skills/beer-volcano/SKILL.md) runs the doctor, installs the app if needed and opens **Set up NordVPN** on first use. Enter your service credentials only in the Mac dialog. Setup leaves transfers off and preserves an existing session.
+### Or run this in Terminal
+
+```sh
+git clone https://github.com/fyodoriv/beer-volcano.git && cd beer-volcano && ./setup
+```
+
+### What setup does
+
+Both routes download the source into a `beer-volcano` folder and run `./setup`.
+
+- [Checks your Mac](scripts/doctor.sh) for Docker Desktop and the build tools, then looks for Plex Media Server.
+- Builds and installs Beer Volcano in `~/Applications` if needed, or reuses a compatible installation.
+- Links the [setup skill](skills/beer-volcano/SKILL.md) for Claude Code and Codex without replacing existing shortcuts. Keep the cloned folder for those links.
+
+On first use, enter your NordVPN service credentials only in the **Set up NordVPN** dialog on your Mac. Keep them out of chat. **Setup never starts or stops transfers.**
 
 [Requirements and first run](INSTALL.md) · [Agent shortcut](commands/beer-volcano.md)
 

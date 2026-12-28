@@ -9,13 +9,29 @@
 
 ## Build from source
 
-[Download the source](https://github.com/fyodoriv/beer-volcano/archive/refs/heads/main.zip). Review it and open the extracted folder. Ask your agent **Set up Beer Volcano.** Or run this command there.
+### Tell your agent
 
-```sh
-./setup
+```text
+Clone https://github.com/fyodoriv/beer-volcano and run ./setup on my Mac.
 ```
 
-The installer runs the doctor, checks for Plex Media Server and installs a local build in `~/Applications` if needed. Repeat setup to reuse the app. Setup never starts or stops a transfer. The build is locally signed and has no Apple notarization. Keep macOS security protections on.
+### Or run this in Terminal
+
+```sh
+git clone https://github.com/fyodoriv/beer-volcano.git && cd beer-volcano && ./setup
+```
+
+### What setup does
+
+Both routes download the source into a `beer-volcano` folder and run `./setup`.
+
+- [Checks your Mac](scripts/doctor.sh) for Docker Desktop and the build tools, then looks for Plex Media Server.
+- Builds and installs Beer Volcano in `~/Applications` if needed, or reuses a compatible installation.
+- Links the [setup skill](skills/beer-volcano/SKILL.md) for Claude Code and Codex without replacing existing shortcuts. Keep the cloned folder for those links.
+
+On first use, enter your NordVPN service credentials only in the **Set up NordVPN** dialog on your Mac. Keep them out of chat. **Setup never starts or stops transfers.**
+
+The build is locally signed and has no Apple notarization. Keep macOS security protections on.
 
 When updating, stop the media apps and quit the menu before replacing the app. Keep the previous bundle until the new build passes the checks. If the pinned images or settings changed, repeat **Set up NordVPN** while stopped.
 
@@ -44,6 +60,6 @@ If your development machine uses heavy-run, run `heavy-run --browser bash script
 
 ## Optional agent setup
 
-The [setup skill](skills/beer-volcano/SKILL.md) links to the project folder for Claude Code and Codex during setup. Keep the folder in place. Existing shortcuts are preserved. Use `/beer-volcano` in Claude Code or `$beer-volcano` in Codex to check status. Start a new agent session if the shortcut is missing.
+Use `/beer-volcano` in Claude Code or `$beer-volcano` in Codex to check status. Start a new agent session if the shortcut is missing.
 
 Agent integrations have not been verified across Claude Code, Codex, OpenCode, Orca, Kimi, OpenHands or aider. The native app works without an agent.
