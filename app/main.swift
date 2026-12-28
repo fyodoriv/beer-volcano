@@ -80,7 +80,10 @@ final class PlexMenu: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
         user.nextKeyView=password
         NSApp.activate(ignoringOtherApps:true)
         if alert.runModal() == .alertFirstButtonReturn {
-            do {try session.configure(user:user.stringValue,password:password.stringValue)}
+            do {
+                try session.configure(user:user.stringValue,password:password.stringValue)
+                state="off"
+            }
             catch {
                 let notice=NSAlert()
                 notice.messageText="Could not save setup"
@@ -194,7 +197,9 @@ final class PlexMenu: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
             }
             const buttons=Array.from(document.querySelectorAll('button'));
             if(size>510||document.body.scrollWidth>332||buttons.some(b=>b.offsetHeight<44||parseFloat(getComputedStyle(b).fontSize)<14))return state+" height="+size+" width="+document.body.scrollWidth;
-            const want=state==="setup"?"setup":['on','partial','error'].includes(state)?'stop':'start';
+            if(['off','blocked'].includes(state)&&!document.querySelector('#detail').textContent.includes('uploads'))return 'missing transfer warning';
+            if(state==='blocked'&&!document.querySelector('nav [data-action=start]'))return 'missing retry';
+            const want=['setup','blocked'].includes(state)?"setup":['on','partial','error'].includes(state)?'stop':'start';
             if(document.querySelector('#main button').dataset.action!==want)return false;
             for(const b of buttons){seen.add(b.dataset.action);b.click()}
           }
@@ -264,8 +269,11 @@ final class PlexMenu: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
                 self.handling=false
                 self.working=""
                 self.macVPN=reply["macVPN"] ?? "Unknown"
-                self.state=reply["state"] ?? "error"
-                self.message=reply["message"] ?? "Please refresh."
+                // Keep the reason for a safety stop visible across idle status checks.
+                if self.state != "blocked" || reply["state"] != "off" || ["start","stop"].contains(action) {
+                    self.state=reply["state"] ?? "error"
+                    self.message=reply["message"] ?? "Please refresh."
+                }
                 if action=="start",self.state=="error" {
                     if self.startFailure(self.message).runModal() == .alertFirstButtonReturn {
                         self.request("help")

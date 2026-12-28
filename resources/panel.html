@@ -77,14 +77,15 @@ function render(data){
  if(document.body.dataset.last===next)return height();
  document.body.dataset.last=next;
  q("#state").textContent=busy?"Working…":titles[state];q("#state").dataset.status=state;
- q("#detail").textContent=message;document.body.setAttribute("aria-busy",String(!!busy));
+ const warning=!busy&&["off","blocked"].includes(state)?" Starting may resume saved downloads and uploads.":"";
+ q("#detail").textContent=message+warning;document.body.setAttribute("aria-busy",String(!!busy));
  const previous=document.activeElement?.dataset?.action;
  for(const id of ["#main","nav","footer"])q(id).replaceChildren();
- const primary=state==="setup"?"setup":["on","partial","error"].includes(state)?"stop":"start";
+ const primary=["setup","blocked"].includes(state)?"setup":["on","partial","error"].includes(state)?"stop":"start";
  button("#main",busy||actions[primary],primary,!!busy||state==="busy"||state==="unavailable");
- for(const key of ['plex','queue','movies','shows','search','subs','library','setup']){
-   if((state==="on"&&!["start","stop","status","setup","help"].includes(key))||(["off","blocked","error"].includes(state)&&["library","setup","plex"].includes(key)))button("nav",actions[key],key,!!busy);
- }
+ const shortcuts=state==="on"?['plex','queue','movies','shows','search','subs','library']:
+   state==="blocked"?['start','plex','library']:["off","error"].includes(state)?['plex','library','setup']:[];
+ for(const key of shortcuts)button("nav",actions[key],key,!!busy);
  button("footer",actions.help,"help",!!busy);
  button("footer",actions.status,"status",!!busy);
  if(["setup","off","unavailable","blocked"].includes(state))button("footer","Quit menu","quit",!!busy);

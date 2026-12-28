@@ -158,7 +158,7 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
         guard m.webView===side,m.name=="requests",
               let page=Bundle.main.url(forResource:"Requests",withExtension:"html"),
               m.frameInfo.request.url?.standardizedFileURL==page.standardizedFileURL,
-              let action=body["action"] as? String,["search","add","queue","close","start","stop"].contains(action) else{return}
+              let action=body["action"] as? String,["search","add","queue","close","setup","start","stop"].contains(action) else{return}
         if action=="add" {
             guard body["rightsConfirmed"] as? Bool==true,body["automatic"]==nil else{return}
             if !testing && (currentState != "on" || !window.isVisible || panelWidth.constant==0) {
@@ -168,6 +168,10 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
         }
         if testing {testMessages.append(action);return}
         if action=="close" {setPanel(false);return}
+        if action=="setup" {
+            if currentState=="blocked" && currentWork.isEmpty {control?(action)}
+            return
+        }
         if action=="start" || action=="stop" {
             if currentWork.isEmpty && (action=="start" ? ["off","blocked"].contains(currentState):["on","partial"].contains(currentState)) {
                 control?(action)
@@ -232,7 +236,13 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
     func testPanel(){
         let script="""
         (() => {
+          sessionState('blocked','');
+          if($('#session').dataset.action!=='setup'||$('#retry').offsetHeight<44||!$('#next').textContent.includes('uploads'))return 'blocked recovery';
+          $('#session').click();$('#retry').click();
+          sessionState('blocked','Starting…');
+          if(!$('#session').disabled||!$('#retry').hidden)return 'busy retry';
           sessionState('off','');
+          if(!$('#retry').hidden||!$('#next').textContent.includes('uploads'))return 'resume warning';
           if(!document.querySelector('#refresh').disabled||!document.querySelector('#search').disabled)return 'inactive controls';
           find('Stopped title');
           if(!document.querySelector('#alerts').textContent.includes('Start'))return 'offline click';
@@ -242,7 +252,7 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
           find('Sample');
           response('search',{protected:true,results:[{title:'Sample',kind:'movie',id:123,year:1990},{title:'Sample',kind:'show',id:222,year:1990}]});
           if(document.querySelector('select').value!=='firstSeason')return 'scope';
-          if(Array.from(document.querySelectorAll('button:not(dialog button),select,input')).some(b=>b.offsetHeight<44))return Array.from(document.querySelectorAll('button:not(dialog button),select,input')).map(b=>b.offsetHeight).join();
+          if(Array.from(document.querySelectorAll('button:not(dialog button):not(#retry),select,input')).some(b=>b.offsetHeight<44))return Array.from(document.querySelectorAll('button:not(dialog button):not(#retry),select,input')).map(b=>b.offsetHeight).join();
           const first=document.querySelector('#results button');
           first.click();
           if($('#approve').offsetHeight<44||$('#cancel').offsetHeight<44||!$('#review').open||!$('#selection').textContent.includes('Sample')||!$('#terms').textContent.includes('upload'))return 'permission';
@@ -278,7 +288,7 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
         """
         side.evaluateJavaScript(script){value,err in
             DispatchQueue.main.asyncAfter(deadline:.now()+0.3){
-                guard value as? Bool==true,self.testMessages==["start","stop","search","add","queue","search","search","add","queue"] else {print("FAIL request panel",value ?? "nil",self.testMessages,err?.localizedDescription ?? "");exit(4)}
+                guard value as? Bool==true,self.testMessages==["setup","start","start","stop","search","add","queue","search","search","add","queue"] else {print("FAIL request panel",value ?? "nil",self.testMessages,err?.localizedDescription ?? "");exit(4)}
                 print("PASS movie and season review, cancellation, synthetic click rejection, single submission, progress and offline reset");exit(0)
             }
         }
