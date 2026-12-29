@@ -28,33 +28,35 @@ button:focus-visible,summary:focus-visible,textarea:focus-visible{outline:3px so
 #saved{font-size:15px;color:var(--green);margin:8px 0}
 @media(prefers-reduced-motion:reduce){button,summary,textarea{transition:none}}
 </style></head><body><main>
-<header><img class="mascot" src="../art/BeerVolcano.png" alt=""><div><small>Mac guide</small><h1>Beer Volcano</h1></div></header>
-<p>After setup, choose the volcano with a play symbol in the menu bar, then <strong>Open Plex</strong>. Press <strong>Shift–Command–R</strong> to show or hide Downloads.</p>
+<header><img class="mascot" src="../art/BeerVolcano.png" alt=""><div><small>Mac and Windows guide</small><h1>Beer Volcano</h1></div></header>
+<p>After setup, choose the volcano with a play symbol in the Mac menu bar or Windows tray, then <strong>Open Plex</strong>. Select <strong>Downloads</strong> in the toolbar to show or hide the panel. On Mac, <strong>Shift–Command–R</strong> also works.</p>
 <section><h2>Authorized media only</h2>
 <p>Beer Volcano provides no media or sources. Use only sources that permit automated downloads and sharing. Transfers can upload to others. A VPN or a streaming subscription does not grant these rights. Do not bypass access controls.</p>
 <p>The queue is unavailable while the apps are stopped. Starting may resume downloads, uploads and monitored requests. If you’re unsure what’s saved or what your sources permit, leave the apps stopped. Review the queue in Downloads before stopping next time.</p></section>
-<h2>Before you start</h2><section><p>Use an Apple silicon Mac with macOS 13 or later, and a compatible Docker Desktop installation. Only the built-in connection requires NordVPN. Run Plex Media Server on this Mac to use the Plex window.</p>
-<p>This test build has no Apple Developer ID signature or notarization. If macOS blocks it, wait for a signed build or build from reviewed source.</p></section>
-<h2>Set up your Mac</h2>
-<ol><li><h3>Open Docker Desktop</h3><p>Keep it in Applications with its default local engine. Allow access to your Movies folder if prompted.</p>
-<a href="https://docs.docker.com/desktop/setup/install/mac-install/" target="_blank" rel="noopener">Docker Desktop for Mac ↗</a></li>
+<h2>Before you start</h2><section><p>Use an Apple silicon Mac with macOS 13 or later, or a Windows 11 x64 PC, and a compatible Docker Desktop installation. Only the built-in connection requires NordVPN. Run Plex Media Server on this computer to use the Plex window.</p>
+<p>This test build has no Apple Developer ID signature or notarization. If macOS blocks it, wait for a signed build or build from reviewed source. A local Windows build has no publisher signature.</p></section>
+<h2>Set up your Mac or PC</h2>
+<ol><li><h3>Open Docker Desktop</h3><p>On Mac, keep it in Applications with its default local engine. Allow access to your Movies folder if prompted. On Windows, install it for all users and use Linux containers.</p>
+<a href="https://docs.docker.com/desktop/setup/install/mac-install/" target="_blank" rel="noopener">Docker Desktop for Mac ↗</a> <a href="https://docs.docker.com/desktop/setup/install/windows-install/" target="_blank" rel="noopener">Docker Desktop for Windows ↗</a></li>
 <li><h3>Choose a connection</h3><p>Choose <strong>Require NordVPN</strong> and paste service credentials from Nord Account. A failed check blocks transfers. Your regular password will fail.</p>
 <p>For an external VPN or other network, leave the fields empty and confirm <strong>Use my own network</strong>. Beer Volcano skips VPN checks and cannot stop transfers if your connection changes. Check your Docker routing first. To change modes, stop the apps and open <strong>Connection settings</strong>.</p>
 <a href="https://support.nordvpn.com/hc/en-us/articles/19685514639633-How-to-find-your-service-credentials-for-manual-NordVPN-setup" target="_blank" rel="noopener">Find service credentials ↗</a></li>
 <li><h3>Choose audio and subtitles</h3><p>Setup asks for both languages. Change them anytime in <strong>Languages</strong> or <strong>Downloads → Change</strong>. New titles favor your audio language, then English. Subtitle searches include English and your choice.</p></li>
-<li><h3>Start the session</h3><p>Choose <strong>Start media apps</strong>. Docker fetches missing software over the Mac connection. Initial service setup runs offline. Wait for <strong>Running</strong>. With NordVPN, check for <strong>Download apps · Protected</strong>. With your own network, expect <strong>Not checked</strong>.</p></li>
+<li><h3>Start the session</h3><p>Choose <strong>Start media apps</strong>. Docker fetches missing software over your computer’s connection. Initial service setup runs offline. Wait for <strong>Running</strong>. With NordVPN, check for <strong>Download apps · Protected</strong>. With your own network, expect <strong>Not checked</strong>.</p></li>
 <li><h3>Finish service setup</h3><p>Set local logins in Radarr, Sonarr and Prowlarr when asked. In <strong>Advanced tools</strong>, use <strong>Search sources</strong> to add sources you have rights to use. Use <strong>Subtitles</strong> to add providers. Embedded English subtitles are enabled by default. Availability varies by title.</p></li>
 <li><h3>Point Plex at the new folders</h3><p>Choose <strong>Media folders</strong>. In Plex Media Server, add the Movies and TV Shows subfolders as separate libraries. Select tracks in the player or use <strong>Plex playback settings</strong> in Languages to change playback defaults. Leave automatic watchlist imports off. They can skip the review panel.</p></li></ol>
 <h2>Daily controls</h2>
 <dl><dt>Review one request</dt><dd>Choose <strong>Open Plex</strong>. If the <strong>Downloads</strong> panel is closed, select it in the toolbar. Search by title. Review the year and one movie or season. Only confirm if you can download and share it from all configured sources, including later episodes and upgrades. Choose <strong>Cancel</strong> if unsure.</dd>
-<dt>View activity</dt><dd>Downloads shows progress, episode numbers and session controls. Imported means the media manager has the file. Plex may still need to scan the library. Open the app to use these controls. They stay out of your regular browser.</dd>
+<dt>View activity</dt><dd>Downloads shows progress, episode numbers and session controls. Activity shows download and upload speed, plus time left when known. Imported means the media manager has the file. Plex may still need to scan the library. Open the app to use these controls. They stay out of your regular browser.</dd>
+<dt>Seeding</dt><dd>Off by default. Stop the media apps before changing it in <strong>Settings → Seeding</strong>. Turning it on removes the upload ratio limit. Active downloads can still upload when seeding is off.</dd>
+<dt>Watch</dt><dd>Use full screen in Plex, or choose <strong>Open in Browser</strong> for Plex Web in your default browser.</dd>
 <dt>Service controls</dt><dd>Requests made in other apps do not go through this review. New installs limit movies to 100 GiB and TV releases to 20 GiB.</dd>
-<dt>Advanced tools → Transfer queue</dt><dd>Review the Transmission queue. A zero ratio limit requests a stop at completion. Uploads can occur during transfers.</dd>
+<dt>Advanced tools → Transfer queue</dt><dd>Review the Transmission queue. With Seeding off, a zero ratio limit requests a stop at completion. Uploads can occur during transfers.</dd>
 <dt>Stop media apps</dt><dd>Wait for Stopped before quitting, sleeping or removing the app. The queue stays on disk. Plex playback is independent.</dd></dl>
 <section><h2>Privacy and troubleshooting</h2>
-<p>“This Mac” reports the local NordVPN service. Disconnected is normal when only the download apps use the VPN. A failed download check triggers a stop on the next safety check while the menu is running.</p>
-<p>If setup fails, check Docker, folder access and your service credentials. Stop before repeating setup. The five web interfaces bind to this Mac only. Other local users may reach them. Use a trusted personal Mac.</p>
-<p>Settings and service credentials are local files under ~/Library/Application Support/Beer Volcano. The credentials are unencrypted and restricted to your account. Keep that folder private. Media lives under ~/Movies/Beer Volcano. Choose Media folders to find yours.</p></section>
+<p>On Mac, “This Mac” reports the local NordVPN service. Disconnected is normal when only the download apps use the VPN. A failed download check triggers a stop on the next safety check while Beer Volcano is running.</p>
+<p>If setup fails, check Docker, folder access and your service credentials. Stop before repeating setup. The five web interfaces bind to this computer only. Other local users may reach them. Use a trusted personal computer.</p>
+<p>Settings and service credentials are local files under ~/Library/Application Support/Beer Volcano. The credentials are unencrypted and restricted to your account. Keep that folder private. Media lives under ~/Movies/Beer Volcano. On Windows, settings live under %LOCALAPPDATA%\Beer Volcano\Data and media in the Beer Volcano folder in Videos. Choose Media folders to find yours.</p></section>
 <p>Beer Volcano takes its name from the beer volcano in the afterlife described by the Church of the Flying Spaghetti Monster. This app is independent of the Church.</p>
 <details id="community">
 <summary>Host a local Flying Spaghetti Monster gathering</summary>
@@ -95,5 +97,5 @@ form.addEventListener('submit',event=>{
   statusLine.textContent='Check Downloads for beer-volcano-invitation.txt. Nothing was sent.';
 });
 </script>
-<footer>Independent project by fyodoriv. Inspired by the Church of the Flying Spaghetti Monster. Unaffiliated with the Church, Plex or NordVPN. Use only with content you have permission to download.</footer>
+<footer>Independent project by fyodoriv. Inspired by the Church of the Flying Spaghetti Monster. Unaffiliated with the Church, Plex, NordVPN or Docker. Use only with content you have permission to download.</footer>
 </main></body></html>

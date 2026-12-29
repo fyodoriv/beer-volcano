@@ -178,7 +178,7 @@ jobs:
           latest=false
           if [[ $(gh api "repos/$repo/branches/main" --jq .commit.sha) == "$GITHUB_SHA" ]]; then latest=true; fi
           cat > "$RUNNER_TEMP/notes.md" <<EOF
-          Build the Windows or Mac app from the attached **$ASSET** using [INSTALL.md](https://github.com/$repo/blob/$GITHUB_SHA/INSTALL.md).
+          Build the Mac or Windows app from the attached **$ASSET** using [INSTALL.md](https://github.com/$repo/blob/$GITHUB_SHA/INSTALL.md).
           The attached archive has a SHA-256 checksum and a GitHub build attestation. This source beta includes no prebuilt app or media.
 
           [Review the tested commit](https://github.com/$repo/commit/$GITHUB_SHA)

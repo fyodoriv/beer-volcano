@@ -2,7 +2,7 @@
 
 ## Current status · December 29, 2026
 
-**Beer Volcano 0.9.0 is available as a [source beta](https://github.com/fyodoriv/beer-volcano/releases/latest).** Build the app on Windows 11 x64 or an Apple silicon Mac. The code and documentation use the [Apache License 2.0](LICENSE).
+**Beer Volcano 0.9.0 is available as a [source beta](https://github.com/fyodoriv/beer-volcano/releases/latest).** Build the app on an Apple silicon Mac or Windows 11 x64. The code and documentation use the [Apache License 2.0](LICENSE).
 
 ### What works today
 
@@ -10,16 +10,19 @@
 - **Windows.** The [Windows setup](INSTALL.md#windows) installs a tray app with the same Downloads panel and Rust request checks.
 - **Connection choice.** Require NordVPN or explicitly manage routing outside Beer Volcano. The [setup guide](INSTALL.md#choose-a-connection) explains both modes.
 
-- **Setup.** [One command](INSTALL.md#or-run-this-in-terminal) checks the Mac and installs or reuses the app. Starting the media services is a separate step.
+- **Setup.** One [agent prompt](INSTALL.md#tell-your-agent) covers Mac and Windows. [One command](INSTALL.md#or-run-this-in-terminal) on each checks the computer and installs the app. Starting the media services is a separate step.
 - **Languages.** Choose audio and subtitles on first use. Change them anytime in **Languages** or beside Plex in **Downloads**. [See how language preferences work](INSTALL.md#languages).
-- **Requests.** Choose the volcano icon in the menu bar, then **Open Plex**. The **Downloads** panel opens beside Plex. Use **Shift–Command–R** to hide it or bring it back. Review one movie or season and confirm permission before sending the request. Plex pages stay unchanged. Playback starts after import and a library scan.
-- **Releases.** Each push to `main` runs source and history checks, an Apple silicon build and service image checks. When all three pass, GitHub publishes a source ZIP with a checksum and build attestation. [Verifying an update](INSTALL.md#verify-an-update) leaves the installed app alone.
+- **Requests.** Choose the volcano icon in the Mac menu bar or Windows tray, then **Open Plex**. The **Downloads** panel opens beside Plex. Use the toolbar to hide it or bring it back. Review one movie or season and confirm permission before sending the request. Plex pages stay unchanged. Playback starts after import and a library scan.
+- **Transfers.** **Activity** shows download and upload speed, plus time left. An estimate appears only when it is known.
+- **Seeding.** **Seeding** is off by default. Stop the media apps before changing it in **Settings → Seeding**. Turning it on removes the upload ratio limit. Active downloads can still upload when seeding is off.
+- **Playback controls.** Watch full screen in Plex, or choose **Open in Browser** for Plex Web in your default browser.
+- **Releases.** Each push to `main` runs source and history checks, Apple silicon and Windows builds, the x64 service test and service image checks. When all pass, GitHub publishes a source ZIP with a checksum and build attestation. [Verifying an update](INSTALL.md#verify-an-update) leaves the installed app alone.
 
 ### Release checks and next steps
 
-The source ZIP and locally built app must each include the same license and [notice](NOTICE.md). Verify the released archive against the published commit. The artwork and third-party software have separate terms.
+The source ZIP and locally built apps must each include the same license and [notice](NOTICE.md). Verify the released archive against the published commit. The artwork and third-party software have separate terms.
 
-**Later.** A downloadable Mac app depends on Developer ID signing and notarization. Automatic installation remains a separate decision.
+**Later.** Downloadable apps depend on signing: Developer ID and notarization for Mac, a publisher signature for Windows. Automatic installation remains a separate decision.
 
 ## Experiment history
 

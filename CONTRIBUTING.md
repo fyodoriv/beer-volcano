@@ -4,7 +4,7 @@ Start with [installation](INSTALL.md) and the [project rules](AGENTS.md). Keep c
 
 ## Verify a build
 
-On Windows 11 x64, run `./windows/check.ps1` from PowerShell with the [Windows prerequisites](INSTALL.md#windows). It tests a staged app using fictional settings. The workflow also exercises the service controller on Linux x64 in a sealed project. Run `dotnet run --project windows/tests/Checks.csproj` for the simulated connection tests alone.
+### Mac
 
 Run `bash scripts/doctor.sh` for a quick check. For the full gate, use a full Git checkout with Gitleaks 8.30.1 or newer. Review [the pinned images](resources/Dockerfile) and ensure Docker has each one locally. The first session fetches missing images. To prepare an offline test without signing in, run `scripts/bv pins` and pull the printed image references with Docker Desktop.
 
@@ -13,6 +13,10 @@ bash scripts/check.sh
 ~~~
 
 If your development machine uses heavy-run, run `heavy-run --browser bash scripts/check.sh` instead. The gate uses empty test data and an isolated network. It checks the app, permission and cancellation controls, queue UI, icon sizes and ZIP contents. Find the resulting archive in `dist/`.
+
+### Windows
+
+On Windows 11 x64, run `./windows/check.ps1` from PowerShell with the [Windows prerequisites](INSTALL.md#windows). It tests a staged app using fictional settings. The workflow also exercises the service controller on Linux x64 in a sealed project. Run `dotnet run --project windows/tests/Checks.csproj` for the simulated connection tests alone.
 
 ## Documentation checks
 

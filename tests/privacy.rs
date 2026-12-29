@@ -81,9 +81,10 @@ fn identity_and_pins() -> Result<()> {
     assert!(pins.status.success());
     let data: serde_json::Value = serde_json::from_slice(&pins.stdout)?;
     assert_eq!(data.as_object().unwrap().len(), 6);
-    let prompt = "Clone https://github.com/fyodoriv/beer-volcano and run ./setup on my Mac.";
-    let manual =
+    let prompt = "Clone https://github.com/fyodoriv/beer-volcano and follow its AGENTS.md to set up Beer Volcano on this computer.";
+    let mac =
         "git clone https://github.com/fyodoriv/beer-volcano.git && cd beer-volcano && ./setup";
+    let windows = r"git clone https://github.com/fyodoriv/beer-volcano.git; if ($?) { Set-Location beer-volcano; .\setup.ps1 }";
     for page in ["README.md", "INSTALL.md"] {
         let text = fs::read_to_string(page)?;
         assert!(
@@ -91,10 +92,16 @@ fn identity_and_pins() -> Result<()> {
                 && text.contains("/beer-volcano")
                 && (text.contains("INSTALL.md") || text.contains("Install or update"))
         );
+        assert_eq!(text.matches(prompt).count(), 1);
         assert!(
-            text.find(prompt).unwrap() < text.find(manual).unwrap()
+            text.find(prompt).unwrap() < text.find(mac).unwrap()
+                && text.find(mac).unwrap() < text.find(windows).unwrap()
                 && !text.contains("/archive/refs/heads/")
         )
+    }
+    for page in ["AGENTS.md", "skills/beer-volcano/SKILL.md"] {
+        let text = fs::read_to_string(page)?;
+        assert!(text.contains("./setup") && text.contains(r".\setup.ps1"));
     }
     Ok(())
 }

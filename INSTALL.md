@@ -1,52 +1,46 @@
 # Install or update Beer Volcano
 
-This guide covers **Beer Volcano 0.9.0**. Open **Downloads** in the app window to review requests. On Mac, the volcano in the menu bar follows the system appearance. In the Plex window, the toolbar has Back, Forward, Reload, a shortcut to your web browser and **Downloads**. Check the version in [app/Info.plist](app/Info.plist) if your controls look different.
+This guide covers **Beer Volcano 0.9.0**. Open **Downloads** in the app window to review requests. The volcano sits in the Mac menu bar or Windows system tray. The Plex toolbar has Back, Forward, Reload, **Open in Browser** and **Downloads**. Watch full screen in Plex, or choose **Open in Browser** for Plex Web in your default browser. Check the version in [app/Info.plist](app/Info.plist) if your controls look different.
 
-[Windows](#windows) · [Mac](#build-from-source) · [First session](#first-session) · [Languages](#languages) · [Troubleshooting](#troubleshooting) · [Updates](#updates)
+[Mac](#build-from-source) · [Windows](#windows) · [First session](#first-session) · [Languages](#languages) · [Troubleshooting](#troubleshooting) · [Updates](#updates)
 
-## Windows
+## Set up
 
-Use a trusted Windows 11 x64 PC. Each Windows user has separate settings. Run one media session per PC because the ports are shared.
+### Tell your agent
 
-1. Install [Docker Desktop](https://docs.docker.com/desktop/setup/install/windows-install/) in its default all-users location. Enable the WSL 2 backend and switch to Linux containers. Start Docker Desktop.
-2. Install [Plex Media Server](https://www.plex.tv/media-server-downloads/) on this PC. Open [local Plex Web](http://127.0.0.1:32400/web/) to check it.
-3. Install Git, the [.NET 10 x64 SDK](https://dotnet.microsoft.com/download/dotnet/10.0), [Rust with MSVC](https://rustup.rs/), Visual Studio Build Tools with Desktop development with C++ and the [WebView2 Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). Use a standard x64 PowerShell window. Keep script and system security policies enabled.
-
-Tell your agent **Clone https://github.com/fyodoriv/beer-volcano and run .\setup.ps1 on my Windows PC.**
-
-Or open PowerShell in the trusted source folder and run `.\setup.ps1`. The script checks Docker, builds and tests the app, adds **Beer Volcano** to Start and opens setup. The build can briefly show test windows. A local build has no publisher signature. Use only trusted, verified source.
-
-Choose a connection and both languages. Leave the services off until you are ready. Open **Settings** on the toolbar or use the tray icon. Open **Media folders** and add **Movies** and **TV Shows** to Plex. The default location is the **Beer Volcano** folder in Videos. Use **Downloads** in the toolbar to hide or reopen the panel. Closing the window keeps the tray and checks running. Stop the apps before choosing **Quit menu**.
-
-For updates, stop the services, quit the tray app and rerun setup from the new [verified source](#verify-your-first-download). The installed program lives in `%LOCALAPPDATA%\Beer Volcano\App`. Keep the sibling **Data** folder and Videos folder. Removing them can erase settings, the queue and media.
-
-CI tests Windows startup and the controls without credentials. A separate Linux x64 runner exercises isolated Docker setup. Verify Docker Desktop on your PC before relying on transfers. Beer Volcano checks the download network independently of the PC’s VPN.
-
-## Tell your agent
+Paste this into Claude Code or Codex on your Mac or Windows PC. It is the same for both.
 
 ```text
-Clone https://github.com/fyodoriv/beer-volcano and run ./setup on my Mac.
+Clone https://github.com/fyodoriv/beer-volcano and follow its AGENTS.md to set up Beer Volcano on this computer.
 ```
 
 ### Or run this in Terminal
+
+On your Mac, in Terminal:
 
 ```sh
 git clone https://github.com/fyodoriv/beer-volcano.git && cd beer-volcano && ./setup
 ```
 
+On Windows, in PowerShell:
+
+```powershell
+git clone https://github.com/fyodoriv/beer-volcano.git; if ($?) { Set-Location beer-volcano; .\setup.ps1 }
+```
+
 ### What setup does
 
-**Before you start**, run Docker Desktop and install Plex Media Server on this Mac. You’ll need Apple’s Command Line Tools, Rust and Cargo. Only the built-in VPN requires a NordVPN subscription. [Check the requirements](#build-from-source).
+**Before you start**, run Docker Desktop and install Plex Media Server on this computer. Check the [Mac](#build-from-source) or [Windows](#windows) requirements. Only the built-in VPN requires a NordVPN subscription.
 
-1. Both routes download the source into `beer-volcano` and run `./setup`. The installer [checks your Mac](scripts/doctor.sh) and tells you if a prerequisite is missing.
-2. Setup installs Beer Volcano in `~/Applications` or reuses a compatible copy. Keep the cloned folder for the [Claude Code and Codex shortcuts](skills/beer-volcano/SKILL.md).
-3. On first use, [choose a connection](#choose-a-connection) in the Mac dialog. Keep credentials out of chat. The next dialog asks for your [audio and subtitle languages](#languages).
+1. Both routes download the source into `beer-volcano`. Mac runs `./setup`, which [checks your Mac](scripts/doctor.sh). Windows runs `.\setup.ps1`, which builds and tests the app.
+2. Mac setup installs Beer Volcano in `~/Applications` or reuses a compatible copy. Windows setup installs it for your user and adds it to Start. Keep the cloned folder for the [agent skill](skills/beer-volcano/SKILL.md).
+3. On first use, [choose a connection](#choose-a-connection) in the app’s dialog. Keep credentials out of chat. Then choose your [audio and subtitle languages](#languages).
 
-**Setup never starts transfers.** If a running session fails a required safety check, the app requests a stop. When you’re ready, choose the volcano icon and **Start media apps** in the menu bar. Check the status for your chosen mode before requesting a title.
+**Setup never starts transfers.** If a running session fails a required safety check, the app requests a stop. When you’re ready, choose **Start media apps** from the volcano icon. Check the status for your chosen mode before requesting a title.
 
-If setup stops, fix the reported problem and run `./setup` again inside the existing folder.
+If setup stops, fix the reported problem and run it again inside the existing folder.
 
-Use `/beer-volcano` in Claude Code or `$beer-volcano` in Codex to check status. Start a new agent session if the shortcut is missing. The [first session](#first-session) shows the selected connection and whether Beer Volcano checks it.
+On Mac, use `/beer-volcano` in Claude Code or `$beer-volcano` in Codex to check status. On Windows, ask your agent to check Beer Volcano from the cloned folder. The [first session](#first-session) shows the selected connection and whether Beer Volcano checks it.
 
 ## Build from source
 
@@ -65,6 +59,22 @@ Stop the media services in the previous app and quit its menu before upgrading. 
 
 If the previous version used different folder names, move its settings folder to `~/Library/Application Support/Beer Volcano` and its media folder to `~/Movies/Beer Volcano` while stopped. If either destination already exists, stop and check both copies. Never merge or overwrite folders. Update your Plex library paths before scanning. Open **Connection settings** again to refresh the service paths. Check **Media folders** before starting transfers.
 
+## Windows
+
+Use a trusted Windows 11 x64 PC. Each Windows user has separate settings. Run one media session per PC because the ports are shared.
+
+1. Install [Docker Desktop](https://docs.docker.com/desktop/setup/install/windows-install/) in its default all-users location. Enable the WSL 2 backend and switch to Linux containers. Start Docker Desktop.
+2. Install [Plex Media Server](https://www.plex.tv/media-server-downloads/) on this PC. Open [local Plex Web](http://127.0.0.1:32400/web/) to check it.
+3. Install Git, the [.NET 10 x64 SDK](https://dotnet.microsoft.com/download/dotnet/10.0), [Rust with MSVC](https://rustup.rs/), Visual Studio Build Tools with Desktop development with C++ and the [WebView2 Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). Use a standard x64 PowerShell window. Keep script and system security policies enabled.
+
+Use the [agent prompt](#tell-your-agent), or open PowerShell in the trusted source folder and run `.\setup.ps1`. The script checks Docker, builds and tests the app, adds **Beer Volcano** to Start and opens setup. The build can briefly show test windows. A local build has no publisher signature. Use only trusted, verified source.
+
+Choose a connection and both languages. Leave the services off until you are ready. Open **Settings** on the toolbar or use the tray icon. Open **Media folders** and add **Movies** and **TV Shows** to Plex. The default location is the **Beer Volcano** folder in Videos. Use **Downloads** in the toolbar to hide or reopen the panel. Closing the window keeps the tray and checks running. Stop the apps before choosing **Quit menu**.
+
+For [updates](#updates), stop the services, quit the tray app and rerun setup from the new [verified source](#verify-your-first-download). The installed program lives in `%LOCALAPPDATA%\Beer Volcano\App`. Keep the sibling **Data** folder and Videos folder. Removing them can erase settings, the queue and media.
+
+CI tests Windows startup and the controls without credentials. A separate Linux x64 runner exercises isolated Docker setup. Verify Docker Desktop on your PC before relying on transfers. Beer Volcano checks the download network independently of the PC’s VPN.
+
 ## First session
 
 Read the [authorized-use rules](README.md#before-you-request-anything) and [local storage details](SECURITY.md#local-data). Starting can resume old transfers. Leave the services stopped if you cannot verify the queue, sources or existing monitors. Keep automatic watchlist imports off.
@@ -81,37 +91,45 @@ Your choice persists across launches. Switching modes keeps the queue and media.
 ### Connect once
 
 1. Save the connection choice above. Leave transfers off until you have reviewed your library and sources.
-2. Choose **Media folders**. In Plex Media Server, create separate libraries pointing to the **Movies** and **TV Shows** folders inside `~/Movies/Beer Volcano` on a new installation.
+2. Choose **Media folders**. In Plex Media Server, create separate libraries pointing to the **Movies** and **TV Shows** folders. On a new installation they are inside `~/Movies/Beer Volcano` on Mac, or the **Beer Volcano** folder in Videos on Windows.
 3. Choose **Open Plex** to sign in. You can play an existing library with transfers stopped.
 
 ### Start and check the connection
 
 Choose **Start media apps**. The first run can take several minutes while Docker fetches software. Wait for **Running**. For NordVPN, confirm **Download apps · Protected**. For your own network, **Not checked** means Beer Volcano cannot confirm VPN protection.
 
-**This Mac · Disconnected** can be normal. It describes the separate Mac VPN. See the [example menu](docs/screenshots/session.png).
+On Mac, **This Mac · Disconnected** can be normal. It describes the separate Mac VPN. See the [example menu](docs/screenshots/session.png).
 
 On first use, set local logins in the media managers when prompted. Open **Advanced tools → Search sources** and configure only sources that permit automated access and sharing. There are no bundled sources.
 
 ### Request a movie or season
 
-1. In the Mac window, use **Downloads**. If the panel is closed, choose **Downloads** or press **Shift–Command–R**. Type a title and choose **Find**.
+1. In the Plex window, use **Downloads**. If the panel is closed, choose **Downloads** in the toolbar. On Mac, **Shift–Command–R** also works. Type a title and choose **Find**.
 2. Check the year. For TV, choose one season. Select **Review movie** or **Review season**.
 3. Read the [permission prompt](docs/screenshots/review.png). Choose **Cancel** if unsure. Otherwise choose **I have permission · Request**.
-4. Watch [Activity](docs/screenshots/activity.png). The panel refreshes every eight seconds while open. Once the manager imports the file, give Plex time to scan the library.
+4. Watch [Activity](docs/screenshots/activity.png). **Activity** shows download and upload speed, plus time left. An estimate appears only when it is known. The panel refreshes while open. Once the manager imports the file, give Plex time to scan the library.
 
 To end the session, choose **Stop media apps**. Wait for **Stopped** before choosing **Quit menu**. Closing the Plex window leaves transfers running.
 
+### Seeding
+
+**Seeding** is off by default. Stop the media apps before changing it in **Settings → Seeding**. Turning it on removes the upload ratio limit. Active downloads can still upload when seeding is off.
+
+### Watch in Plex
+
+Watch full screen in Plex, or choose **Open in Browser** for Plex Web in your default browser.
+
 ### If downloads are unavailable
 
-If startup fails, select **Open guide** and follow **Privacy and troubleshooting**. Check **Download apps** in the Beer Volcano menu. **This Mac** tracks a separate connection.
+If startup fails, select **Open guide** and follow **Privacy and troubleshooting**. Check **Download apps** in the Beer Volcano menu. On Mac, **This Mac** tracks a separate connection.
 
 In the Plex window, **Downloads → Start apps** starts the media services and may resume saved downloads and uploads. If you see **Blocked**, review **Connection settings** before restarting. A failed connection check disables search. Check the selected mode and wait for **Running** before refreshing Downloads.
 
 ## Languages
 
-Choose **Preferred audio** and **Preferred subtitles**, then **Save languages**. Both start in English. **Cancel** keeps your previous choices. Each Mac user has separate preferences.
+Choose **Preferred audio** and **Preferred subtitles**, then **Save languages**. Both start in English. **Cancel** keeps your previous choices. Each Mac or Windows user has separate preferences.
 
-Change either choice in the volcano menu under **Languages** or in **Downloads → Change** beside Plex. You can save while stopped. The app applies subtitle changes when the services next run. Saving never starts a transfer.
+Change either choice from the volcano icon under **Languages** or in **Downloads → Change** beside Plex. You can save while stopped. The app applies subtitle changes when the services next run. Saving never starts a transfer.
 
 - **Audio** helps rank releases for new movies and new shows within the quality settings. Your choice ranks ahead of English. Other audio can still appear if the release lacks accurate language information or neither language is available. Existing shows keep their original profile.
 - **Subtitles** asks for English and your chosen language, including for titles using the managed profile. Add authorized providers in **Advanced tools → Subtitles**. Setup enables embedded subtitles. Availability varies. If the app cannot apply a change, check Bazarr and save again. Custom profiles need manual configuration.
@@ -121,10 +139,10 @@ Change either choice in the volcano menu under **Languages** or in **Downloads �
 
 | What you see | What to do |
 | --- | --- |
-| Build stops before the app opens | Run `bash scripts/doctor.sh`. Check the named tool, Docker Desktop location and local engine. |
+| Build stops before the app opens | On Mac, run `bash scripts/doctor.sh`. On Windows, rerun `.\setup.ps1` and read the message. Check the named tool and Docker Desktop. |
 | **Blocked** | Check Docker and the selected connection. If you require NordVPN, check your service credentials. Retry only when the issue is resolved. |
 | **Settings changed. Repeat setup.** | Stop the services. Review the new settings or image pins, then save **Connection settings** again. |
-| No Downloads panel in the browser | Use **Open Plex** from the menu bar. The companion panel lives in the Mac app. |
+| No Downloads panel in the browser | Use **Open Plex** from the volcano icon. The panel lives in the Mac and Windows apps. |
 | No results or no transfer | Check the year, source permissions, configured indexers and release limits. Avoid duplicate requests. |
 | Transfer finished but Plex shows nothing | Check the import in Radarr or Sonarr. Confirm the library folder, then scan the matching Plex library. |
 
@@ -132,7 +150,7 @@ If the issue persists, [report it without private data](CONTRIBUTING.md).
 
 ## Service reference
 
-With the media apps running, choose the volcano icon in the menu bar and open **Advanced tools**. Use these services for configuration. Review new requests in the Plex window.
+With the media apps running, choose the volcano icon in the Mac menu bar or Windows tray and open **Advanced tools**. Use these services for configuration. Review new requests in the Plex window.
 
 | Menu item | Service | Purpose |
 | --- | --- | --- |
@@ -148,11 +166,13 @@ In NordVPN mode, Gluetun supplies the VPN network for all five services. The **D
 
 Beer Volcano is built from source. Check [Releases](https://github.com/fyodoriv/beer-volcano/releases) before using the verification commands below. They require a published, immutable release with a named source ZIP. A branch checkout and GitHub’s generic source archives do not carry that release verification.
 
-For an update, stop the media apps and quit the menu. Keep your current bundle and back up your private settings and media. Build the reviewed source in a separate folder. Replace the bundle only after the new build passes its checks. Repeat setup while stopped if the pinned images changed.
+For an update, stop the media apps and quit Beer Volcano. Back up your private settings and media. Build the reviewed source in a separate folder. On Mac, keep your current bundle and replace it only after the new build passes its checks. On Windows, run `.\setup.ps1` from the new folder. It tests the new build before replacing the app. Repeat setup while stopped if the pinned images changed.
 
 ### Verify your first download
 
-Download the named source ZIP from the [latest release](https://github.com/fyodoriv/beer-volcano/releases). Use the current [GitHub CLI](https://cli.github.com/) signed in to GitHub. In the download folder, run these commands together. They verify the exact release asset and the workflow that built it.
+Download the named source ZIP from the [latest release](https://github.com/fyodoriv/beer-volcano/releases). Use the current [GitHub CLI](https://cli.github.com/) signed in to GitHub. In the download folder, run the commands for your computer together. They verify the exact release asset and the workflow that built it.
+
+On Mac:
 
 ~~~sh
 (
@@ -168,11 +188,29 @@ Download the named source ZIP from the [latest release](https://github.com/fyodo
 )
 ~~~
 
-Extract the archive only if both checks pass. Continue with [Build from source](#build-from-source) using the extracted folder instead of cloning.
+On Windows, in PowerShell:
+
+~~~powershell
+& {
+  $ErrorActionPreference = 'Stop'
+  $repo = 'fyodoriv/beer-volcano'
+  $tag = gh api "repos/$repo/releases/latest" --jq 'select(.immutable) | .tag_name'
+  if (-not $tag) { throw 'No immutable release.' }
+  $asset = "Beer-Volcano-$tag-source.zip"
+  gh release verify-asset $tag $asset -R $repo
+  if ($LASTEXITCODE) { throw 'Release check failed.' }
+  $commit = gh api "repos/$repo/commits/$tag" --jq .sha
+  if ($LASTEXITCODE) { throw 'Commit lookup failed.' }
+  gh attestation verify $asset --repo $repo --deny-self-hosted-runners --signer-workflow "$repo/.github/workflows/ci.yml" --source-ref refs/heads/main --source-digest $commit
+  if ($LASTEXITCODE) { throw 'Attestation check failed.' }
+}
+~~~
+
+Extract the archive only if both checks pass. Continue with [Build from source](#build-from-source) or the [Windows steps](#windows), using the extracted folder instead of cloning.
 
 ### Verify an update
 
-Use **Watch → Custom → Releases** on GitHub for notifications. From a trusted copy of this repository, use Rust, Cargo and a current [GitHub CLI](https://cli.github.com/) signed in to GitHub.
+Use **Watch → Custom → Releases** on GitHub for notifications. On Windows, repeat [the download check](#verify-your-first-download). On Mac, from a trusted copy of this repository, use Rust, Cargo and a current [GitHub CLI](https://cli.github.com/) signed in to GitHub.
 
 ~~~sh
 bash scripts/update.sh
@@ -184,6 +222,6 @@ Review the changes and follow [Upgrading an existing installation](#upgrading-an
 
 ## Agent troubleshooting
 
-If a shortcut already exists, the helper keeps it. Review the [skill](skills/beer-volcano/SKILL.md) alongside that copy before deciding which to use. Run `scripts/bv check` for status. To open Plex without starting transfers, use `scripts/bv open`. These steps also work without agentbrew.
+On Mac, if a shortcut already exists, the helper keeps it. Review the [skill](skills/beer-volcano/SKILL.md) alongside that copy before deciding which to use. Run `scripts/bv check` for status. To open Plex without starting transfers, use `scripts/bv open`. These steps also work without agentbrew. On Windows, run `& "$env:LOCALAPPDATA\Beer Volcano\App\BeerVolcano.exe" --action status` for recent tray status.
 
 The helper and skill files have automated checks. The interactive agent hosts still need a manual check after installation. See [Contributing](CONTRIBUTING.md) to report a problem.
