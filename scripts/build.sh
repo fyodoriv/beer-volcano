@@ -8,6 +8,7 @@ app="$folder/Beer Volcano.app"
 bundle="$app/Contents"
 mkdir -p "$bundle"/{MacOS,Resources}
 cp app/Info.plist "$bundle/"
+cp LICENSE NOTICE.md "$bundle/Resources/"
 scripts/bv pins > "$bundle/Resources/images.json"
 cp resources/{panel.html,Guide.html,Requests.html} "$bundle/Resources/"
 scripts/bv icons "$bundle/Resources"

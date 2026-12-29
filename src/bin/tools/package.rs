@@ -144,6 +144,8 @@ pub fn package() -> Result<()> {
         "MacOS/bv-core",
         "_CodeSignature/CodeResources",
         "Resources/BeerVolcano.icns",
+        "Resources/LICENSE",
+        "Resources/NOTICE.md",
         "Resources/panel.html",
         "Resources/Guide.html",
         "Resources/images.json",
@@ -230,6 +232,14 @@ pub fn package() -> Result<()> {
     )?;
     let restored = tmp.path().join("Beer Volcano.app");
     verify_signature(&restored)?;
+    for name in ["LICENSE", "NOTICE.md"] {
+        let original = fs::read(name)?;
+        ensure!(
+            !original.is_empty()
+                && fs::read(restored.join("Contents/Resources").join(name))? == original,
+            "packaged {name} differs from the repository"
+        );
+    }
     let bin = restored.join("Contents/MacOS/BeerVolcano");
     let actions: Value = serde_json::from_slice(&pipe(
         Command::new(&bin).args(["--action", "actions"]),

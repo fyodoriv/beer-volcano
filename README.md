@@ -74,7 +74,9 @@ Use a trusted Mac. Other users on it may reach the local service pages. Beer Vol
 
 [Local data](SECURITY.md#local-data) · [Report a security issue privately](SECURITY.md) · [Report a bug](CONTRIBUTING.md#report-problems-and-ideas) · [Verify updates](INSTALL.md#updates)
 
-The project reserves its rights. See [reuse and third-party terms](NOTICE.md). There is no general open-source license.
+## License
+
+Beer Volcano’s code and documentation use the [Apache License 2.0](LICENSE). See [NOTICE.md](NOTICE.md) for the logo, third-party software and media rights.
 
 ## Proof
 

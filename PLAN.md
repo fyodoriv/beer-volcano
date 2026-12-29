@@ -2,7 +2,7 @@
 
 ## Current status · December 28, 2026
 
-**Beer Volcano 0.5.0 is available as a [source beta](https://github.com/fyodoriv/beer-volcano/releases/latest).** Build the app on an Apple silicon Mac. The next decision is how people may reuse the code and documentation.
+**Beer Volcano 0.5.0 is available as a [source beta](https://github.com/fyodoriv/beer-volcano/releases/latest).** Build the app on an Apple silicon Mac. The code and documentation use the [Apache License 2.0](LICENSE).
 
 ### What works today
 
@@ -10,11 +10,9 @@
 - **Requests.** Choose **Open Plex** from the menu bar, then **Downloads** in the window’s toolbar. Review one movie or season and confirm permission before sending the request. Plex pages stay unchanged. Playback starts after import and a library scan.
 - **Releases.** Each push to `main` runs source and history checks, an Apple silicon build and service image checks. When all three pass, GitHub publishes a source ZIP with a checksum and build attestation. [Verifying an update](INSTALL.md#verify-an-update) leaves the installed app alone.
 
-### Next steps
+### Release checks and next steps
 
-1. **Decide reuse rights.** Choose whether people may distribute modified versions, sell them or keep changes private. Define how the terms cover the code, documentation and artwork. The [current notice](NOTICE.md) still applies.
-2. **Publish the chosen terms.** Add `LICENSE`, align the README, Cargo metadata and notice, and identify third-party terms separately. Check that the source ZIP and locally built app contain identical copies of both legal files.
-3. **Verify the release.** Download the published ZIP, verify its origin and checksum, and compare both files with the released commit. Check how GitHub displays the license.
+The source ZIP and locally built app must each include the same license and [notice](NOTICE.md). Verify the released archive against the published commit. The artwork and third-party software have separate terms.
 
 **Later.** A downloadable Mac app depends on Developer ID signing and notarization. Automatic installation remains a separate decision.
 
@@ -267,4 +265,4 @@ Result — Rendered and inspected the 20 cinema concepts and 10 Close-up variati
 
 **Anchor** — The [existing notice](NOTICE.md) explains third-party terms. The [package check](src/bin/tools/package.rs) controls the files the app includes.
 
-**Local test only** — An isolated build used a placeholder license that granted no rights. Both files matched in the source ZIP and the extracted app. The package check rejected a changed license. The license choice, final text and release verification are still pending.
+**Initial packaging test** — An isolated build used a placeholder license that granted no rights. Both files matched in the source ZIP and the extracted app. The package check rejected a changed license. The project now uses Apache 2.0 for its code and documentation. Verify each published copy against the release commit.
