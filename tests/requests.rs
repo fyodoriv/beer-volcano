@@ -359,3 +359,268 @@ fn live_transfer_rates() -> Result<()> {
     assert!(q["rates"].is_null() && q["progress"]["rates"].is_null());
     Ok(())
 }
+
+const MOVIE_HASH: &str = "1111111111111111111111111111111111111111";
+const PACK_HASH: &str = "2222222222222222222222222222222222222222";
+const MIXED_HASH: &str = "3333333333333333333333333333333333333333";
+
+struct Library {
+    writes: Mutex<Vec<(String, String, V)>>,
+    reads: Mutex<Vec<String>>,
+    torrents: Mutex<V>,
+    down: &'static str,
+}
+impl Default for Library {
+    fn default() -> Self {
+        let torrent = |hash: &str, status: u64| json!({"hashString":hash,"status":status,"rateDownload":5,"rateUpload":1,"eta":9});
+        Self {
+            writes: Mutex::default(),
+            reads: Mutex::default(),
+            torrents: Mutex::new(json!([
+                torrent(MOVIE_HASH, 4),
+                torrent(PACK_HASH, 0),
+                torrent(MIXED_HASH, 4)
+            ])),
+            down: "",
+        }
+    }
+}
+impl Api for Library {
+    fn call(&self, app: &str, path: &str, method: &str, data: Option<&V>) -> Result<V> {
+        if let Some(v) = data {
+            assert_eq!(method, "POST");
+            self.writes
+                .lock()
+                .unwrap()
+                .push((app.into(), path.into(), v.clone()));
+            return Ok(json!({}));
+        }
+        self.reads.lock().unwrap().push(format!("{app} {path}"));
+        if app == self.down {
+            bail!("unavailable")
+        }
+        if app == "transmission" {
+            return Ok(self.torrents.lock().unwrap().clone());
+        }
+        let movie = app == "radarr";
+        if path.starts_with("queue?") {
+            let episode = |hash: &str, season: u64, n: u64| json!({"downloadId":hash,"series":{"tvdbId":7,"title":"Show"},"episode":{"episodeNumber":n,"seasonNumber":season},"status":"downloading","size":10,"sizeleft":5});
+            let records = if movie {
+                vec![
+                    json!({"downloadId":MOVIE_HASH,"movie":{"tmdbId":9,"title":"Sample"},"status":"downloading","size":10,"sizeleft":5}),
+                ]
+            } else {
+                vec![
+                    episode(PACK_HASH, 2, 1),
+                    episode(PACK_HASH, 2, 2),
+                    episode(MIXED_HASH, 3, 1),
+                    episode(MIXED_HASH, 4, 1),
+                ]
+            };
+            return Ok(json!({"totalRecords":records.len(),"records":records}));
+        }
+        assert!(!path.contains("lookup"), "remote lookup");
+        Ok(if movie {
+            json!([{"id":1,"tmdbId":9,"title":"Sample","year":1990,"hasFile":true},
+                   {"id":2,"tmdbId":10,"title":"Sample Returns","year":1992}])
+        } else {
+            json!([{"id":3,"tvdbId":7,"title":"Show","year":1990,"statistics":{"episodeFileCount":5},"seasons":[
+                {"seasonNumber":0,"statistics":{"episodeFileCount":9}},
+                {"seasonNumber":2,"monitored":true,"statistics":{"episodeFileCount":2}},
+                {"seasonNumber":1,"monitored":false,"statistics":{"episodeFileCount":3}}]}])
+        })
+    }
+}
+fn control(api: &Library, row: usize, operation: &str) -> Result<V> {
+    let row = dispatch(api, &json!({"action":"queue"}))?["rows"][row].clone();
+    Ok(
+        json!({"action":"transfer","operation":operation,"kind":row["kind"],"id":row["id"],"season":row["season"],"transfer":row["transfer"],"confirmed":true}),
+    )
+}
+
+#[test]
+fn queue_offers_controls_only_for_unambiguous_transfers() -> Result<()> {
+    let api = Library::default();
+    let q = dispatch(&api, &json!({"action":"queue"}))?;
+    let rows = q["rows"].as_array().unwrap();
+    assert_eq!(rows.len(), 5);
+    let with = |season: V| rows.iter().find(|r| r["season"] == season).unwrap();
+    assert!(with(V::Null)["transfer"].is_string());
+    assert_eq!(with(V::Null)["paused"], false);
+    assert_eq!(with(json!(2))["paused"], true);
+    assert_eq!(with(json!(2))["status"], "Paused");
+    for season in [3, 4] {
+        assert!(with(json!(season))["transfer"].is_null());
+        assert!(with(json!(season))["paused"].is_null());
+    }
+    for hash in [MOVIE_HASH, PACK_HASH, MIXED_HASH] {
+        assert!(!q.to_string().contains(hash));
+    }
+    let offline = Library {
+        down: "transmission",
+        ..Default::default()
+    };
+    let q = dispatch(&offline, &json!({"action":"queue"}))?;
+    assert!(!q.to_string().contains("\"transfer\""));
+    Ok(())
+}
+
+#[test]
+fn confirmed_controls_touch_only_the_selected_transfer() -> Result<()> {
+    for (operation, method) in [
+        ("pause", "torrent-stop"),
+        ("stop", "torrent-stop"),
+        ("resume", "torrent-start"),
+        ("delete", "torrent-remove"),
+    ] {
+        let api = Library::default();
+        let request = control(&api, 0, operation)?;
+        assert_eq!(dispatch(&api, &request)?, json!({"ok":true}));
+        let mut arguments = json!({"ids":[MOVIE_HASH]});
+        if operation == "delete" {
+            arguments["delete-local-data"] = json!(true);
+        }
+        assert_eq!(
+            *api.writes.lock().unwrap(),
+            [("transmission".into(), method.into(), arguments)]
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn wrong_stale_or_unconfirmed_controls_write_nothing() -> Result<()> {
+    let api = Library::default();
+    let good = control(&api, 0, "delete")?;
+    for (field, value) in [
+        ("confirmed", json!(false)),
+        ("confirmed", json!("true")),
+        ("confirmed", V::Null),
+        ("automatic", json!(true)),
+        ("operation", json!("remove")),
+        ("operation", V::Null),
+        ("kind", json!("show")),
+        ("kind", json!("file")),
+        ("id", json!(10)),
+        ("id", json!("9")),
+        ("season", json!(1)),
+        ("season", json!("")),
+        ("transfer", json!(MOVIE_HASH)),
+        ("transfer", json!("0".repeat(32))),
+        ("transfer", V::Null),
+    ] {
+        let mut request = good.clone();
+        request[field] = value;
+        let reply = dispatch(&api, &request);
+        assert!(
+            reply.map_or(true, |r| r["error"].is_string() && r["ok"].is_null()),
+            "{field}"
+        );
+    }
+    let original = api.torrents.lock().unwrap().clone();
+    let mut duplicated = original.clone();
+    duplicated.as_array_mut().unwrap().push(original[0].clone());
+    for torrents in [json!([]), duplicated] {
+        *api.torrents.lock().unwrap() = torrents;
+        assert!(dispatch(&api, &good)?["error"].is_string());
+    }
+    for down in ["transmission", "radarr", "sonarr"] {
+        let api = Library {
+            down,
+            ..Default::default()
+        };
+        let reply = dispatch(&api, &good);
+        assert!(reply.map_or(true, |r| r["error"].is_string()), "{down}");
+        assert!(api.writes.lock().unwrap().is_empty());
+    }
+    assert!(api.writes.lock().unwrap().is_empty());
+    Ok(())
+}
+
+#[test]
+fn transfer_rpc_never_widens_the_target() {
+    use beer_volcano::requests::transfer_rpc;
+    let one = json!({"ids":[MOVIE_HASH]});
+    assert_eq!(
+        transfer_rpc("torrent-stop", &one).unwrap(),
+        json!({"method":"torrent-stop","arguments":one})
+    );
+    assert!(
+        transfer_rpc(
+            "torrent-remove",
+            &json!({"ids":[MOVIE_HASH],"delete-local-data":true})
+        )
+        .is_ok()
+    );
+    // Transmission reads missing or empty ids as every torrent.
+    for arguments in [
+        json!({}),
+        json!({"ids":[]}),
+        json!({"ids":"all"}),
+        json!({"ids":[1]}),
+        json!({"ids":["recently-active"]}),
+        json!({"ids":[MOVIE_HASH, PACK_HASH]}),
+        json!({"ids":[MOVIE_HASH],"location":"/movies"}),
+    ] {
+        for method in ["torrent-stop", "torrent-start", "torrent-remove"] {
+            assert!(transfer_rpc(method, &arguments).is_err(), "{arguments}");
+        }
+    }
+    assert!(transfer_rpc("torrent-remove", &one).is_err());
+    assert!(transfer_rpc("torrent-set-location", &one).is_err());
+}
+
+#[test]
+fn progress_reports_library_availability_beside_downloads() -> Result<()> {
+    let api = Library::default();
+    let track = |item: V| -> Result<V> {
+        Ok(dispatch(&api, &json!({"action":"queue","track":item}))?["progress"].clone())
+    };
+    let movie = track(json!({"kind":"movie","id":9}))?;
+    assert_eq!(movie["status"], "Downloading");
+    assert_eq!(movie["available"], true);
+    assert!(movie.get("episodes").is_none());
+    let season = track(json!({"kind":"show","id":7,"scope":"season:2"}))?;
+    assert_eq!(season["available"], true);
+    assert_eq!(season["episodes"], 2);
+    assert_eq!(track(json!({"kind":"show","id":7}))?["episodes"], 5);
+    let empty = track(json!({"kind":"show","id":7,"scope":"season:5"}))?;
+    assert_eq!(empty["available"], false);
+    assert_eq!(empty["episodes"], 0);
+    assert_eq!(empty["status"], "Waiting for a release");
+    let missing = track(json!({"kind":"movie","id":99}))?;
+    assert_eq!(missing, json!({"status":"Not added","available":false}));
+    Ok(())
+}
+
+#[test]
+fn local_matches_exact_titles_without_remote_lookup() -> Result<()> {
+    let api = Library::default();
+    let found = dispatch(
+        &api,
+        &json!({"action":"local","term":" sample ","year":1990}),
+    )?;
+    assert_eq!(
+        found,
+        json!({"results":[{"kind":"movie","id":9,"title":"Sample","year":1990,"state":"Imported"}],"partial":false})
+    );
+    let found = dispatch(&api, &json!({"action":"local","term":"Show"}))?;
+    assert_eq!(found["results"][0]["seasons"], json!([1, 2]));
+    assert_eq!(found["results"][0]["monitored"], json!([2]));
+    assert_eq!(found["results"][0]["state"], "5 episodes imported");
+    let reads = api.reads.lock().unwrap().clone();
+    assert!(
+        reads
+            .iter()
+            .all(|r| r == "radarr movie" || r == "sonarr series")
+    );
+    let half = Library {
+        down: "sonarr",
+        ..Default::default()
+    };
+    let found = dispatch(&half, &json!({"action":"local","term":"Sample"}))?;
+    assert_eq!(found["partial"], true);
+    assert!(dispatch(&api, &json!({"action":"local","term":" "})).is_err());
+    assert!(api.writes.lock().unwrap().is_empty());
+    Ok(())
+}
