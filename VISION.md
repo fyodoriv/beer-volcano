@@ -26,7 +26,7 @@ New work must serve one of the two goals. When two tasks are equal, take the one
 
 - Provide media, subscriptions or search sources.
 - Let an agent confirm rights, type credentials or change a VPN.
-- Collect usage data. The app sends no analytics.
+- Collect usage data. Beer Volcano itself sends no analytics. The services it runs, such as Radarr, have their own settings.
 
 ## When to change course
 
