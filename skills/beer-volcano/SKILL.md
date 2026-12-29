@@ -12,9 +12,9 @@ Check the operating system first. On a Mac, use the Mac sections. On Windows 11 
 Use the trusted project folder. Resolve this file and go up three directories to find it. Confirm that the folder contains `setup`, `scripts/bv` and INSTALL.md. If the skill was copied alone, use an existing trusted checkout. Follow [INSTALL.md](../../INSTALL.md) for prerequisites.
 
 - For “Set up Beer Volcano”, run `./setup` from the project folder. Resolve any missing prerequisite using INSTALL.md. If Docker Desktop is installed but stopped, open it and retry after it is ready. Keep the folder for subsequent agent use.
-- Leave the choice of connection to the user in the Mac dialog. **Require NordVPN** is the default and requires service credentials. **Use my own network…** requires explicit confirmation, skips all VPN checks and can allow unprotected transfers. Never opt out for the user or change modes after a failed check. If the dialog is closed, open **Connection settings** while stopped. Use `scripts/bv check` after setup.
+- Start with the VPN setup. Leave the choice to the user in the Mac dialog. **Require NordVPN** is the default and requires service credentials. NordVPN is the only supported built-in provider. **Use my own network…** requires confirmation and is outside Beer Volcano’s control: no provider checks, no kill switch and possible unprotected transfers. Never opt out for the user or change modes after a failed check. If the dialog is closed, open **Connection settings** while stopped. Use `scripts/bv check` after setup.
 - After the connection dialog, ask the user to choose audio and subtitle languages on the Mac. To change them later, open **Languages** in the menu or **Change** in Downloads. For the agent command, use the app verified by `scripts/bv check`. A new install goes in `~/Applications`. Setup can also reuse a copy in `/Applications`. With the menu running, use that app’s `Contents/MacOS/BeerVolcano` with `--action languages` to show the picker. Check `audio` and `subtitles` in status for the saved codes. Leave Plex account settings unchanged.
-- For a status request or bare invocation, only run `scripts/bv check`. For development, see CONTRIBUTING.md. On a new library, help the user add the folders shown by **Media folders** in Plex. Preserve settings and shortcuts. A failed safety check can stop a running session. Report it and leave the session stopped.
+- For a status request or bare invocation, only run `scripts/bv check`. For development, see CONTRIBUTING.md. On a new library, help the user add the **Movies** and **TV Shows** folders from **Download and library folders** in Plex. Preserve settings and shortcuts. A failed safety check can stop a running session. Report it and leave the session stopped.
 
 ## Windows
 
@@ -25,6 +25,20 @@ On Windows 11 x64 follow [Windows setup](../../INSTALL.md#windows). Run `.\setup
 - **Seeding** is off by default. Stop the media apps before changing it in **Settings → Seeding**. Turning it on removes the upload ratio limit. Active downloads can still upload when seeding is off. On request, use `--action seeding` while stopped to open the confirmation. Check `seeding` in `--action status` afterward.
 - **Activity** shows total download and upload speeds. Each matched transfer shows its own rates. Time left estimates the download only, before import and the Plex scan. Never guess a missing estimate.
 - Use Plex’s full-screen control or the toolbar’s **Full screen** button. Toggle the window with **Control–Command–F** on Mac or **F11** on Windows. The browser icon opens Plex Web in your default browser.
+
+## Switching and recovery
+
+- To switch connections, the user stops the media apps, waits for **Stopped**, opens **Connection settings**, chooses and confirms. Saving never starts transfers.
+- Built-in VPN **Blocked**: leave the apps stopped. Check Docker Desktop, the internet and the service credentials. The user re-enters credentials in the dialog. Never change modes to get past a failed check.
+- Own network: Beer Volcano cannot detect a VPN drop. Tell the user to stop the media apps, reconnect the VPN and check that it covers Docker before starting.
+
+## Folders, titles and transfers
+
+- **Download and library folders** sets each folder separately while stopped. Existing files are not moved. Point Plex at the **Movies** and **TV Shows** folders.
+- **Choose where Plex opens** picks Beer Volcano (default) or the browser. **Open Plex in Beer Volcano** overrides it.
+- **Downloads** follows movie or TV titles opened in local Plex Web inside Beer Volcano only. Automatic lookups stay on this computer. **Find** searches outside before review.
+- **Watch in Plex** opens Plex results after the library scan. The user chooses the library copy, then **Play**.
+- **Pause** keeps files. **Resume** continues. **Delete download** deletes transfer files only, never the library. The manager can still search again. Leave the delete confirmation to the person.
 
 ## Everyday use
 

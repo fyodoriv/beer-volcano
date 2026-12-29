@@ -162,15 +162,15 @@ impl Mac {
         let own = state["connection"] == "self-managed";
         let (next, flag) = match state["state"].as_str() {
             Some("off") if own => (
-                "Transfers are off. Your network is self-managed. Check Docker routing before starting.",
+                "Transfers are off. You use your own network. Check that your VPN covers Docker before you start.",
                 Some("--menu-only"),
             ),
             Some("on") if own => (
-                "Media apps are running on your network. VPN protection is not checked.",
+                "Media apps are running on your own network. Beer Volcano does not check your VPN.",
                 None,
             ),
             Some("setup") => (
-                "Choose a download connection on your Mac. Require NordVPN by default. Only choose your own network if you accept unverified transfers. Then choose audio and subtitle languages. Leave transfers off.",
+                "First, choose your VPN setup on your Mac. Require NordVPN is the default. Use your own network only if you accept unchecked transfers. Then choose languages. Leave transfers off.",
                 Some("--setup"),
             ),
             Some("off") => (
