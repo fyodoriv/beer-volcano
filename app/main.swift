@@ -96,6 +96,8 @@ final class LanguagePicker:NSObject {
 
 // Application-instance state lives until the menu quits. The Docker stack owns queue data.
 final class PlexMenu: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNavigationDelegate {
+    static let seedNotification=Notification.Name("dev.fyodoriv.BeerVolcano.showSeeding")
+    @objc func seedingRequested(_ note:Notification){request("seeding")}
     let session = Session()
     let panel = NSPopover()
     var bar: NSStatusItem!
@@ -318,6 +320,7 @@ final class PlexMenu: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
         guard actions["start"] != nil else { exit(2) }
         if !testing {
             DistributedNotificationCenter.default().addObserver(self,selector:#selector(languageRequested(_:)),name:LanguagePicker.notification,object:nil)
+            DistributedNotificationCenter.default().addObserver(self,selector:#selector(seedingRequested(_:)),name:Self.seedNotification,object:nil)
             let menu=NSMenu()
             let edit=NSMenu(title:"Edit")
             edit.addItem(withTitle:"Paste",action:#selector(NSText.paste(_:)),keyEquivalent:"v")
@@ -412,6 +415,7 @@ final class PlexMenu: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
           for(const state of ["setup","off","on","partial","blocked","unavailable","error"]){
             const message="Downloads use a separate VPN. Your Mac connection stays independent.";
             const size=render({actions,state,message,macVPN:"Disconnected"});
+            if(state==="off" && !q("[data-action=seeding]")?.textContent.includes("Off"))return "seeding default";
             if(state==="on" && (q("#main button").dataset.action!=="plex" || !q("[data-action=tools]") || q("[data-action=queue]")))return "settings hierarchy";
             if(state==="on" && !q("#detail").textContent.includes("Downloads in Plex"))return "missing Plex hint";
             const media=document.querySelector('#media-vpn');
@@ -440,7 +444,7 @@ final class PlexMenu: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
           }
           for(const state of ["on","off"]){
             const height=render({actions,state,message:"Ready",connection:"self-managed",macVPN:"Disconnected"});
-            if(height>510 || q("#media-vpn").dataset.ok==="true" || q("#media-vpn").textContent!=="Not checked" || !q("#detail").textContent.includes("normal connection"))return "self-managed warning";
+            if(height>510 || q("#media-vpn").dataset.ok==="true" || q("#media-vpn").textContent!=="Not checked" || !q("#detail").textContent.includes("normal connection"))return "self-managed warning "+state+" height="+height;
           }
           return Object.keys(actions).every(k=>seen.has(k))
         })()
@@ -500,14 +504,29 @@ final class PlexMenu: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
         }
         handling=true
         if action=="setup" {setup();return}
+        var choice:Bool?
+        if action=="seeding" {
+            guard state=="off" else {handling=false;if !panel.isShown {toggle()};return}
+            panel.performClose(nil)
+            let enable = !session.seeding
+            let alert=NSAlert()
+            alert.messageText=enable ? "Seed after downloads finish?":"Stop seeding after downloads finish?"
+            alert.informativeText=enable ? "Completed files can keep uploading without a ratio limit. Only share files you have permission to distribute." : "Active downloads can still upload. This applies the next time you start the media apps."
+            alert.addButton(withTitle:"Cancel").keyEquivalent="\u{1b}"
+            alert.addButton(withTitle:enable ? "Enable seeding":"Disable seeding")
+            guard alert.runModal() == .alertSecondButtonReturn else {handling=false;toggle();return}
+            choice=enable
+            working="Saving…"
+            render()
+        }
         if ["start","stop"].contains(action) {
             working=action=="start" ? "Starting…" : "Stopping…"
             let starting=connection=="self-managed" ? "Using your network without VPN checks." : "Preparing apps and checking NordVPN. First start can take several minutes."
             message=action=="start" ? starting : "Saving the queue and closing the media apps."
             render()
         }
-        worker.async {
-            let reply=self.invoke(action)
+        worker.async { [choice] in
+            let reply=self.session.invoke(action,seedingChoice:choice)
             DispatchQueue.main.async {
                 self.handling=false
                 self.working=""
@@ -528,6 +547,7 @@ final class PlexMenu: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
                 }
                 self.syncLanguages()
                 self.render()
+                if action=="seeding" && !self.panel.isShown {self.toggle()}
                 if self.guardPending {
                     self.guardPending=false
                     self.request("guard")
@@ -554,7 +574,7 @@ final class PlexMenu: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
         if let button=bar.button {configureIcon(button)}
         guard ready else {return}
         if state != "on" || !working.isEmpty {showingTools=false}
-        let data:[String:Any]=["actions":actions,"state":state,"message":message,"busy":working,"macVPN":macVPN,"tools":showingTools,"connection":connection]
+        let data:[String:Any]=["actions":actions,"seeding":session.seeding,"state":state,"message":message,"busy":working,"macVPN":macVPN,"tools":showingTools,"connection":connection]
         guard let output=try? JSONSerialization.data(withJSONObject:data),let json=String(data:output,encoding:.utf8) else{return}
         web.evaluateJavaScript("render(\(json))"){ result,_ in
             if let h=result as? NSNumber {self.panel.contentSize=NSSize(width:356,height:h.doubleValue)}
@@ -565,10 +585,10 @@ umask(0o077)
 if CommandLine.arguments.count==3, CommandLine.arguments[1]=="--action" {
     let action=CommandLine.arguments[2], service=Session()
     guard action=="actions" || service.actions[action] != nil else {exit(2)}
-    if action=="languages" {
+    if action=="languages" || action=="seeding" {
         guard NSRunningApplication.runningApplications(withBundleIdentifier:Bundle.main.bundleIdentifier!).contains(where:{$0.processIdentifier != getpid()}) else {print("Open the menu first.");exit(2)}
-        DistributedNotificationCenter.default().postNotificationName(LanguagePicker.notification,object:nil,userInfo:nil,deliverImmediately:true)
-        print("Choose audio and subtitles in the Mac window.")
+        DistributedNotificationCenter.default().postNotificationName(action=="seeding" ? PlexMenu.seedNotification:LanguagePicker.notification,object:nil,userInfo:nil,deliverImmediately:true)
+        print(action=="seeding" ? "Use Settings while stopped to confirm seeding." : "Choose audio and subtitles in the Mac window.")
         exit(0)
     }
     if action=="setup" {

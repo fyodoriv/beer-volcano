@@ -14,6 +14,9 @@ input{min-width:0;flex:1}select{appearance:none;height:44px;width:100%;margin:6p
 .primary{background:#ffc261;color:#211703;border-color:#ffc261}article .primary{width:100%;margin-top:10px}
 article{border:1px solid var(--edge);background:var(--card);padding:12px;border-radius:14px;margin:9px 0}article strong{display:block;font-size:16px}
 #alerts{color:var(--gold);margin-top:8px}#alerts:empty{display:none}#status{color:var(--muted)}#status[data-verified=true]{color:var(--green)}#focus article{border-color:var(--gold)}#focus:empty{display:none}
+.rates{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px;font-variant-numeric:tabular-nums;color:var(--muted);margin-top:5px}
+.rates span{white-space:nowrap}
+#rates{margin:0 3px 10px}
 #queueHeader{margin-top:20px}#queue p{margin-top:8px}#count{font-variant-numeric:tabular-nums}
 progress{margin:9px 0 0;appearance:none;height:5px;width:100%}progress::-webkit-progress-bar{background:var(--edge);border-radius:5px}
 progress::-webkit-progress-value{background:var(--green);border-radius:5px}
@@ -114,6 +117,7 @@ button:disabled{cursor:default}
 <form><input type="search" id="term" maxlength="140" placeholder="Movie or TV title" autocomplete="off" required><button class="primary" id="search">Find</button></form>
 <p id="alerts" role="status"></p><section id="results" aria-label="Matches"></section>
 <div class="row" id="queueHeader"><h2>Activity <small id="count"></small></h2><button id="refresh">Refresh</button></div>
+<div id="rates" class="rates" role="group" aria-label="All transfers"></div>
 <section id="queue" aria-label="Download activity"></section></div>
 <p id="policy"><strong>Authorized media only</strong>Use sources that allow downloading and sharing. Transfers can upload to others.</p>
 </main>
@@ -156,6 +160,34 @@ function approveReview(){
  pin(tracked,{status:'Adding…'});
  send({...tracked,action:'add',rightsConfirmed:true})
 }
+function speed(bytes){
+ const units=['B/s','kB/s','MB/s','GB/s','TB/s'];
+ let i=0;
+ while(bytes>=1000&&i<units.length-1){bytes/=1000;i++}
+ return Number(bytes.toFixed(i&&bytes<10?2:1))+' '+units[i]
+}
+function showRates(box,rates){
+ box.replaceChildren();
+ if(!rates){box.textContent='Speeds unavailable';return}
+ for(const [label,value] of [['Down',rates.down],['Up',rates.up]]){
+  box.append(node('span',label+' '+speed(value)))
+ }
+}
+function waitTime(seconds){
+ if(!Number.isFinite(seconds)||seconds<0)return 'Time left unknown';
+ if(seconds<60)return 'Under 1 min left';
+ const mins=Math.ceil(seconds/60),hours=Math.floor(mins/60);
+ if(hours>=24)return Math.floor(hours/24)+' d '+(hours%24)+' hr left';
+ return [hours?hours+' hr':'',mins%60?mins%60+' min':'','left'].filter(Boolean).join(' ')
+}
+function transferDetails(card,item){
+ if(item.status==='Downloading')card.append(node('p',waitTime(item.rates?.eta),'wait'));
+ if(item.rates){
+  const rates=node('div',null,'rates');
+  showRates(rates,item.rates);
+  card.append(rates)
+ }
+}
 function pin(item,progress){
  const box=$('#focus');box.replaceChildren();
  if(!item)return;
@@ -166,6 +198,7 @@ function pin(item,progress){
  if(pct){
   const bar=node('progress');bar.max=100;bar.value=progress.percent;bar.setAttribute('aria-label',item.title+' progress');card.append(bar)
  }
+ transferDetails(card,progress);
  if(progress.status==='Imported')card.append(node('p','Open Plex after your library finishes scanning.'));
  box.append(card);
 }
@@ -197,7 +230,7 @@ function sessionState(state,working,connection='nordvpn'){
     blocked:'The connection check failed. Review Connection settings before restarting. Starting may resume saved downloads and uploads.',
     partial:'Stop the media apps and check Connection settings.',
     setup:'Select Choose connection in the Beer Volcano menu.',
-    unavailable:'Open Docker Desktop, then refresh Beer Volcano from the menu bar.'})[state]||'Check Connection settings in the Beer Volcano menu.';
+    unavailable:window.chrome?.webview?'Open Docker Desktop, then refresh Beer Volcano from the system tray.':'Open Docker Desktop, then refresh Beer Volcano from the menu bar.'})[state]||'Check Connection settings in the Beer Volcano menu.';
  const button=$('#session');
  button.dataset.action=state==='blocked'?'setup':['on','partial'].includes(state)?'stop':'start';
  $('#retry').hidden=state!=='blocked'||!!working;
@@ -210,7 +243,8 @@ function sessionState(state,working,connection='nordvpn'){
   $('#status').textContent=working||({off:'Downloads stopped',blocked:'Blocked',partial:'Check connection',setup:'Setup required',unavailable:'Docker offline'}[state]||'Check Beer Volcano');
   $('#status').dataset.verified='false';
   $('#alerts').textContent='';
-  dismiss();nextSearch=null;tracked=null;$('#queue').replaceChildren();last=null;$('#count').textContent='';
+  clearTimeout(ratesTimer);
+  dismiss();nextSearch=null;tracked=null;$('#queue').replaceChildren();last=null;$('#rates').replaceChildren();$('#count').textContent='';
   $('#results').replaceChildren();$('#focus').replaceChildren()
  }
  button.onclick=()=>{if(!button.disabled&&!pending)send({action:button.dataset.action})}
@@ -270,12 +304,30 @@ function showResults(results){
   box.append(card)
  }
 }
+// Expire the panel's measurements after two missed refreshes, including during reviews.
+let ratesTimer;
+function expireRates(){
+ clearTimeout(ratesTimer);last=null;
+ showRates($('#rates'),null);
+ for(const row of document.querySelectorAll('#queue .rates,#focus .rates'))row.remove();
+ for(const wait of document.querySelectorAll('.wait'))wait.textContent=waitTime(null)
+}
 function showQueue(data){
+ // A slow manager can hold the queue reply after Transmission has answered.
+ const age=data.measuredAt==null?0:Math.max(0,Date.now()-data.measuredAt);
+ const remaining=(window.chrome?.webview?12000:16000)-age;
+ clearTimeout(ratesTimer);
+ renderQueue(data);
+ if(remaining>0)ratesTimer=setTimeout(expireRates,remaining);
+ else expireRates()
+}
+function renderQueue(data){
  if(data.progress&&tracked){
   $('#alerts').textContent='';
   pin(tracked,data.progress)
  }
- const key=JSON.stringify(data.rows);if(last===key)return;last=key;
+ showRates($('#rates'),data.rates);
+ const key=JSON.stringify([data.count,data.rows]);if(last===key)return;last=key;
  $('#count').textContent=String(data.count);
  const box=$('#queue');box.replaceChildren();
  if(!data.rows.length)box.append(node('p','No active downloads. Find a title above to review a request.'));
@@ -288,6 +340,7 @@ function showQueue(data){
    const progress=node('progress');progress.max=100;progress.value=row.percent;
    progress.setAttribute('aria-label',row.title+' download');card.append(line,progress)
   }else card.append(line);
+  transferDetails(card,row);
   box.append(card)
  }
  if(data.count>data.rows.length)box.append(node('p','Showing '+data.rows.length+' transfers.'))
@@ -305,9 +358,12 @@ function response(action,data){
  $('#status').dataset.verified=String(verified);
  $('#status').textContent=verificationFailed?'Downloads unavailable':verified?'Download VPN verified':'VPN not checked';
  $('#next').textContent=verificationFailed?'Check the connection in Beer Volcano, then choose Refresh.':'';
- if(verificationFailed&&!data.error)data={error:'Connection check failed.'};
+ if(verificationFailed){
+  expireRates();
+  if(!data.error)data={error:'Connection check failed.'}
+ }
  if(data.error){
-  if(action==='queue'){if(tracked)pin(tracked,{status:'Status unavailable'});last=null;$('#queue').replaceChildren(node('p',data.error));$('#count').textContent=''}
+  if(action==='queue'){clearTimeout(ratesTimer);if(tracked)pin(tracked,{status:'Status unavailable'});last=null;$('#queue').replaceChildren(node('p',data.error));$('#rates').replaceChildren();$('#count').textContent=''}
   else{$('#results').replaceChildren();$('#alerts').textContent=data.error;tracked=null;$('#focus').replaceChildren()}
  }else if(action==='queue')showQueue(data);
  else if(action==='search'){

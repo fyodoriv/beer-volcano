@@ -48,7 +48,7 @@ struct Session {
                "search":("Search sources","prowlarr","/"),"plex":("Open Plex","plex","/web/")]
     var actions:[String:String] {
         links.mapValues{$0.0}.merging(["start":"Start media apps","stop":"Stop media apps","status":"Refresh",
-            "setup":"Connection settings","languages":"Languages","library":"Media folders","help":"Guide"]) {a,_ in a}
+            "setup":"Connection settings","seeding":"Seeding","languages":"Languages","library":"Media folders","help":"Guide"]) {a,_ in a}
     }
     init(home:URL = FileManager.default.homeDirectoryForCurrentUser, trial:String?=nil) {
         root=home.appendingPathComponent("Library/Application Support/Beer Volcano")
@@ -66,6 +66,42 @@ struct Session {
         let file=path(name)
         try data.write(to:file,options:.atomic)
         try files.setAttributes([.posixPermissions:0o600],ofItemAtPath:file.path)
+    }
+    // Per-user opt-in. Write only while stopped, under the session lock.
+    private let transferFile="config/transmission/settings.json"
+    private let pendingSeed="pending-seeding"
+    var seeding:Bool {
+        if let choice=try? String(contentsOf:path(pendingSeed),encoding:.utf8) {return choice=="on"}
+        guard let data=try? Data(contentsOf:path(transferFile)),
+              let settings=try? JSONSerialization.jsonObject(with:data) as? JSON else {return false}
+        let limited=(settings["ratio-limit-enabled"] ?? settings["ratio_limit_enabled"]) as? Bool
+        let ratio=(settings["ratio-limit"] ?? settings["ratio_limit"]) as? Double
+        return limited==false || (ratio ?? 0)>0
+    }
+    func saveSeeding(_ enabled:Bool)throws {
+        guard ready,try running().isEmpty else {throw Failure("Stop media apps before changing seeding.")}
+        try write(Data((enabled ? "on":"off").utf8),pendingSeed)
+    }
+    // Transmission rewrites its file on exit. Apply after offline setup and before online startup.
+    func applySeeding()throws {
+        guard files.fileExists(atPath:path(pendingSeed).path) else {return}
+        let choice=try String(contentsOf:path(pendingSeed),encoding:.utf8)
+        guard choice=="on" || choice=="off" else {throw Failure("Check seeding settings.")}
+        let name=transferFile
+        guard var settings=try JSONSerialization.jsonObject(with:Data(contentsOf:path(name))) as? JSON else {
+            throw Failure("Check transfer settings.")
+        }
+        let enabled=choice=="on"
+        var found=false
+        for prefix in ["ratio-limit","ratio_limit"] where settings[prefix] != nil {
+            let key=prefix+(prefix.contains("-") ? "-enabled":"_enabled")
+            settings[key] = !enabled
+            if !enabled {settings[prefix]=0}
+            found=true
+        }
+        guard found else {throw Failure("Check transfer limits.")}
+        try write(try JSONSerialization.data(withJSONObject:settings),name)
+        try files.removeItem(at:path(pendingSeed))
     }
     var languages:Languages {savedLanguages ?? Languages()}
     var savedLanguages:Languages? {
@@ -278,6 +314,7 @@ struct Session {
         }
         try compose(["pull","--policy","missing"],limit:900)
         try prepare()
+        try applySeeding()
         do {
             try compose(["up","-d","--wait","--wait-timeout","95","vpn"])
             try verifyConnection(mode,probe:true)
@@ -331,12 +368,12 @@ struct Session {
         if action=="start" {return result["state"]=="on" ? 0:1}
         return ["error","partial","busy","blocked"].contains(result["state"] ?? "") ? 1:0
     }
-    func invoke(_ action:String)->[String:String] {
+    func invoke(_ action:String,seedingChoice:Bool?=nil)->[String:String] {
         if action=="actions" {return actions}
         func reply(_ state:String,_ message:String)->[String:String] {
             let mode=try? connection()
             let prefs=languages
-            return ["audio":prefs.audio,"subtitles":prefs.subtitles,"state":state,"message":message,"connection":mode?.rawValue ?? "unknown",
+            return ["seeding":seeding ? "on":"off","audio":prefs.audio,"subtitles":prefs.subtitles,"state":state,"message":message,"connection":mode?.rawValue ?? "unknown",
                     "macVPN":mode == .nordVPN ? macVPN():"Not checked"]
         }
         do {
@@ -345,6 +382,10 @@ struct Session {
             guard fd>=0 else {throw Failure("Cannot access the settings folder.")}
             defer {close(fd)}
             guard flock(fd,LOCK_EX|LOCK_NB)==0 else {return reply("busy","A session change is in progress.")}
+            if action=="seeding" {
+                guard let choice=seedingChoice else {throw Failure("Choose a seeding preference in Settings.")}
+                try saveSeeding(choice)
+            }
             let (state,detail)=try perform(action)
             return reply(state,detail)
         } catch let issue as Failure {return reply("error",issue.text)}

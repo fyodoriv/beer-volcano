@@ -1,7 +1,7 @@
 use crate::Api;
 use anyhow::{Context, Result, bail, ensure};
 use serde_json::{Value as V, json};
-use std::thread;
+use std::{collections::HashMap, thread, time::SystemTime};
 
 #[derive(Clone, Copy)]
 enum Kind {
@@ -118,6 +118,39 @@ fn search(api: &impl Api, k: Kind, term: &str) -> Result<Vec<V>> {
     Ok(found)
 }
 
+// One snapshot per refresh. Include uploads after import in the totals, and
+// count a season pack only once even when Sonarr lists every episode.
+#[derive(Default)]
+struct Transfers {
+    measured_at: Option<u64>,
+    totals: V,
+    by_id: HashMap<String, V>,
+}
+fn transfers(api: &impl Api) -> Result<Transfers> {
+    let measured_at = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH)?;
+    let data = api.get("transmission", "rates")?;
+    let mut snapshot = Transfers {
+        measured_at: Some(measured_at.as_millis().try_into()?),
+        ..Transfers::default()
+    };
+    let (mut down, mut up) = (0u64, 0u64);
+    for item in rows(&data)? {
+        let id = item["hashString"]
+            .as_str()
+            .filter(|id| !id.is_empty())
+            .context("transfer")?;
+        let d = item["rateDownload"].as_u64().context("download")?;
+        let u = item["rateUpload"].as_u64().context("upload")?;
+        down = down.saturating_add(d);
+        up = up.saturating_add(u);
+        let eta = item["eta"].as_u64().filter(|_| d > 0);
+        snapshot
+            .by_id
+            .insert(id.to_ascii_lowercase(), json!({"down":d,"up":u,"eta":eta}));
+    }
+    snapshot.totals = json!({"down":down,"up":up});
+    Ok(snapshot)
+}
 fn queue(api: &impl Api, k: Kind) -> Result<(Vec<V>, u64)> {
     let data = api.get(
         k.service(),
@@ -158,7 +191,7 @@ fn queue(api: &impl Api, k: Kind) -> Result<(Vec<V>, u64)> {
             name = if k.movie() { "Movie" } else { "Series" }.into()
         }
         result.push(json!({"kind":k.name(),"id":item[k.id()],"season":r.get("seasonNumber").unwrap_or(&ep["seasonNumber"]),
- "title":name,"year":item["year"],"episode":episode,"percent":pct,"status":status}));
+ "downloadId":r["downloadId"],"title":name,"year":item["year"],"episode":episode,"percent":pct,"status":status}));
     }
     Ok((result, data["totalRecords"].as_u64().context("count")?))
 }
@@ -187,7 +220,7 @@ fn progress(api: &impl Api, item: &V, entries: &[V]) -> Result<V> {
         .min_by_key(|r| r["status"] != "Downloading")
     {
         return Ok(
-            json!({"status":active["status"],"percent":active["percent"],"episode":active["episode"]}),
+            json!({"rates":active["rates"],"status":active["status"],"percent":active["percent"],"episode":active["episode"]}),
         );
     }
     let Some(record) = existing(api, k, id)? else {
@@ -335,13 +368,29 @@ pub fn dispatch(api: &impl Api, msg: &V) -> Result<V> {
     match msg["action"].as_str() {
         Some("add") => submit(api, msg),
         Some("queue") => thread::scope(|s| {
+            let stats = s.spawn(|| transfers(api).unwrap_or_default());
             let movies = s.spawn(|| queue(api, Kind::Movie));
             let shows = queue(api, Kind::Show);
             let (mut list, a) = movies.join().unwrap()?;
             let (tv, b) = shows?;
             list.extend(tv);
             list.sort_by_key(|r| r["status"] != "Downloading");
-            let mut result = json!({"count":a+b});
+            let stats = stats.join().unwrap();
+            for row in &mut list {
+                // Keep the manager's private transfer identifier out of both web views.
+                let id = row
+                    .as_object_mut()
+                    .unwrap()
+                    .remove("downloadId")
+                    .unwrap_or_default();
+                if let Some(rates) = id
+                    .as_str()
+                    .and_then(|id| stats.by_id.get(&id.to_ascii_lowercase()))
+                {
+                    row["rates"] = rates.clone();
+                }
+            }
+            let mut result = json!({"count":a+b,"rates":stats.totals,"measuredAt":stats.measured_at});
             if let Some(item) = msg.get("track").filter(|t| !t.is_null()) {
                 result["progress"] = progress(api, item, &list)?;
             }

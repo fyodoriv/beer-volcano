@@ -14,9 +14,20 @@ struct Fake {
     show: bool,
     partial: bool,
     imported: bool,
+    rates: bool,
 }
 impl Api for Fake {
     fn call(&self, app: &str, path: &str, method: &str, data: Option<&V>) -> Result<V> {
+        if app == "transmission" {
+            if !self.rates {
+                bail!("transfer stats unavailable")
+            }
+            return Ok(json!([
+                {"hashString":"abc","rateDownload":8000000,"rateUpload":124000,"eta":121},
+                {"hashString":"def","rateDownload":0,"rateUpload":0,"eta":-2},
+                {"hashString":"seed","rateDownload":0,"rateUpload":45000,"eta":900}
+            ]));
+        }
         if let Some(v) = data {
             self.writes
                 .lock()
@@ -30,9 +41,9 @@ impl Api for Fake {
         }
         if path.starts_with("queue?") {
             return Ok(if movie {
-                json!({"records":[{"movie":{"tmdbId":9,"title":"Sample"},"status":"downloading","size":40,"sizeleft":10}],"totalRecords":1})
+                json!({"records":[{"downloadId":"ABC","movie":{"tmdbId":9,"title":"Sample"},"status":"downloading","size":40,"sizeleft":10}],"totalRecords":1})
             } else {
-                json!({"records":[{"series":{"tvdbId":7},"episode":{"episodeNumber":1,"seasonNumber":1},"status":"downloading","size":100,"sizeleft":2},{"series":{"tvdbId":7},"episode":{"episodeNumber":2,"seasonNumber":2},"status":"downloading","size":100,"sizeleft":80}],"totalRecords":2})
+                json!({"records":[{"series":{"tvdbId":7},"episode":{"episodeNumber":1,"seasonNumber":1},"status":"downloading","size":100,"sizeleft":2},{"downloadId":"DEF","series":{"tvdbId":7},"episode":{"episodeNumber":2,"seasonNumber":2},"status":"downloading","size":100,"sizeleft":80}],"totalRecords":2})
             });
         }
         if path.contains("lookup?") {
@@ -324,4 +335,27 @@ fn confirm_both_subtitle_settings_before_reporting_success() {
     ));
     assert!(beer_volcano::languages::subtitles(&api, "fr").is_err());
     assert_eq!(api.0.lock().unwrap()[0]["items"][1]["language"], "fr");
+}
+
+#[test]
+fn live_transfer_rates() -> Result<()> {
+    let api = Fake {
+        rates: true,
+        ..Default::default()
+    };
+    let request = json!({"action":"queue","track":movie()});
+    let q = dispatch(&api, &request)?;
+    assert!(q["measuredAt"].as_u64().is_some_and(|ms| ms > 0));
+    assert_eq!(q["rates"], json!({"down":8000000,"up":169000}));
+    for row in [&q["rows"][0], &q["progress"]] {
+        assert_eq!(row["rates"], json!({"down":8000000,"up":124000,"eta":121}));
+    }
+    assert!(q["rows"][1]["rates"].is_null());
+    assert_eq!(q["rows"][2]["rates"], json!({"down":0,"up":0,"eta":null}));
+    assert!(!q.to_string().contains("ABC"));
+    assert!(api.writes.lock().unwrap().is_empty());
+    let q = dispatch(&Fake::default(), &request)?;
+    assert_eq!(q["count"], 3);
+    assert!(q["rates"].is_null() && q["progress"]["rates"].is_null());
+    Ok(())
 }

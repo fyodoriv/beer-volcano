@@ -12,6 +12,13 @@ func checkConnections() throws {
     precondition(defaults == .nordVPN)
     try app.save(.selfManaged)
     let managed=try app.connection()
+    precondition(!app.seeding)
+    func checkLimit(_ off:Bool)throws {
+        let data=try Data(contentsOf:app.path("config/transmission/settings.json"))
+        let settings=try JSONSerialization.jsonObject(with:data) as! JSON
+        precondition(settings["ratio-limit-enabled"] as? Bool == off && settings["ratio-limit"] as? Int == 0 && settings["rpc-port"] as? Int == 9091)
+    }
+    try checkLimit(true)
     precondition(managed == .selfManaged)
     for name in ["secrets","post-rules.txt"] {precondition(!app.files.fileExists(atPath:app.path(name).path))}
     let live=try Data(contentsOf:app.path("compose.json"))
@@ -64,7 +71,21 @@ func checkConnections() throws {
         }
     }
     try app.write(Data(),"initialized")
+    let originalSettings=try Data(contentsOf:app.path("config/transmission/settings.json"))
+    let custom=Data(#"{"ratio_limit":1.25,"ratio_limit_enabled":true,"rpc_port":9091}"#.utf8)
+    try app.write(custom,"config/transmission/settings.json")
+    try app.applySeeding()
+    let retained=try Data(contentsOf:app.path("config/transmission/settings.json"))
+    guard app.seeding && retained==custom else {throw Failure("Custom ratio changed without consent.")}
+    try app.saveSeeding(false)
+    try app.applySeeding()
+    precondition(!app.seeding)
+    try app.write(originalSettings,"config/transmission/settings.json")
+    try app.saveSeeding(true)
+    precondition(Session(home:root.appendingPathComponent("modes")).seeding)
     let started=app.invoke("start")
+    try checkLimit(false)
+    do {try app.saveSeeding(false);preconditionFailure()} catch is Failure {}
     precondition(started["state"]=="on" && started["connection"]=="self-managed")
     precondition(app.invoke("guard")["state"]=="on")
     precondition(!calls.contains{$0.contains("nordvpn") || $0.contains("iptables") || $0.contains("Health") || $0.contains("--nc")})
@@ -72,6 +93,7 @@ func checkConnections() throws {
     isolated=false
     precondition(app.invoke("guard")["state"]=="blocked" && running.isEmpty)
     isolated=true
+    try app.saveSeeding(false)
     try app.configure(.nordVPN,user:"sample",password:"sample")
     try app.files.removeItem(at:app.path("connection"))
     calls.removeAll()
@@ -79,6 +101,8 @@ func checkConnections() throws {
     precondition(calls.contains{$0.contains("api.nordvpn.com")} && !calls.contains{$0.contains("--no-deps")})
     passed=true
     precondition(app.invoke("start")["state"]=="on")
+    try checkLimit(true)
+    print("PASS seeding defaults off, persists, applies at startup and requires stopped services")
     healthy=false
     guard app.invoke("status")["state"]=="blocked",running.isEmpty else {throw Failure("Refresh left downloads running after a failed tunnel check.")}
     healthy=true
@@ -182,8 +206,10 @@ func check() throws {
     try trial.save(user:"test-only",password:"test-only")
     print("PASS empty first run, data separation, Compose and tamper checks")
     defer {try? trial.compose(["down","-t","10"],offline:true)}
+    try trial.saveSeeding(true)
     try trial.prepare()
     try trial.prepare()
+    try trial.applySeeding()
     let live=try trial.running()
     precondition(trial.initialized && live.isEmpty)
     print("PASS isolated first-run setup, app connections, limits and shutdown")

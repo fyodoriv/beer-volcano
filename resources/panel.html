@@ -93,6 +93,7 @@ const symbols={
  plex:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M10 8.5l5.5 3.5-5.5 3.5z',
  start:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M10 8.5l5.5 3.5-5.5 3.5z',
  stop:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M9 9h6v6H9z',
+ seeding:'M12 16V3m-6 6 6-6 6 6M4 15v5h16v-5',
  setup:'M3 7h4m5 0h9M3 17h10m5 0h3M12 7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M18 17a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0',
  tools:'M3 12h.2m8.8 0h.2m8.8 0h.2',
  library:'M2.5 7a2 2 0 0 1 2-2H9l2.5 2.5h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2z M3 10.5h18',
@@ -139,17 +140,21 @@ function render(data){
  const titles={setup:"Welcome",on:"Running",off:"Stopped",blocked:"Blocked",unavailable:"Docker off",error:"Check status",partial:"Check connection",busy:"Working"};
  document.body.dataset.state=state;
  const tools=data.tools&&state==="on"&&!busy;
- const next=JSON.stringify([state,message,busy,!!tools,own]);
+ const next=JSON.stringify([state,message,busy,!!tools,own,data.seeding]);
  const height=()=>Math.ceil(q("footer").getBoundingClientRect().bottom+10);
  if(document.body.dataset.last===next)return height();
  document.body.dataset.last=next;
  q("#state").textContent=busy?"Working…":titles[state];q("#state").dataset.status=state;
- const warning=!busy&&["off","blocked"].includes(state)?" Starting may resume saved downloads and uploads.":"";
+ const warning=!busy&&["off","blocked"].includes(state)?" Starting can resume downloads and uploads.":"";
  document.body.classList.toggle("tools",!!tools);
  q(".vpn").hidden=!!tools;
  q("h1").lastChild.textContent=tools?"Advanced tools":"Settings";
- const risk=own&&!busy&&["off","on"].includes(state)?"Transfers may use your normal connection. VPN checks are off.":"";
- q("#detail").textContent=tools?"These links open separate apps. Use Downloads in Plex for permission review.":risk?risk+warning:state==="on"&&!busy?"Use Downloads in Plex to request a title and check progress.":message+warning;document.body.setAttribute("aria-busy",String(!!busy));
+ let detail=message+warning;
+ if(tools)detail="These links open separate apps. Use Downloads in Plex for permission review.";
+ else if(!busy&&state==="off")detail=own?"Downloads and uploads may resume on your normal connection. VPN checks are off.":warning.trim();
+ else if(!busy&&state==="on")detail=own?"VPN checks off. Transfers may use your normal connection.":"Open Downloads in Plex to track requests.";
+ q("#detail").textContent=detail;
+ document.body.setAttribute("aria-busy",String(!!busy));
  const previous=document.activeElement?.dataset?.action;
  for(const id of ["#main","nav","footer"])q(id).replaceChildren();
  const primary=["setup","blocked"].includes(state)?"setup":["on","partial","error"].includes(state)?"stop":"start";
@@ -165,7 +170,10 @@ function render(data){
   button("nav",busy||actions[primary],primary,disabled);
   if(state==="on")button("nav","Advanced tools","tools",!!busy);
   else button("nav",actions.setup,"setup",!!busy);
-  button("nav",actions.library,"library",!!busy)
+  button("nav",actions.library,"library",!!busy);
+  const seed=actions.seeding+" · "+(data.seeding?"On":"Off");
+  if(state==="off")button("nav",seed,"seeding",!!busy);
+  else if(!busy)q("#detail").textContent+=" "+seed+". Stop to change."
  }else{
   button("#main",busy||(state==="setup"?"Choose connection":actions[primary]),primary,disabled);
   const recovery=state==="blocked"?["start","plex","library"]:state==="error"?["plex","library","setup"]:[];

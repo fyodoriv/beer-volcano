@@ -2,7 +2,7 @@
 
 ## Current status · December 29, 2026
 
-**Beer Volcano 0.9.0 is available as a [source beta](https://github.com/fyodoriv/beer-volcano/releases/latest).** Build the app on Windows 11 x64 or an Apple silicon Mac. The code and documentation use the [Apache License 2.0](LICENSE).
+**Beer Volcano 0.9.0 is available as a [source beta](https://github.com/fyodoriv/beer-volcano/releases/latest).** Build the app on an Apple silicon Mac or Windows 11 x64. The code and documentation use the [Apache License 2.0](LICENSE).
 
 ### What works today
 
@@ -10,16 +10,19 @@
 - **Windows.** The [Windows setup](INSTALL.md#windows) installs a tray app with the same Downloads panel and Rust request checks.
 - **Connection choice.** Require NordVPN or explicitly manage routing outside Beer Volcano. The [setup guide](INSTALL.md#choose-a-connection) explains both modes.
 
-- **Setup.** [One command](INSTALL.md#or-run-this-in-terminal) checks the Mac and installs or reuses the app. Starting the media services is a separate step.
+- **Setup.** One [agent prompt](INSTALL.md#tell-your-agent) covers Mac and Windows. [One command](INSTALL.md#or-run-this-in-terminal) on each checks the computer and installs the app. Starting the media services is a separate step.
 - **Languages.** Choose audio and subtitles on first use. Change them anytime in **Languages** or beside Plex in **Downloads**. [See how language preferences work](INSTALL.md#languages).
-- **Requests.** Choose the volcano icon in the menu bar, then **Open Plex**. The **Downloads** panel opens beside Plex. Use **Shift–Command–R** to hide it or bring it back. Review one movie or season and confirm permission before sending the request. Plex pages stay unchanged. Playback starts after import and a library scan.
-- **Releases.** Each push to `main` runs source and history checks, an Apple silicon build and service image checks. When all three pass, GitHub publishes a source ZIP with a checksum and build attestation. [Verifying an update](INSTALL.md#verify-an-update) leaves the installed app alone.
+- **Requests.** Choose the volcano icon in the Mac menu bar or Windows tray, then **Open Plex**. The **Downloads** panel opens beside Plex. Use the toolbar to hide it or bring it back. Review one movie or season and confirm permission before sending the request. Plex pages stay unchanged. Playback starts after import and a library scan.
+- **Transfers.** **Activity** shows total download and upload speeds. Each matched transfer shows its own rates. The estimate covers downloading. Import and the Plex scan take extra time.
+- **Seeding** is off by default. Stop the media apps before changing it in **Settings → Seeding**. Turning it on removes the upload ratio limit. Active downloads can still upload when seeding is off.
+- **Playback controls.** Use Plex’s full-screen control or the toolbar’s **Full screen** button. Toggle the window with **Control–Command–F** on Mac or **F11** on Windows. The browser icon opens Plex Web in your default browser.
+- **Releases.** Each push to `main` runs source and history checks, Apple silicon and Windows builds, the x64 service test and service image checks. When all pass, GitHub publishes a source ZIP with a checksum and build attestation. [Verifying an update](INSTALL.md#verify-an-update) leaves the installed app alone.
 
 ### Release checks and next steps
 
-The source ZIP and locally built app must each include the same license and [notice](NOTICE.md). Verify the released archive against the published commit. The artwork and third-party software have separate terms.
+The source ZIP and locally built apps must each include the same license and [notice](NOTICE.md). Verify the released archive against the published commit. The artwork and third-party software have separate terms.
 
-**Later.** A downloadable Mac app depends on Developer ID signing and notarization. Automatic installation remains a separate decision.
+**Later.** Downloadable apps depend on signing: Developer ID and notarization for Mac, a publisher signature for Windows. Automatic installation remains a separate decision.
 
 ## Experiment history
 
@@ -335,3 +338,15 @@ Result — Rendered and inspected the 20 cinema concepts and 10 Close-up variati
 **Review** — Three judges passed the revised light and dark captures. After the first review, we strengthened the search field outline, aligned the service shortcuts and assigned the system accent to the default Save button. The review used local examples with no live accounts.
 
 **Keyboard check** — With WebKit focused, the window accepted Shift–Command–R but left Downloads open. Routing that shortcut through the Plex window restored both hide and show in the same test. Other key combinations follow the standard responder chain.
+
+## 2026-12-29 · Transfer and playback controls on Mac and Windows
+
+**Hypothesis** — One setup prompt and matching controls let people see transfer rates and wait times, choose whether to seed and use Plex full screen or in their default browser.
+
+**Measurement** — Run `heavy-run --browser bash scripts/check.sh` on Mac and `./windows/check.ps1` on Windows. Review setup and both desktops with offline fixtures.
+
+**Success** — All seven requests pass. No wrong estimates, seeding by default, lost settings or missing playback controls.
+
+**Pivot** — On one wrong estimate, show an unknown state. If either player blocks full screen, use native presentation. Hold delivery on any regression.
+
+**Anchor** — At 99edff0, [Activity](resources/Requests.html) shows percentages, the [Mac toolbar](app/PlexWindow.swift) assumes Safari and [setup](INSTALL.md) uses separate prompts.
