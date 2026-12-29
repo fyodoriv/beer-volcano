@@ -6,7 +6,7 @@ use std::{collections::BTreeSet, fs, path::Path, process::Command};
 #[test]
 fn public_inventory() -> Result<()> {
     let allowed="
-.github/workflows/ci.yml .github/dependabot.yml .gitignore AGENTS.md Agentfile.yaml CONTRIBUTING.md INSTALL.md PLAN.md README.md
+.github/workflows/ci.yml .github/dependabot.yml .gitignore AGENTS.md Agentfile.yaml CONTRIBUTING.md INSTALL.md PLAN.md README.md VISION.md
 Cargo.toml Cargo.lock app/Info.plist app/PlexWindow.swift app/Session.swift app/main.swift art/BeerVolcano.png
 commands/beer-volcano.md resources/Guide.html resources/Requests.html resources/Dockerfile resources/panel.html LICENSE NOTICE.md SECURITY.md scripts/update.sh docs/proof/metrics.json docs/screenshots/session.png docs/screenshots/review.png docs/screenshots/activity.png tests/delivery.rs src/bin/tools/update.rs
 scripts/build.sh scripts/bv scripts/check.sh scripts/core.sh scripts/doctor.sh scripts/history.sh scripts/offline.sh scripts/setup.sh
