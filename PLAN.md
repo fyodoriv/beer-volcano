@@ -266,3 +266,15 @@ Result — Rendered and inspected the 20 cinema concepts and 10 Close-up variati
 **Anchor** — The [existing notice](NOTICE.md) explains third-party terms. The [package check](src/bin/tools/package.rs) controls the files the app includes.
 
 **Initial packaging test** — An isolated build used a placeholder license that granted no rights. Both files matched in the source ZIP and the extracted app. The package check rejected a changed license. The project now uses Apache 2.0 for its code and documentation. Verify each published copy against the release commit.
+
+## 2026-12-28 · Plex for daily use, menu bar for settings
+
+**Hypothesis** — Keeping request and activity controls in Plex and the status bar icon free of text will make the next action easier to find.
+
+**Measurement** — Run `heavy-run --browser bash scripts/check.sh`. Compare isolated screenshots before and after. Exercise the running and stopped states, review and cancellation, narrow layouts, and the keyboard.
+
+**Success** — One icon and zero visible title characters in the status bar. Reach Downloads in one click from Plex. No clipped primary controls at the minimum panel width, no new transfers before confirmation and no changes to the running session.
+
+**Pivot** — Hold the build for a missing control, a permission or isolation failure, or one regression in the packaged UI tests.
+
+**Anchor** — The existing [Plex window](app/PlexWindow.swift) and [offline checks](scripts/check.sh) define the baseline.
