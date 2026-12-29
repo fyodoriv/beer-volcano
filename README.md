@@ -4,7 +4,7 @@
 
 # Beer Volcano
 
-Request a movie or TV season on Mac or Windows, then watch it in Plex. Require a separate NordVPN connection or use your own network.
+Request a movie or TV season on your Mac or Windows PC, then watch it in Plex. First choose how downloads connect: the built-in VPN or your own network.
 
 **Source beta 0.9.0** · [Mac](#install-on-your-mac) · [Windows](#install-on-windows) · [Troubleshooting](INSTALL.md#troubleshooting)
 
@@ -18,7 +18,7 @@ Clone https://github.com/fyodoriv/beer-volcano and follow its AGENTS.md to set u
 
 ## Features
 
-Choose the volcano icon in the Mac menu bar or Windows system tray, then **Open Plex**. The **Downloads** panel opens alongside Plex on first launch. Use **Downloads** in the Plex toolbar to hide or reopen the panel. On Mac, **Shift–Command–R** also works.
+Choose the volcano icon in the Mac menu bar or Windows system tray, then **Open Plex**. The icon shows a small eruption. Plex opens in Beer Volcano with the **Downloads** panel beside it. Use **Downloads** in the toolbar to hide or show the panel. On Mac, **Shift–Command–R** also works.
 
 | Check the connection | Review a request | Follow the download |
 | --- | --- | --- |
@@ -29,12 +29,17 @@ Select a screenshot to enlarge it. These examples use simulated data. The menu a
 
 Searching adds nothing. Choose **Review movie** or **Review season** to [check your selection](INSTALL.md#request-a-movie-or-season). Choose **I have permission · Request** to send it, or **Cancel** if unsure.
 
-- **Picture quality.** Beer Volcano looks for 4K first and falls back to 1080p. The default limits are 100 GiB per movie release and 20 GiB per TV release.
-- **Audio and subtitles.** Choose each language during setup. Change either from **Downloads → Change** or **Settings → Languages**, even while stopped. New titles favor your audio language, then English. [Subtitle searches](INSTALL.md#languages) include English too.
-- **Session controls.** Choose **Stop media apps** to stop transfers and keep Plex running. Closing the Plex window leaves transfers running.
-- **Transfers.** **Activity** shows total download and upload speeds. Each matched transfer shows its own rates. The estimate covers downloading. Import and the Plex scan take extra time.
+- **Follow a title.** Open a movie or show in Plex inside Beer Volcano, and **Downloads** [shows it](INSTALL.md#follow-a-title). Choose **Find** to search outside your computer.
+- **Watch in Plex.** After an import and a library scan, this opens Plex results for the title. Choose your library copy, then **Play**.
+- **Transfers.** **Pause**, **Resume** or [**Delete download**](INSTALL.md#pause-resume-or-delete). **Activity** shows download and upload speeds and, when known, time left.
+- **Folders.** [Choose your download and library folders](INSTALL.md#download-and-library-folders) separately.
+- **Where Plex opens.** [Choose Beer Volcano or your browser](INSTALL.md#watch-in-plex). The toolbar’s browser icon also opens Plex Web in your default browser.
+- **Stop.** **Stop media apps** stops transfers and keeps Plex running. Closing the Plex window leaves transfers running.
+- **Plex stays as it is.** Beer Volcano does not change Plex pages. It has no partial playback or VLC support.
+- **Picture quality.** Beer Volcano looks for 4K first, then 1080p. The default limits are 100 GiB per movie release and 20 GiB per TV release.
+- **Audio and subtitles.** Choose each language during setup. Change them in **Downloads → Change** or **Settings → Languages**, even while stopped. [See how languages work](INSTALL.md#languages).
 - **Seeding** is off by default. Stop the media apps before changing it in **Settings → Seeding**. Turning it on removes the upload ratio limit. Active downloads can still upload when seeding is off.
-- **Playback.** Watch in Plex after import and a library scan. Use Plex’s full-screen control or the toolbar’s **Full screen** button. Toggle the window with **Control–Command–F** on Mac or **F11** on Windows. The browser icon opens Plex Web in your default browser. Beer Volcano leaves Plex pages unchanged and has no partial playback or VLC integration.
+- **Full screen.** Use Plex’s control or the toolbar’s **Full screen** button. You can also press **Control–Command–F** on Mac or **F11** on Windows.
 
 ## Before you request anything
 
@@ -74,20 +79,20 @@ Setup builds and tests the app, then adds a Start menu shortcut. Before an updat
 
 ## First session
 
-**Setup never starts transfers.** Only the built-in VPN requires a NordVPN subscription.
+**Setup never starts transfers.** The built-in VPN needs a NordVPN subscription. NordVPN is the only provider it supports now.
 
-1. Open **Connection settings** from the Mac menu bar or Windows **Settings**. Select [how downloads connect](INSTALL.md#choose-a-connection), then audio and subtitle languages. Saving leaves transfers off.
-2. Open **Media folders**. Point your Plex libraries at its **Movies** and **TV Shows** folders. The **Beer Volcano** folder is in Movies on Mac and Videos on Windows.
-3. Choose **Start media apps**. The first run can take several minutes. Wait for **Running**. With NordVPN, confirm **Download apps · Protected**. With your own network, expect **Not checked**.
+1. **Choose your VPN setup first.** Open **Connection settings** and choose [how downloads connect](INSTALL.md#choose-a-connection). Then choose your languages. Saving leaves transfers off.
+2. Open **Download and library folders**. Point your Plex libraries at the **Movies** and **TV Shows** folders in your library folder.
+3. Choose **Start media apps**. The first run can take several minutes. Wait for **Running**. With the built-in VPN, check for **Download apps · Protected**. With your own network, expect **Not checked**.
 4. Open **Guide** for help. Open **Advanced tools → Search sources** to add an authorized source. Choose **Open Plex** and sign in.
 
 Keep the cloned folder for the [agent shortcuts](skills/beer-volcano/SKILL.md). On either computer, check status with `/beer-volcano` in Claude Code or `$beer-volcano` in Codex.
 
 ## Privacy and support
 
-**Require NordVPN** is the default. A failed check blocks startup or stops the five [media services](INSTALL.md#service-reference). Beer Volcano never switches to another connection on failure.
+**Require NordVPN** is the default. If a check fails, Beer Volcano blocks startup or stops the [media services](INSTALL.md#service-reference). It never switches to another connection by itself.
 
-**Use my own network** skips NordVPN credentials, the tunnel and VPN checks. You manage routing and any kill switch. Downloads and uploads may use your normal connection if your VPN drops.
+**Use my own network instead** is outside Beer Volcano’s control. It runs no provider checks and has no kill switch. If your VPN drops, downloads and uploads may use your normal connection.
 
 Docker fetches missing software over your computer’s usual connection.
 

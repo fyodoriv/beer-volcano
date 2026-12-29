@@ -6,9 +6,9 @@
 
 ### What works today
 
-- **Mac.** A monochrome volcano marks the menu bar. The native Plex toolbar keeps navigation and Downloads in one row. Settings show download protection and the Mac connection separately in NordVPN mode.
-- **Windows.** The [Windows setup](INSTALL.md#windows) installs a tray app with the same Downloads panel and Rust request checks.
-- **Connection choice.** Require NordVPN or explicitly manage routing outside Beer Volcano. The [setup guide](INSTALL.md#choose-a-connection) explains both modes.
+- **Mac.** A monochrome volcano marks the menu bar. The native Plex toolbar keeps navigation and Downloads in one row. In built-in mode, Settings show download protection and the Mac connection separately.
+- **Windows.** The [Windows setup](INSTALL.md#windows) installs a tray app with the same Downloads panel and request checks.
+- **VPN choice.** Use the built-in VPN (NordVPN only, for now) or your own network. The [setup guide](INSTALL.md#choose-a-connection) explains setup, switching and recovery.
 
 - **Setup.** One [agent prompt](INSTALL.md#tell-your-agent) covers Mac and Windows. [One command](INSTALL.md#or-run-this-in-terminal) on each checks the computer and installs the app. Starting the media services is a separate step.
 - **Languages.** Choose audio and subtitles on first use. Change them anytime in **Languages** or beside Plex in **Downloads**. [See how language preferences work](INSTALL.md#languages).
@@ -17,6 +17,26 @@
 - **Seeding** is off by default. Stop the media apps before changing it in **Settings → Seeding**. Turning it on removes the upload ratio limit. Active downloads can still upload when seeding is off.
 - **Playback controls.** Use Plex’s full-screen control or the toolbar’s **Full screen** button. Toggle the window with **Control–Command–F** on Mac or **F11** on Windows. The browser icon opens Plex Web in your default browser.
 - **Releases.** Each push to `main` runs source and history checks, Apple silicon and Windows builds, the x64 service test and service image checks. When all pass, GitHub publishes a source ZIP with a checksum and build attestation. [Verifying an update](INSTALL.md#verify-an-update) leaves the installed app alone.
+
+### In this update
+
+These ship when both desktops pass the checks in the latest experiment, **Follow a title in Plex**.
+
+- [Separate download and library folders](INSTALL.md#download-and-library-folders).
+- [A choice of where Plex opens](INSTALL.md#watch-in-plex), and **Watch in Plex** for imported titles.
+- [Downloads that follows the open Plex title](INSTALL.md#follow-a-title).
+- [Pause, Resume and Delete download](INSTALL.md#pause-resume-or-delete).
+- A menu icon with a subtle eruption.
+
+## Vision and design
+
+Anyone can go from a title to watching it, on Mac or Windows. Mac comes first. Windows is an equal, not a reduced copy.
+
+- **Mac** follows the [Apple Human Interface Guidelines](https://developer.apple.com/design/human-interface-guidelines/).
+- **Windows** follows [native Windows conventions](https://learn.microsoft.com/windows/apps/design/).
+- **VPN first.** People choose their connection before anything downloads.
+- **Plain words.** Name a provider only where people must act on it.
+- **No surprises.** Nothing starts, searches outside or deletes without a clear choice.
 
 ### Release checks and next steps
 

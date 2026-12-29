@@ -1,6 +1,8 @@
 # Contributing
 
-Start with [installation](INSTALL.md) and the [project rules](AGENTS.md). Keep changes focused. Include the behavior you checked and how to repeat it.
+Start with [installation](INSTALL.md) and the [project rules](AGENTS.md). Keep changes small. Say what you checked and how to repeat it.
+
+Mac comes first, and Windows gets the same features. Follow the [design rules](PLAN.md#vision-and-design). Use simple words.
 
 ## Verify a build
 

@@ -7,17 +7,23 @@ Report a suspected security problem through [private vulnerability reporting](ht
 See [upgrade steps](INSTALL.md#upgrading-an-existing-installation) before moving an existing installation. The optional invitation editor runs in the local guide page. It sends no messages. Anyone with the exported text file can read it. Use public details only.
 
 - On Mac, the app saves NordVPN service credentials in **unencrypted, owner-only files** under `~/Library/Application Support/Beer Volcano`. Protect that folder and its backups. Never share its contents.
-- Your media stays under `~/Movies/Beer Volcano`. No accounts, indexers, media or personal library settings ship with the source.
+- By default, your media stays under `~/Movies/Beer Volcano`. You can choose other download and library folders. No accounts, indexers, media or personal library settings ship with the source.
 - On Windows, protect `%LOCALAPPDATA%\Beer Volcano\Data` and your Videos library. The data folder contains unencrypted service credentials, local service databases and separate WebView2 profiles for Plex and app controls. Use a private account and local storage. Stop the services before quitting, signing out or updating.
 - The media service interfaces listen on loopback. Other users on the same computer may reach them. Set local logins and use a trusted computer.
 
 ## VPN scope
 
-**Require NordVPN** is the default. The app checks the gateway, firewall and provider before starting the workers. It repeats the provider check through the gateway during scheduled checks. It checks their network configuration and schedules a guard every 30 seconds while running. Any failed verification requests a stop, including a failure observed during Refresh or a Downloads request. Keep Beer Volcano running in the menu bar or tray while the services run. Confirm **Stopped** before quitting.
+**Require NordVPN** is the default. NordVPN is the only supported provider now. The app checks the gateway, firewall and provider before starting the workers. It repeats the provider check through the gateway during scheduled checks. It checks their network configuration and schedules a guard every 30 seconds while running. Any failed verification requests a stop, including a failure observed during Refresh or a Downloads request. Keep Beer Volcano running in the menu bar or tray while the services run. Confirm **Stopped** before quitting.
 
-**Self-managed network** requires explicit confirmation with all services stopped. Beer Volcano skips NordVPN authentication, provider requests and, on Mac, VPN status queries. It keeps service ports on loopback and verifies that the workers share the configured network. It cannot detect an external VPN failure or block traffic if your VPN disconnects. Previously saved NordVPN credentials remain on disk. This mode does not mount them.
+**Use my own network instead** (self-managed) is outside Beer Volcano’s control. It requires confirmation with all services stopped. Beer Volcano runs no provider checks and has no kill switch. It skips NordVPN sign-in and, on Mac, VPN status checks. It keeps service ports on loopback and verifies that the workers share the configured network. It cannot detect an external VPN failure or block traffic if your VPN disconnects. Previously saved NordVPN credentials remain on disk. This mode does not mount them.
 
 In NordVPN mode, the dedicated VPN covers the five media services. Plex and Docker image downloads use your computer’s connection. The app does not change a Mac or PC VPN. A protected network indicator says nothing about permission to download or share a file.
+
+## Plex titles and deletion
+
+In the built-in window, **Downloads** reads the visible title, year and season from your local Plex Web, once for each title. It adds no permanent script, changes no page and adds no Plex bridge. Automatic lookups use only the media managers on your computer. An outside search needs **Find**, and a request still needs your permission confirmation.
+
+**Delete download** asks you to confirm. It deletes only the transfer files. Your library stays, and the media manager can search again.
 
 ## Uploads
 
