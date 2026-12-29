@@ -226,3 +226,15 @@ Result — Rendered and inspected the 20 cinema concepts and 10 Close-up variati
 **Pivot** — Stop on one changed checksum, one unapproved request, one stale setup link or one missing release check. Never replace the installed app during release verification.
 
 **Anchor** — [Dependency update](https://github.com/fyodoriv/beer-volcano/pull/9) and [release workflow](.github/workflows/ci.yml). The updated digest type lacks direct hexadecimal formatting.
+
+## 2026-12-28 · Make reuse terms available offline
+
+**Hypothesis** — People who receive the source ZIP or build the Mac app can find the same license and notice without visiting GitHub.
+
+**Measurement** — Run `heavy-run --browser bash scripts/check.sh`. Compare `LICENSE` and `NOTICE.md` in the source archive and in the extracted app against the tracked files with `cmp`. Check the Cargo metadata and the README against the chosen terms.
+
+**Success** — Both files match in both artifacts, with zero conflicting license statements in the guide or package metadata.
+
+**Pivot** — Stop on one missing or changed file, one inconsistent declaration or one failed packaging check.
+
+**Anchor** — The [existing notice](NOTICE.md) explains third-party terms. The [package check](src/bin/tools/package.rs) controls the files the app includes.
