@@ -335,3 +335,15 @@ Result — Rendered and inspected the 20 cinema concepts and 10 Close-up variati
 **Review** — Three judges passed the revised light and dark captures. After the first review, we strengthened the search field outline, aligned the service shortcuts and assigned the system accent to the default Save button. The review used local examples with no live accounts.
 
 **Keyboard check** — With WebKit focused, the window accepted Shift–Command–R but left Downloads open. Routing that shortcut through the Plex window restored both hide and show in the same test. Other key combinations follow the standard responder chain.
+
+## 2026-12-29 · Transfer and playback controls on Mac and Windows
+
+**Hypothesis** — One setup prompt and matching controls let people see transfer rates and wait times, choose whether to seed and use Plex full screen or in their default browser.
+
+**Measurement** — Run `heavy-run --browser bash scripts/check.sh` on Mac and `./windows/check.ps1` on Windows. Review setup and both desktops with offline fixtures.
+
+**Success** — All seven requests pass. No wrong estimates, seeding by default, lost settings or missing playback controls.
+
+**Pivot** — On one wrong estimate, show an unknown state. If either player blocks full screen, use native presentation. Hold delivery on any regression.
+
+**Anchor** — At 99edff0, [Activity](resources/Requests.html) shows percentages, the [Mac toolbar](app/PlexWindow.swift) assumes Safari and [setup](INSTALL.md) uses separate prompts.
