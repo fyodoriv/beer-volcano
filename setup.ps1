@@ -53,7 +53,7 @@ dotnet restore $project --locked-mode
 if ($LASTEXITCODE) { throw 'Could not restore the locked WebView2 SDK.' }
 dotnet publish $project --no-restore -c Release -o $stage
 if ($LASTEXITCODE) { throw 'Windows build failed.' }
-foreach ($file in 'WebView2Loader.dll','BeerVolcano.exe','bv-core.exe','Dockerfile','ui\resources\Requests.html','ui\art\BeerVolcano.png','LICENSE','NOTICE.md') {
+foreach ($file in 'WebView2Loader.dll','BeerVolcano.exe','bv-core.exe','Dockerfile','ui\resources\Requests.html','ui\resources\Guide.html','ui\art\BeerVolcano.png','LICENSE','NOTICE.md') {
     if (-not (Test-Path (Join-Path $stage $file))) { throw "Missing $file" }
 }
 $proof = Join-Path $stage 'proof'
@@ -61,7 +61,34 @@ New-Item -ItemType Directory -Path $proof | Out-Null
 $test = Start-Process -WorkingDirectory $stage -FilePath (Join-Path $stage 'BeerVolcano.exe') -ArgumentList '--check-ui' -PassThru -NoNewWindow
 if (-not $test.WaitForExit(90000)) { $test.Kill(); throw 'Windows self-check timed out.' }
 if ($test.ExitCode -ne 0) { throw 'Windows self-check failed. Check Microsoft Edge WebView2 Runtime.' }
+# Match Mac setup. Keep existing skills and commands, including other installations.
+function Add-BeerVolcanoShortcuts([string]$ProfileRoot) {
+    $sourceSkill = Join-Path $PSScriptRoot 'skills\beer-volcano'
+    foreach ($agent in '.agents','.claude') {
+        $parent = Join-Path $ProfileRoot $agent
+        $skills = Join-Path $parent 'skills'
+        $linkPath = Join-Path $skills 'beer-volcano'
+        if ((Test-Path -LiteralPath $linkPath) -or (Test-Path -LiteralPath (Join-Path $parent 'commands\beer-volcano.md'))) {
+            Write-Output "Kept the existing $agent shortcut."
+            continue
+        }
+        New-Item -ItemType Directory -Path $skills -Force | Out-Null
+        New-Item -ItemType Junction -Path $linkPath -Target $sourceSkill | Out-Null
+    }
+}
 if ($CheckOnly) {
+    $fixture = Join-Path $stage 'test-profile'
+    $commands = Join-Path $fixture '.claude\commands'
+    New-Item -ItemType Directory -Path $commands -Force | Out-Null
+    Set-Content -LiteralPath (Join-Path $commands 'beer-volcano.md') -Value 'keep'
+    Add-BeerVolcanoShortcuts $fixture
+    Add-BeerVolcanoShortcuts $fixture
+    $shortcut = Join-Path $fixture '.agents\skills\beer-volcano'
+    if (-not (Test-Path -LiteralPath (Join-Path $shortcut 'SKILL.md')) -or
+        (Test-Path -LiteralPath (Join-Path $fixture '.claude\skills\beer-volcano')) -or
+        (Get-Content -LiteralPath (Join-Path $commands 'beer-volcano.md')) -ne 'keep') { throw 'Agent shortcut check failed.' }
+    [IO.Directory]::Delete($shortcut)
+    Write-Output 'PASS agent shortcut and existing command preservation'
     Move-Item -LiteralPath $proof -Destination (Join-Path $PSScriptRoot 'build\proof')
     Write-Output 'PASS staged Windows installation'
     return
@@ -84,5 +111,7 @@ $link.TargetPath = Join-Path $target 'BeerVolcano.exe'
 $link.WorkingDirectory = $target
 $link.Save()
 if (Test-Path $backup) { Remove-Item -LiteralPath $backup -Force -Recurse }
+try { Add-BeerVolcanoShortcuts $env:USERPROFILE }
+catch { Write-Warning 'Could not add all agent shortcuts. Ask your agent to use the skill in the source folder.' }
 Start-Process -FilePath $link.TargetPath
 Write-Output 'Open Beer Volcano from Start. Choose a connection and languages. Setup leaves transfers off.'

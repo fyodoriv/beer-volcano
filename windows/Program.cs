@@ -19,7 +19,7 @@ internal sealed class Desktop : Form
         ["start"]="Start media apps", ["stop"]="Stop media apps", ["status"]="Refresh",
         ["movies"]="Add a movie", ["shows"]="Add a show", ["queue"]="Transfer queue",
         ["subs"]="Subtitles", ["search"]="Search sources", ["setup"]="Connection settings",
-        ["help"]="Guide", ["settings"]="Settings"
+        ["seeding"]="Seeding", ["help"]="Guide", ["settings"]="Settings"
     };
     static readonly Dictionary<string,string> Tools = new()
     {
@@ -82,7 +82,7 @@ internal sealed class Desktop : Form
     readonly Timer guard = new(){Interval=30000}, activity = new(){Interval=6000};
     readonly SemaphoreSlim operations = new(1);
     const string RegularPlex = "http://127.0.0.1:32400/web/";
-    readonly FlowLayoutPanel toolbar = new(){Dock=DockStyle.Top,Height=54};
+    readonly FlowLayoutPanel toolbar = new(){Dock=DockStyle.Top,AutoSize=true,MinimumSize=new Size(0,54)};
     readonly Button external = new(){Height=46,Width=96,AutoSize=true,Font=new Font("Segoe UI",10.5f),
         TextImageRelation=TextImageRelation.ImageBeforeText};
     bool playerFull, windowFull;
@@ -267,11 +267,11 @@ internal sealed class Desktop : Form
     {
         var state=status.State;
         var choices=ValidChoices() ?? new();
-        var data=new {state,message=status.Message,connection=Mode,actions=Actions,platform="windows",busy,tools};
+        var data=new {state,message=status.Message,connection=Mode,actions=Actions,platform="windows",busy,tools,seeding=session.Seeding};
         await Script(menu,"render("+Json(data)+")");
         await Script(side,$"sessionState({Json(state)},{Json(busy)},{Json(Mode)});showLanguages({Json(LanguageName(choices.Audio))},{Json(LanguageName(choices.Subtitles))},{Json(languageDetail)})");
         if(test) return;
-        var snapshot=new {state,connection=Mode,audio=choices.Audio,subtitles=choices.Subtitles,pid=Environment.ProcessId};
+        var snapshot=new {state,connection=Mode,audio=choices.Audio,subtitles=choices.Subtitles,seeding=session.Seeding?"on":"off",pid=Environment.ProcessId};
         session.Snapshot(Json(snapshot));
     }
 
@@ -340,8 +340,9 @@ internal sealed class Desktop : Form
                 case "plex": settings.Hide(); Show(); WindowState=FormWindowState.Maximized; Activate(); return;
                 case "tools": tools=!tools; await Render(); return;
                 case "library": if(Directory.Exists(session.Media)) Open(session.Media); return;
-                case "help": Open("https://github.com/fyodoriv/beer-volcano/blob/main/INSTALL.md#windows"); return;
+                case "help": Open(Path.Combine(AppContext.BaseDirectory,"ui","resources","Guide.html")); return;
                 case "languages": Choose(); return;
+                case "seeding": await ChooseSeeding(); return;
                 case "guard":
                 case "status": if(busy=="") await Refresh(true); return;
                 case "setup": await Setup(); return;
@@ -380,6 +381,28 @@ internal sealed class Desktop : Form
                 MessageBox.Show(this,action=="start"?"Could not start. Check Docker Desktop and connection settings.":"Stop failed. Check Docker Desktop now.","Beer Volcano");
         }
         catch { MessageBox.Show("Check Beer Volcano settings and Docker Desktop.","Beer Volcano"); }
+    }
+
+    async Task ChooseSeeding()
+    {
+        if(dialog || busy!="") return;
+        ShowSettings();
+        if(status.State!="off") return;
+        dialog=true;
+        try
+        {
+            var enable=!session.Seeding;
+            var question=enable
+                ? "Seed after downloads finish? Completed files can keep uploading without a ratio limit. Only share files you have permission to distribute."
+                : "Stop seeding after downloads finish? Active downloads can still upload. This applies the next time you start the media apps.";
+            if(MessageBox.Show(settings,question,"Seeding",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes) return;
+            busy="Saving…";
+            await Render();
+            await operations.WaitAsync();
+            try { await Task.Run(()=>session.SaveSeeding(enable)); }
+            finally { operations.Release(); }
+        }
+        finally { dialog=false; busy=""; await Render(); }
     }
 
     async Task Setup()
@@ -456,11 +479,15 @@ internal sealed class Desktop : Form
         }
         side.Visible=true;
     }
-    static void CheckBrowser()
+    void CheckBrowser()
     {
         var found=DefaultBrowser.Find();
         var (fallback,icon)=DefaultBrowser.Show(null);
-        if(fallback!="Open in Browser" || icon==null || !DefaultBrowser.Show(found).label.StartsWith("Open in "))
+        using var fallbackIcon=icon;
+        var (sample,sampleIcon)=DefaultBrowser.Show((Application.ExecutablePath,"Test browser"));
+        using var testIcon=sampleIcon;
+        if(fallback!="Open in Browser" || sample!="Open in Test browser" || testIcon.Width!=24 ||
+            external.Image==null || external.Text!=(found is {} app ? "Open in "+app.Name : fallback))
             throw new InvalidDataException("Default browser");
     }
 
@@ -489,6 +516,7 @@ internal sealed class Desktop : Form
         await Render();
         if(await Script(menu,"!!q('[data-action=languages]') && q('#mac-row').hidden && document.body.scrollWidth<=innerWidth")!="true")
             throw new InvalidDataException("Settings");
+        if(await Script(menu,"q('[data-action=seeding]').textContent.includes('Off')")!="true") throw new InvalidDataException("Seeding default");
         await Capture(menu,"settings");
         CheckFullScreen();
         CheckBrowser();
@@ -508,6 +536,11 @@ internal sealed class Desktop : Form
         await Capture(side,"review");
         if(await Script(side,"document.querySelector('#cancel').click();!document.querySelector('#review').open")!="true")
             throw new InvalidDataException("Cancel");
+        if(await Script(side,"""
+            response('queue',{protected:true,count:1,rates:{down:8000000,up:169000},rows:[{title:'Field Notes',status:'Downloading',percent:72,rates:{down:8000000,up:124000,eta:121}}]});
+            $('#queue').innerText.includes('3 min left') && $('#queue').innerText.includes('124 kB/s') && $('#rates').innerText.includes('169 kB/s')
+            """)!="true") throw new InvalidDataException("Transfer speeds");
+        await Capture(side,"activity");
         Console.WriteLine("PASS native Windows preferences, WebView2 Downloads, permission and cancellation");
         Quit();
     }
@@ -516,7 +549,7 @@ internal sealed class Desktop : Form
 // The name and icon of the browser that Windows uses for web links.
 internal static class DefaultBrowser
 {
-    [DllImport("shlwapi.dll",CharSet=CharSet.Unicode)]
+    [DllImport("shlwapi.dll",CharSet=CharSet.Unicode,ExactSpelling=true)]
     static extern int AssocQueryStringW(int flags,int kind,string association,string? extra,StringBuilder? result,ref int length);
 
     public static (string Path,string Name)? Find()

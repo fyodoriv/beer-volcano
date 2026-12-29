@@ -14,6 +14,90 @@ struct Services {
     keys: Value,
 }
 
+impl Services {
+    fn curl(&self) -> Command {
+        #[cfg(windows)]
+        let (docker, user) = (
+            r"C:\Program Files\Docker\Docker\resources\bin\docker.exe",
+            "1000:1000".to_owned(),
+        );
+        #[cfg(not(windows))]
+        let docker = if cfg!(target_os = "macos") {
+            "/Applications/Docker.app/Contents/Resources/bin/docker"
+        } else {
+            "/usr/bin/docker"
+        };
+        #[cfg(not(windows))]
+        let user = format!("{}:{}", unsafe { libc::getuid() }, unsafe {
+            libc::getgid()
+        });
+        let mut cmd = Command::new(docker);
+        cmd.args([
+            "exec",
+            "-i",
+            "--user",
+            &user,
+            &self.container,
+            "curl",
+            "-q",
+            "--silent",
+            "--noproxy",
+            "*",
+            "--max-time",
+            "12",
+            "--globoff",
+        ]);
+        cmd
+    }
+
+    // Read only the four fields needed by Activity. The RPC challenge lives
+    // for this refresh only and travels on stdin like the manager headers.
+    fn rates(&self) -> Result<Value> {
+        let url = "http://127.0.0.1:9091/transmission/rpc";
+        let challenge = pipe(
+            self.curl().args([
+                "--output",
+                "/dev/null",
+                "--write-out",
+                "%header{x-transmission-session-id}",
+                "--url",
+                url,
+            ]),
+            b"",
+            16,
+        )?;
+        ensure!(
+            !challenge.is_empty() && challenge.iter().all(u8::is_ascii_alphanumeric),
+            "RPC challenge"
+        );
+        let session = std::str::from_utf8(&challenge)?;
+        let body = json!({"method":"torrent-get","arguments":{"fields":["hashString","rateDownload","rateUpload","eta"]}});
+        let input = format!(
+            "header = \"X-Transmission-Session-Id: {session}\"\ndata-raw = {}\n",
+            serde_json::to_string(&body.to_string())?
+        );
+        let bytes = pipe(
+            self.curl().args([
+                "--fail",
+                "--header",
+                "Content-Type: application/json",
+                "--config",
+                "-",
+                "--url",
+                url,
+            ]),
+            input.as_bytes(),
+            16,
+        )?;
+        let mut result: Value = serde_json::from_slice(&bytes)?;
+        ensure!(
+            result["result"] == "success" && result["arguments"]["torrents"].is_array(),
+            "rates"
+        );
+        Ok(result["arguments"]["torrents"].take())
+    }
+}
+
 impl Api for Services {
     fn call(
         &self,
@@ -22,6 +106,9 @@ impl Api for Services {
         method: &str,
         data: Option<&Value>,
     ) -> Result<Value> {
+        if service == "transmission" && route == "rates" && method == "GET" {
+            return self.rates();
+        }
         let (port, version, kind) = match service {
             "radarr" => (7878, 3, "movie"),
             "sonarr" => (8989, 3, "show"),
@@ -80,42 +167,14 @@ impl Api for Services {
                 serde_json::to_string(&body.to_string())?
             ));
         }
-        #[cfg(windows)]
-        let (docker, user) = (
-            r"C:\Program Files\Docker\Docker\resources\bin\docker.exe",
-            "1000:1000".to_owned(),
-        );
-        #[cfg(not(windows))]
-        let docker = if cfg!(target_os = "macos") {
-            "/Applications/Docker.app/Contents/Resources/bin/docker"
-        } else {
-            "/usr/bin/docker"
-        };
-        #[cfg(not(windows))]
-        let user = format!("{}:{}", unsafe { libc::getuid() }, unsafe {
-            libc::getgid()
-        });
         let url = if form {
             format!("http://127.0.0.1:{port}/api/{route}")
         } else {
             format!("http://127.0.0.1:{port}/api/v{version}/{route}")
         };
         let result = pipe(
-            Command::new(docker).args([
-                "exec",
-                "-i",
-                "--user",
-                &user,
-                &self.container,
-                "curl",
-                "-q",
-                "--silent",
+            self.curl().args([
                 "--fail",
-                "--noproxy",
-                "*",
-                "--max-time",
-                "12",
-                "--globoff",
                 "--request",
                 method,
                 "--header",
@@ -200,6 +259,12 @@ fn run() -> Result<()> {
             // A fresh offline project has no real titles. Exercise the same queue transport as the app.
             let queue = requests::dispatch(&api, &json!({"action":"queue"}))?;
             ensure!(queue["rows"].is_array(), "queue");
+            if project.starts_with("beervolcanotest") {
+                ensure!(
+                    queue["rates"]["up"].is_u64() && queue["rates"]["down"].is_u64(),
+                    "offline transfer stats"
+                );
+            }
         }
         "desktop-request" => {
             api.config = Some(PathBuf::from(args.next().context("config")?));

@@ -13,9 +13,9 @@
 - **Setup.** One [agent prompt](INSTALL.md#tell-your-agent) covers Mac and Windows. [One command](INSTALL.md#or-run-this-in-terminal) on each checks the computer and installs the app. Starting the media services is a separate step.
 - **Languages.** Choose audio and subtitles on first use. Change them anytime in **Languages** or beside Plex in **Downloads**. [See how language preferences work](INSTALL.md#languages).
 - **Requests.** Choose the volcano icon in the Mac menu bar or Windows tray, then **Open Plex**. The **Downloads** panel opens beside Plex. Use the toolbar to hide it or bring it back. Review one movie or season and confirm permission before sending the request. Plex pages stay unchanged. Playback starts after import and a library scan.
-- **Transfers.** **Activity** shows download and upload speed, plus time left. An estimate appears only when it is known.
-- **Seeding.** **Seeding** is off by default. Stop the media apps before changing it in **Settings → Seeding**. Turning it on removes the upload ratio limit. Active downloads can still upload when seeding is off.
-- **Playback controls.** Watch full screen in Plex, or choose **Open in Browser** for Plex Web in your default browser.
+- **Transfers.** **Activity** shows total download and upload speeds. Each matched transfer shows its own rates. The estimate covers downloading. Import and the Plex scan take extra time.
+- **Seeding** is off by default. Stop the media apps before changing it in **Settings → Seeding**. Turning it on removes the upload ratio limit. Active downloads can still upload when seeding is off.
+- **Playback controls.** Use Plex’s full-screen control or the toolbar’s **Full screen** button. Toggle the window with **Control–Command–F** on Mac or **F11** on Windows. The browser icon opens Plex Web in your default browser.
 - **Releases.** Each push to `main` runs source and history checks, Apple silicon and Windows builds, the x64 service test and service image checks. When all pass, GitHub publishes a source ZIP with a checksum and build attestation. [Verifying an update](INSTALL.md#verify-an-update) leaves the installed app alone.
 
 ### Release checks and next steps

@@ -187,7 +187,11 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
             delegate?.windowWillExitFullScreen?(note)
             guard panelWidth.constant==(open ? 346:0) else {print("FAIL sidebar not restored");exit(4)}
         }
-        setPanel(true)
+        setPanel(false)
+        delegate?.windowWillEnterFullScreen?(note)
+        toggleSide()
+        delegate?.windowWillExitFullScreen?(note)
+        guard panelWidth.constant==346 else {print("FAIL lost Downloads change in full screen");exit(4)}
         print("PASS Plex player and native full screen, sidebar hidden and restored")
     }
     private func checkBrowserItem(_ toolbar:NSToolbar) {
@@ -235,7 +239,10 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
     @objc func backPage(){browser.goBack()}
     @objc func forwardPage(){browser.goForward()}
     @objc func reloadPage(){browser.reload()}
-    @objc func toggleSide(){setPanel(panelWidth.constant==0)}
+    @objc func toggleSide(){
+        setPanel(panelWidth.constant==0)
+        panelBeforeFullScreen=panelWidth.constant>0
+    }
     func setPanel(_ open:Bool) {
         panelWidth.constant=open ? 346:0
         downloads.image=NSImage(systemSymbolName:open ? "sidebar.right" : "arrow.down.circle",accessibilityDescription:nil)?
@@ -424,12 +431,14 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
           if(!$('#review').open||pending)return 'synthetic confirmation';
           approveReview();approveReview();
           response('add',{protected:true,notice:'Searching'});
-          response('queue',{protected:true,count:1,rows:[{title:'Sample',status:'Downloading',percent:43}]});
+          response('queue',{protected:true,count:1,rates:{down:8000000,up:169000},rows:[{title:'Sample',status:'Downloading',percent:43,rates:{down:8000000,up:124000,eta:121}}]});
+          if(!$('#queue').innerText.includes('3 min left') || !$('#queue').innerText.includes('124 kB/s') || !$('#rates').innerText.includes('169 kB/s'))return 'transfer speeds';
+          if($('#queue').scrollWidth>$('#queue').clientWidth)return 'activity overflow';
           if(document.querySelector('progress').value!==43||document.body.scrollWidth>346)return 'width '+document.body.scrollWidth;
           response('queue',{error:'Offline'});
           sessionState('on','');
           if(!document.querySelector('#search').disabled||document.querySelector('#refresh').disabled)return 'failed verification controls';
-          if(document.querySelector('progress'))return 'offline progress still visible';
+          if(document.querySelector('progress')||$('#rates').textContent)return 'offline progress still visible';
           // WebKit can include a paragraph break before the policy footer.
           const offline=$('#queue > p');
           if(!offline?.getClientRects().length)return 'offline message hidden';
@@ -447,7 +456,7 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
           document.querySelector('#results button').click();approveReview();
           response('add',{protected:true,notice:'Searching'});
           response('queue',{protected:true,rows:[],count:0,progress:{status:'Downloading',percent:64}});
-          if(document.querySelector('#focus progress')?.value!==64)return 'pinned progress';
+          if(document.querySelector('#focus progress')?.value!==64||!$('#focus').textContent.includes('Time left unknown'))return 'pinned progress';
           response('queue',{protected:true,rows:[],count:0,progress:{status:'Imported'}});
           return !document.querySelector('#alerts').textContent && document.querySelector('#focus').textContent.includes('Imported') && !document.querySelector('#focus progress');
         })()

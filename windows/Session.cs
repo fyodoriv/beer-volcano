@@ -160,6 +160,50 @@ internal sealed class Session
         finally { File.Delete(temp); }
     }
 
+    // Per-user opt-in. The tray holds its operations lock during changes.
+    const string TransferFile="config/transmission/settings.json", PendingSeed="pending-seeding";
+    internal bool Seeding
+    {
+        get
+        {
+            try
+            {
+                if(File.Exists(At(PendingSeed))) return File.ReadAllText(At(PendingSeed))=="on";
+                if(!File.Exists(At(TransferFile))) return false;
+                var settings=JsonNode.Parse(File.ReadAllText(At(TransferFile)))!.AsObject();
+                return (bool?)(settings["ratio-limit-enabled"] ?? settings["ratio_limit_enabled"])==false ||
+                       (double?)(settings["ratio-limit"] ?? settings["ratio_limit"])>0;
+            }
+            catch {return false;}
+        }
+    }
+    internal void SaveSeeding(bool enabled)
+    {
+        Require(Ready && Running().Count==0);
+        Save(PendingSeed,enabled?"on":"off");
+    }
+    // Apply to the stopped service after first-run setup, before going online.
+    internal void ApplySeeding()
+    {
+        if(!File.Exists(At(PendingSeed))) return;
+        var choice=File.ReadAllText(At(PendingSeed));
+        Require(choice is "on" or "off");
+        const string file=TransferFile;
+        var settings=JsonNode.Parse(File.ReadAllText(At(file)))!.AsObject();
+        var enabled=choice=="on";
+        var found=false;
+        foreach(var prefix in new[]{"ratio-limit","ratio_limit"})
+        {
+            if(!settings.ContainsKey(prefix)) continue;
+            settings[prefix+(prefix.Contains('-')?"-enabled":"_enabled")]=!enabled;
+            if(!enabled) settings[prefix]=0;
+            found=true;
+        }
+        Require(found);
+        Save(file,settings.ToJsonString());
+        File.Delete(At(PendingSeed));
+    }
+
     internal Preferences Choices => File.Exists(At("languages.json"))
         ? JsonSerializer.Deserialize<Preferences>(File.ReadAllText(At("languages.json"))) ?? throw new InvalidDataException()
         : new();
@@ -275,6 +319,7 @@ internal sealed class Session
         Validate(mode);
         Compose(false,"pull","--policy","missing");
         Prepare();
+        ApplySeeding();
         try
         {
             Validate(mode);

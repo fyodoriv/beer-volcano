@@ -1,6 +1,6 @@
 # Install or update Beer Volcano
 
-This guide covers **Beer Volcano 0.9.0**. Open **Downloads** in the app window to review requests. The volcano sits in the Mac menu bar or Windows system tray. The Plex toolbar has Back, Forward, Reload, **Open in Browser** and **Downloads**. Watch full screen in Plex, or choose **Open in Browser** for Plex Web in your default browser. Check the version in [app/Info.plist](app/Info.plist) if your controls look different.
+This guide covers **Beer Volcano 0.9.0**. Open **Downloads** in the app window to review requests. The volcano sits in the Mac menu bar or Windows system tray. The Plex toolbar has Back, Forward, Reload, a browser icon, **Full screen** and **Downloads**. Use Plex’s full-screen control or the toolbar’s **Full screen** button. Toggle the window with **Control–Command–F** on Mac or **F11** on Windows. The browser icon opens Plex Web in your default browser. Check the version in [app/Info.plist](app/Info.plist) if your controls look different.
 
 [Mac](#build-from-source) · [Windows](#windows) · [First session](#first-session) · [Languages](#languages) · [Troubleshooting](#troubleshooting) · [Updates](#updates)
 
@@ -40,7 +40,7 @@ git clone https://github.com/fyodoriv/beer-volcano.git; if ($?) { Set-Location b
 
 If setup stops, fix the reported problem and run it again inside the existing folder.
 
-On Mac, use `/beer-volcano` in Claude Code or `$beer-volcano` in Codex to check status. On Windows, ask your agent to check Beer Volcano from the cloned folder. The [first session](#first-session) shows the selected connection and whether Beer Volcano checks it.
+On either computer, use `/beer-volcano` in Claude Code or `$beer-volcano` in Codex to check status. The [first session](#first-session) shows the selected connection and whether Beer Volcano checks it.
 
 ## Build from source
 
@@ -98,7 +98,7 @@ Your choice persists across launches. Switching modes keeps the queue and media.
 
 Choose **Start media apps**. The first run can take several minutes while Docker fetches software. Wait for **Running**. For NordVPN, confirm **Download apps · Protected**. For your own network, **Not checked** means Beer Volcano cannot confirm VPN protection.
 
-On Mac, **This Mac · Disconnected** can be normal. It describes the separate Mac VPN. See the [example menu](docs/screenshots/session.png).
+On Mac, **This Mac · Disconnected** can be normal. It describes the separate Mac VPN. Windows shows only the download connection. See the [example menu](docs/screenshots/session.png).
 
 On first use, set local logins in the media managers when prompted. Open **Advanced tools → Search sources** and configure only sources that permit automated access and sharing. There are no bundled sources.
 
@@ -107,17 +107,17 @@ On first use, set local logins in the media managers when prompted. Open **Advan
 1. In the Plex window, use **Downloads**. If the panel is closed, choose **Downloads** in the toolbar. On Mac, **Shift–Command–R** also works. Type a title and choose **Find**.
 2. Check the year. For TV, choose one season. Select **Review movie** or **Review season**.
 3. Read the [permission prompt](docs/screenshots/review.png). Choose **Cancel** if unsure. Otherwise choose **I have permission · Request**.
-4. Watch [Activity](docs/screenshots/activity.png). **Activity** shows download and upload speed, plus time left. An estimate appears only when it is known. The panel refreshes while open. Once the manager imports the file, give Plex time to scan the library.
+4. Watch [Activity](docs/screenshots/activity.png). **Activity** shows total download and upload speeds. Each matched transfer shows its own rates. The estimate covers downloading. Import and the Plex scan take extra time. The panel refreshes while open. Once the manager imports the file, give Plex time to scan the library.
 
 To end the session, choose **Stop media apps**. Wait for **Stopped** before choosing **Quit menu**. Closing the Plex window leaves transfers running.
 
 ### Seeding
 
-**Seeding** is off by default. Stop the media apps before changing it in **Settings → Seeding**. Turning it on removes the upload ratio limit. Active downloads can still upload when seeding is off.
+**Seeding** is off by default. Stop the media apps before changing it in **Settings → Seeding**. Turning it on removes the upload ratio limit. Active downloads can still upload when seeding is off. A custom Transmission ratio stays in effect until you change this setting. Individual transfer overrides can differ.
 
 ### Watch in Plex
 
-Watch full screen in Plex, or choose **Open in Browser** for Plex Web in your default browser.
+Use Plex’s full-screen control or the toolbar’s **Full screen** button. Toggle the window with **Control–Command–F** on Mac or **F11** on Windows. The browser icon opens Plex Web in your default browser.
 
 ### If downloads are unavailable
 
@@ -210,7 +210,7 @@ Extract the archive only if both checks pass. Continue with [Build from source](
 
 ### Verify an update
 
-Use **Watch → Custom → Releases** on GitHub for notifications. On Windows, repeat [the download check](#verify-your-first-download). On Mac, from a trusted copy of this repository, use Rust, Cargo and a current [GitHub CLI](https://cli.github.com/) signed in to GitHub.
+Use **Watch → Custom → Releases** on GitHub for notifications. On Mac, from a trusted copy of this repository, use Rust, Cargo and a current [GitHub CLI](https://cli.github.com/) signed in to GitHub.
 
 ~~~sh
 bash scripts/update.sh
@@ -218,10 +218,10 @@ bash scripts/update.sh
 
 The command checks the latest immutable release, the archive's GitHub provenance, its commit on the main workflow and its SHA-256 checksum. It extracts verified source into a new folder in Downloads. It never executes the download or changes your installed app. If verification fails, keep your current copy and check [security guidance](SECURITY.md).
 
-Review the changes and follow [Upgrading an existing installation](#upgrading-an-existing-installation). The attached source ZIP is the verified asset. GitHub also generates separate, generic source archives.
+On Windows, repeat [the download check](#verify-your-first-download). Review the changes and follow the [Mac](#upgrading-an-existing-installation) or [Windows](#windows) upgrade steps. The attached source ZIP is the verified asset. GitHub also generates separate, generic source archives.
 
 ## Agent troubleshooting
 
-On Mac, if a shortcut already exists, the helper keeps it. Review the [skill](skills/beer-volcano/SKILL.md) alongside that copy before deciding which to use. Run `scripts/bv check` for status. To open Plex without starting transfers, use `scripts/bv open`. These steps also work without agentbrew. On Windows, run `& "$env:LOCALAPPDATA\Beer Volcano\App\BeerVolcano.exe" --action status` for recent tray status.
+Both installers keep existing shortcuts. Keep the source folder in place and start a new agent session if the shortcut is missing. Review the [skill](skills/beer-volcano/SKILL.md) alongside that copy before deciding which to use. On Mac, run `scripts/bv check` for status. To open Plex without starting transfers, use `scripts/bv open`. These steps also work without agentbrew. On Windows, run `& "$env:LOCALAPPDATA\Beer Volcano\App\BeerVolcano.exe" --action status` for recent tray status.
 
 The helper and skill files have automated checks. The interactive agent hosts still need a manual check after installation. See [Contributing](CONTRIBUTING.md) to report a problem.

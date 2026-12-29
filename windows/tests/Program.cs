@@ -49,6 +49,27 @@ try
     Check(session.Check(true).State=="setup" && session.Mode==Session.Nord,"safe defaults");
     Refuses(()=>session.Configure(Session.Own,"","",false),"explicit consent");
     session.Configure(Session.Nord,"test-only","test-only",false);
+    Check(!session.Seeding,"seeding default");
+    var transferPath=session.At("config/transmission/settings.json");
+    var defaults=File.ReadAllText(transferPath);
+    const string custom="""{"ratio_limit":1.25,"ratio_limit_enabled":true,"rpc_port":9091}""";
+    File.WriteAllText(transferPath,custom);
+    session.ApplySeeding();
+    Check(session.Seeding && File.ReadAllText(transferPath)==custom,"custom ratio");
+    session.SaveSeeding(false);
+    session.ApplySeeding();
+    Check(!session.Seeding,"disable custom ratio");
+    File.WriteAllText(transferPath,defaults);
+    session.SaveSeeding(true);
+    Check(new Session(root,media,project).Seeding,"saved seeding");
+    void Limit(bool off)
+    {
+        var value=JsonNode.Parse(File.ReadAllText(session.At("config/transmission/settings.json")))!;
+        Check((bool)value["ratio-limit-enabled"]! == off && (double)value["ratio-limit"]! == 0 && (int)value["rpc-port"]! == 9091,"seeding limit");
+    }
+    session.ApplySeeding();
+    Limit(false);
+    session.SaveSeeding(false);
     session.Choose(new("fr","uk"));
     Check(new Session(root,media,project).Choices==new Preferences("fr","uk"),"saved languages");
     Check(!calls.Contains("compose") && session.Check(true).State=="off","setup cannot start downloads");
@@ -71,6 +92,8 @@ try
     }
     fault="";
     session.Start();
+    Limit(true);
+    Refuses(()=>session.SaveSeeding(true),"cannot edit active seeding");
     Directory.CreateDirectory(session.At("status.json"));
     session.Snapshot("{}");
     Check(session.Check(true).State=="on","verified start");
@@ -91,7 +114,9 @@ try
         var testRoot = Path.Combine(root,"offline");
         var real = new Session(testRoot,media,project+"offline",uid);
         real.Configure(Session.Nord,"test-only","test-only",false);
+        real.SaveSeeding(true);
         real.Prepare();
+        real.ApplySeeding();
         Check(File.Exists(real.At("initialized")) && real.Check(false).State=="off","service setup");
         Console.WriteLine("PASS Windows controller and Rust core with isolated Linux services");
     }

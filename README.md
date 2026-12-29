@@ -8,25 +8,33 @@ Request a movie or TV season on Mac or Windows, then watch it in Plex. Require a
 
 **Source beta 0.9.0** · [Mac](#install-on-your-mac) · [Windows](#install-on-windows) · [Troubleshooting](INSTALL.md#troubleshooting)
 
+## Tell your agent
+
+Paste this into Claude Code or Codex on your Mac or Windows PC. It is the same for both.
+
+```text
+Clone https://github.com/fyodoriv/beer-volcano and follow its AGENTS.md to set up Beer Volcano on this computer.
+```
+
 ## Features
 
-Choose the volcano icon in the Mac menu bar or Windows system tray, then **Open Plex**. The **Downloads** panel opens alongside Plex on first launch. On Mac, look for a monochrome volcano with a play symbol. Use **Downloads** in the Plex toolbar or press **Shift–Command–R** to hide or reopen the panel.
+Choose the volcano icon in the Mac menu bar or Windows system tray, then **Open Plex**. The **Downloads** panel opens alongside Plex on first launch. Use **Downloads** in the Plex toolbar to hide or reopen the panel. On Mac, **Shift–Command–R** also works.
 
 | Check the connection | Review a request | Follow the download |
 | --- | --- | --- |
 | [![Menu showing protected downloads with the Mac VPN disconnected](docs/screenshots/session.png)](docs/screenshots/session.png) | [![Permission review for season two of Field Notes](docs/screenshots/review.png)](docs/screenshots/review.png) | [![Activity showing an episode at 72 percent](docs/screenshots/activity.png)](docs/screenshots/activity.png) |
-| Check **Download apps** in the menu bar. | Enter a title and choose **Find**. Check the year and select one movie or season. | **Activity** refreshes every eight seconds while the panel is open. |
+| Check **Download apps** in Settings. | Enter a title and choose **Find**. Check the year and select one movie or season. | **Activity** refreshes every few seconds while the panel is open. |
 
-Select a screenshot to enlarge it. These examples use simulated data from the previous layout. Service links now appear under **Advanced tools**.
+Select a screenshot to enlarge it. These examples use simulated data. The menu and permission review show the previous layout. Service links now appear under **Advanced tools**.
 
 Searching adds nothing. Choose **Review movie** or **Review season** to [check your selection](INSTALL.md#request-a-movie-or-season). Choose **I have permission · Request** to send it, or **Cancel** if unsure.
 
 - **Picture quality.** Beer Volcano looks for 4K first and falls back to 1080p. The default limits are 100 GiB per movie release and 20 GiB per TV release.
-- **Audio and subtitles.** Choose each language during setup. Change either from **Downloads → Change** or the menu bar’s **Languages** button, even while stopped. New titles favor your audio language, then English. [Subtitle searches](INSTALL.md#languages) include English too.
+- **Audio and subtitles.** Choose each language during setup. Change either from **Downloads → Change** or **Settings → Languages**, even while stopped. New titles favor your audio language, then English. [Subtitle searches](INSTALL.md#languages) include English too.
 - **Session controls.** Choose **Stop media apps** to stop transfers and keep Plex running. Closing the Plex window leaves transfers running.
-- **Transfers.** **Activity** shows download and upload speed, plus time left. An estimate appears only when it is known.
-- **Seeding.** **Seeding** is off by default. Stop the media apps before changing it in **Settings → Seeding**. Turning it on removes the upload ratio limit. Active downloads can still upload when seeding is off.
-- **Playback.** Watch in Plex after import and a library scan. Watch full screen in Plex, or choose **Open in Browser** for Plex Web in your default browser. Beer Volcano leaves Plex pages unchanged and has no partial playback or VLC integration.
+- **Transfers.** **Activity** shows total download and upload speeds. Each matched transfer shows its own rates. The estimate covers downloading. Import and the Plex scan take extra time.
+- **Seeding** is off by default. Stop the media apps before changing it in **Settings → Seeding**. Turning it on removes the upload ratio limit. Active downloads can still upload when seeding is off.
+- **Playback.** Watch in Plex after import and a library scan. Use Plex’s full-screen control or the toolbar’s **Full screen** button. Toggle the window with **Control–Command–F** on Mac or **F11** on Windows. The browser icon opens Plex Web in your default browser. Beer Volcano leaves Plex pages unchanged and has no partial playback or VLC integration.
 
 ## Before you request anything
 
@@ -38,15 +46,7 @@ Only request media you have permission to download and share. The app provides n
 
 ## Set up
 
-### Tell your agent
-
-Paste this into Claude Code or Codex on your Mac or Windows PC. It is the same for both.
-
-```text
-Clone https://github.com/fyodoriv/beer-volcano and follow its AGENTS.md to set up Beer Volcano on this computer.
-```
-
-## Install on your Mac
+### Install on your Mac
 
 You need an Apple silicon Mac with macOS 13 or later. Install Plex Media Server on this Mac and start Docker Desktop. Building from source requires Xcode Command Line Tools, Rust and Cargo.
 
@@ -60,7 +60,7 @@ git clone https://github.com/fyodoriv/beer-volcano.git && cd beer-volcano && ./s
 
 Setup [checks your Mac](scripts/doctor.sh). It installs the app in `~/Applications` or reuses a compatible copy. A failed safety check can stop a running session. If a check fails, fix the issue and rerun `./setup` in the cloned folder.
 
-## Install on Windows
+### Install on Windows
 
 You need a Windows 11 x64 PC with Docker Desktop in Linux mode and Plex Media Server. Check the [Windows requirements](INSTALL.md#windows), including the build tools.
 
@@ -81,7 +81,7 @@ Setup builds and tests the app, then adds a Start menu shortcut. Before an updat
 3. Choose **Start media apps**. The first run can take several minutes. Wait for **Running**. With NordVPN, confirm **Download apps · Protected**. With your own network, expect **Not checked**.
 4. Open **Guide** for help. Open **Advanced tools → Search sources** to add an authorized source. Choose **Open Plex** and sign in.
 
-Keep the cloned folder for the [agent shortcuts](skills/beer-volcano/SKILL.md). On Mac, check status with `/beer-volcano` in Claude Code or `$beer-volcano` in Codex. On Windows, ask your agent to check Beer Volcano from that folder.
+Keep the cloned folder for the [agent shortcuts](skills/beer-volcano/SKILL.md). On either computer, check status with `/beer-volcano` in Claude Code or `$beer-volcano` in Codex.
 
 ## Privacy and support
 
