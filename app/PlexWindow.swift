@@ -2,7 +2,7 @@ import Cocoa
 import WebKit
 
 // WebKit can consume key equivalents before the toolbar sees them.
-// Reserve only the Downloads shortcut in the window that owns the sidebar.
+// Reserve the Downloads and full screen shortcuts in the window that owns the sidebar.
 private final class PlexHostWindow:NSWindow {
     override func performKeyEquivalent(with event:NSEvent)->Bool {
         let flags=event.modifierFlags.intersection([.command,.shift,.control,.option,.function])
@@ -10,6 +10,11 @@ private final class PlexHostWindow:NSWindow {
            event.charactersIgnoringModifiers?.lowercased()=="r",
            let controller=delegate as? PlexWindow, controller.panelWidth != nil {
             if !event.isARepeat {controller.toggleSide()}
+            return true
+        }
+        if event.type == .keyDown, flags == [.command,.control],
+           event.charactersIgnoringModifiers?.lowercased()=="f" {
+            if !event.isARepeat {toggleFullScreen(nil)}
             return true
         }
         return super.performKeyEquivalent(with:event)
@@ -26,10 +31,13 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
     lazy var browser:WKWebView = {
         let config=WKWebViewConfiguration()
         if testing || CommandLine.arguments.contains("--check-plex") {config.websiteDataStore = .nonPersistent()}
+        // Lets the Plex player's own full screen button work.
+        config.preferences.isElementFullscreenEnabled=true
         return WKWebView(frame:.zero,configuration:config)
     }()
     lazy var side=WKWebView(frame:.zero)
     var panelWidth:NSLayoutConstraint!
+    private var panelBeforeFullScreen=false
     private lazy var downloads = NSButton(title:"Downloads",target:self,action:#selector(toggleSide))
     var loaded=false
     var poll:Timer?
@@ -60,6 +68,7 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
     }
     func show() {
         if window==nil {makeWindow()}
+        updateBrowserItem()
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps:true)
         if browser.url==nil {browser.load(URLRequest(url:URL(string:"http://127.0.0.1:32400/web/")!))}
@@ -71,10 +80,11 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
         ("back","Back","chevron.left",#selector(backPage)),
         ("forward","Forward","chevron.right",#selector(forwardPage)),
         ("reload","Reload","arrow.clockwise",#selector(reloadPage)),
-        ("external","Open in Browser","safari",#selector(openRegularPlex))
+        ("fullscreen","Full Screen","arrow.up.left.and.arrow.down.right",#selector(toggleFullScreen)),
+        ("external","Open in Browser","globe",#selector(openRegularPlex))
     ]
     func toolbarDefaultItemIdentifiers(_ toolbar:NSToolbar)->[NSToolbarItem.Identifier] {
-        [ItemID("back"),ItemID("forward"),ItemID("reload"),.flexibleSpace,ItemID("external"),.space,ItemID("downloads")]
+        [ItemID("back"),ItemID("forward"),ItemID("reload"),.flexibleSpace,ItemID("fullscreen"),ItemID("external"),.space,ItemID("downloads")]
     }
     func toolbarAllowedItemIdentifiers(_ toolbar:NSToolbar)->[NSToolbarItem.Identifier] {
         toolbarDefaultItemIdentifiers(toolbar)
@@ -106,6 +116,8 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
             item.action=action
             item.isBordered=true
             item.isNavigational=["back","forward","reload"].contains(id.rawValue)
+            if id.rawValue=="fullscreen" {item.toolTip="Enter or leave full screen (⌃⌘F)"}
+            if id.rawValue=="external" {showDefaultBrowser(item)}
         }
         return item
     }
@@ -114,6 +126,7 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
         window.title="Plex"
         window.toolbarStyle = .unified
         window.isReleasedWhenClosed=false
+        window.collectionBehavior.insert(.fullScreenPrimary)
         window.minSize=NSSize(width:760,height:480)
         window.delegate=self
         window.center()
@@ -132,12 +145,18 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
         toolbar.displayMode = .iconOnly
         toolbar.allowsUserCustomization=false
         window.toolbar=toolbar
-        for v in [browser,side] {v.translatesAutoresizingMaskIntoConstraints=false;container.addSubview(v)}
+        // WebKit moves the player out during full screen and drops its constraints.
+        // A plain holder keeps the layout intact when the player returns.
+        let stage=NSView()
+        browser.frame=stage.bounds
+        browser.autoresizingMask=[.width,.height]
+        stage.addSubview(browser)
+        for v in [stage,side] {v.translatesAutoresizingMaskIntoConstraints=false;container.addSubview(v)}
         panelWidth=side.widthAnchor.constraint(equalToConstant:0)
         NSLayoutConstraint.activate([
-            browser.leftAnchor.constraint(equalTo:container.leftAnchor),browser.topAnchor.constraint(equalTo:container.topAnchor),
-            browser.bottomAnchor.constraint(equalTo:container.bottomAnchor),browser.rightAnchor.constraint(equalTo:side.leftAnchor),
-            side.topAnchor.constraint(equalTo:browser.topAnchor),side.bottomAnchor.constraint(equalTo:container.bottomAnchor),
+            stage.leftAnchor.constraint(equalTo:container.leftAnchor),stage.topAnchor.constraint(equalTo:container.topAnchor),
+            stage.bottomAnchor.constraint(equalTo:container.bottomAnchor),stage.rightAnchor.constraint(equalTo:side.leftAnchor),
+            side.topAnchor.constraint(equalTo:stage.topAnchor),side.bottomAnchor.constraint(equalTo:container.bottomAnchor),
             side.rightAnchor.constraint(equalTo:container.rightAnchor),panelWidth])
         setPanel(true)
         if testing {
@@ -148,6 +167,8 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
             toggleSide()
             guard downloads.accessibilityValue() as? String == "Hidden" && panelWidth.constant == 0 else {exit(4)}
             toggleSide()
+            checkFullScreen()
+            checkBrowserItem(toolbar)
             container.layoutSubtreeIfNeeded()
             browser.navigationDelegate=self
             browser.loadHTMLString("<html><body><main><div class=\"PrePlayPrimaryTitle-primaryTitle-sample\">Demo</div><span class=\"PrePlaySecondaryTitle-secondaryTitle-sample\">1990</span></main></body></html>",baseURL:URL(string:"http://127.0.0.1:32400/details/"))
@@ -155,11 +176,62 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
         }
         loadSidebar()
     }
+    private func checkFullScreen() {
+        let delegate=window.delegate, note=Notification(name:NSWindow.willEnterFullScreenNotification,object:window)
+        guard browser.configuration.preferences.isElementFullscreenEnabled,
+              window.collectionBehavior.contains(.fullScreenPrimary) else {print("FAIL full screen is unavailable");exit(4)}
+        for open in [true,false] {
+            setPanel(open)
+            delegate?.windowWillEnterFullScreen?(note)
+            guard panelWidth.constant==0 else {print("FAIL sidebar covers full screen");exit(4)}
+            delegate?.windowWillExitFullScreen?(note)
+            guard panelWidth.constant==(open ? 346:0) else {print("FAIL sidebar not restored");exit(4)}
+        }
+        setPanel(true)
+        print("PASS Plex player and native full screen, sidebar hidden and restored")
+    }
+    private func checkBrowserItem(_ toolbar:NSToolbar) {
+        guard let item=toolbar.items.first(where:{$0.itemIdentifier.rawValue=="external"}),
+              let app=NSWorkspace.shared.urlForApplication(toOpen:URL(string:"http://127.0.0.1:32400/web/")!),
+              item.label=="Open in "+app.deletingPathExtension().lastPathComponent,
+              item.image?.isTemplate==false else {print("FAIL default browser item");exit(4)}
+        let fallback=Self.browserItem(nil)
+        guard fallback.label=="Open in Browser",fallback.image != nil else {print("FAIL browser fallback");exit(4)}
+        print("PASS default browser icon and fallback")
+    }
     func loadSidebar() {
         let url=Bundle.main.url(forResource:"Requests",withExtension:"html")!
         side.loadFileURL(url,allowingReadAccessTo:url)
     }
-    @objc func openRegularPlex(){ NSWorkspace.shared.open(URL(string:"http://127.0.0.1:32400/web/")!) }
+    private static let regularPlex=URL(string:"http://127.0.0.1:32400/web/")!
+    static func browserItem(_ app:URL?)->(label:String,image:NSImage?) {
+        guard let app=app else {
+            return ("Open in Browser",NSImage(systemSymbolName:"globe",accessibilityDescription:"Open in Browser")?
+                .withSymbolConfiguration(.init(paletteColors:[.labelColor])))
+        }
+        let label="Open in "+app.deletingPathExtension().lastPathComponent
+        let icon=NSWorkspace.shared.icon(forFile:app.path)
+        icon.size=NSSize(width:18,height:18)
+        icon.accessibilityDescription=label
+        return (label,icon)
+    }
+    private func showDefaultBrowser(_ item:NSToolbarItem) {
+        let browser=Self.browserItem(NSWorkspace.shared.urlForApplication(toOpen:Self.regularPlex))
+        item.label=browser.label;item.toolTip=browser.label;item.image=browser.image
+    }
+    private func updateBrowserItem() {
+        if let item=window.toolbar?.items.first(where:{$0.itemIdentifier.rawValue=="external"}) {showDefaultBrowser(item)}
+    }
+    @objc func openRegularPlex(){ if !NSWorkspace.shared.open(Self.regularPlex) {NSSound.beep()} }
+    // The default browser may change while the window is open.
+    func windowDidBecomeKey(_ note:Notification){updateBrowserItem()}
+    @objc func toggleFullScreen(){window.toggleFullScreen(nil)}
+    func windowWillEnterFullScreen(_ note:Notification){panelBeforeFullScreen=panelWidth.constant>0;setPanel(false)}
+    func windowWillExitFullScreen(_ note:Notification){setPanel(panelBeforeFullScreen)}
+    func windowDidFailToEnterFullScreen(_ window:NSWindow){setPanel(panelBeforeFullScreen)}
+    func window(_ window:NSWindow,willUseFullScreenPresentationOptions options:NSApplication.PresentationOptions)->NSApplication.PresentationOptions {
+        [.fullScreen,.autoHideMenuBar,.autoHideDock,.autoHideToolbar]
+    }
     @objc func backPage(){browser.goBack()}
     @objc func forwardPage(){browser.goForward()}
     @objc func reloadPage(){browser.reload()}
