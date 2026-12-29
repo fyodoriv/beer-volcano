@@ -305,3 +305,15 @@ Result — Rendered and inspected the 20 cinema concepts and 10 Close-up variati
 **Pivot** — Hold for one lost preference, unsafe profile change, privacy failure or failed packaged control.
 
 **Anchor** — The [request handler](src/requests.rs), [service setup](src/setup.rs) and [Plex playback selection rules](https://support.plex.tv/articles/204985278-account-audio-subtitle-language-settings/) define the separate roles.
+
+### Windows desktop · December 29, 2026
+
+**Hypothesis** — Windows 11 x64 users can set up the same app, choose languages and use Downloads beside Plex. The same request rules and service image pins keep the two platforms consistent.
+
+**Measurement** — Run `windows/check.ps1` on the Windows runner, exercise offline x64 service startup on Linux and run `heavy-run --browser bash scripts/check.sh` on macOS. Check an isolated settings folder, permission review and failure paths.
+
+**Success** — All three checks pass. Setup starts zero transfers. Every simulated failed required network check blocks startup or requests a stop. The app saves both language choices and reuses the reviewed request handler.
+
+**Pivot** — Hold release for one failed build, leaked setting, bypassed permission or required network check. Do not claim live Windows Docker Desktop or provider verification based on separate runner tests.
+
+**Anchor** — [Session lifecycle](app/Session.swift), [request rules](src/requests.rs) and [Docker Desktop for Windows](https://docs.docker.com/desktop/setup/install/windows-install/).
