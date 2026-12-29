@@ -12,9 +12,11 @@ See [upgrade steps](INSTALL.md#upgrading-an-existing-installation) before moving
 
 ## VPN scope
 
-The app checks the gateway and firewall before starting the workers. It checks their network configuration and schedules a guard every 30 seconds while running. The guard requests a stop if verification fails. Keep the menu open while the services run. Confirm **Stopped** before quitting.
+**Require NordVPN** is the default. The app checks the gateway, firewall and provider before starting the workers. It repeats the provider check through the gateway during scheduled checks. It checks their network configuration and schedules a guard every 30 seconds while running. Any failed verification requests a stop, including a failure observed during Refresh or a Downloads request. Keep the menu open while the services run. Confirm **Stopped** before quitting.
 
-The dedicated VPN covers the five media services. Plex and Docker image downloads use your Mac’s connection. The app does not change the Mac VPN. A protected network indicator says nothing about permission to download or share a file.
+**Self-managed network** requires explicit confirmation with all services stopped. Beer Volcano skips NordVPN authentication, provider requests and Mac VPN status queries. It keeps service ports on loopback and verifies that the workers share the configured network. It cannot detect an external VPN failure or block traffic if your VPN disconnects. Previously saved NordVPN credentials remain on disk. This mode does not mount them.
+
+In NordVPN mode, the dedicated VPN covers the five media services. Plex and Docker image downloads use your Mac’s connection. The app does not change the Mac VPN. A protected network indicator says nothing about permission to download or share a file.
 
 ## Supported updates
 
@@ -26,4 +28,4 @@ Dependabot checks the service image manifest daily and checks GitHub Actions and
 
 Pull requests run read-only checks. A push to main must pass history and source checks, the Apple silicon build and the service image checks before the publishing job can run. Only that job can write releases and request build provenance. GitHub locks published release assets. Fixes ship under a new tag.
 
-The full local test also runs services on an isolated Docker network without live credentials. Hosted builds check the generated configuration and image availability separately. If the LinuxServer registry is unavailable, CI can fetch the identical digest from its Docker Hub mirror. The app keeps the configured registry. Neither test establishes that a live provider is connected. Keep the app's VPN guard enabled. Stop the services if the VPN check fails.
+The full local test also runs services on an isolated Docker network without live credentials. Hosted builds check the generated configuration and image availability separately. If the LinuxServer registry is unavailable, CI can fetch the identical digest from its Docker Hub mirror. The app keeps the configured registry. Neither test establishes that a live provider is connected. If you require VPN protection, keep the built-in checks enabled or enforce protection independently.

@@ -2,8 +2,94 @@ import Foundation
 umask(0o077)
 let root=FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/BeerVolcanoTests-"+UUID().uuidString)
 let trial=Session(home:root,trial:"beervolcanotest"+String(getpid()))
+func checkConnections() throws {
+    var app=Session(home:root.appendingPathComponent("modes"),trial:trial.project+"modes")
+    for state in ["blocked","unavailable","error","busy","off"] {
+        precondition(Session.exitCode("start",["state":state]) != 0)
+    }
+    precondition(Session.exitCode("start",["state":"on"])==0)
+    let defaults=try app.connection()
+    precondition(defaults == .nordVPN)
+    try app.save(.selfManaged)
+    let managed=try app.connection()
+    precondition(managed == .selfManaged)
+    for name in ["secrets","post-rules.txt"] {precondition(!app.files.fileExists(atPath:app.path(name).path))}
+    let live=try Data(contentsOf:app.path("compose.json"))
+    let doc=try JSONSerialization.jsonObject(with:live) as! JSON
+    let services=doc["services"] as! [String:JSON]
+    let net=services["vpn"]!
+    precondition(doc["secrets"]==nil && net["devices"]==nil && net["cap_add"]==nil && net["volumes"]==nil)
+    let text=String(decoding:live,as:UTF8.self)
+    precondition(!text.contains("nordvpn") && !text.contains("gluetun") && !text.contains("resolv.conf"))
+    let ports=net["ports"] as! [String]
+    precondition(ports.count==5 && ports.allSatisfy{$0.hasPrefix("127.0.0.1:")})
+    for name in app.workers {
+        precondition(services[name]?["network_mode"] as? String=="service:vpn")
+        precondition(services[name]?["ports"]==nil)
+    }
+    let offline=try app.spec(true)
+    let saved=try Data(contentsOf:app.path("offline.json"))
+    precondition(saved==offline)
+    if !CommandLine.arguments.contains("--spec-only") {try app.compose(["config","-q"])}
+
+    // Simulate only Docker's command replies. Never start networked workers in tests.
+    let workers=Set(app.workers),rule=app.dropRule
+    var running=Set<String>(),calls=[String](),passed=false,isolated=true,healthy=true
+    app.testCommand={args,executable in
+        let cmd=args.joined(separator:" ")
+        calls.append(cmd)
+        if executable != nil {return ""}
+        switch args[0] {
+        case "ps":return running.sorted().joined(separator:"\n")
+        case "compose":
+            if args.contains("up") {
+                if args.contains("--no-deps") {running.formUnion(workers)}
+                else {running.insert("vpn")}
+            }
+            if args.contains("stop") {running.subtract(args)}
+            return ""
+        case "inspect":
+            if cmd.contains("NetworkMode"){return Array(repeating:isolated ? "container:sample":"outside",count:5).joined(separator:"\n")}
+            if cmd.contains("Labels"){return "self-managed"}
+            if cmd.contains("Health"){return healthy ? "healthy":"unhealthy"}
+            return "sample"
+        case "exec":return cmd.contains("iptables") ? "-P OUTPUT DROP\n-A OUTPUT "+rule:"via dev tun0 src sample"
+        case "run":return passed ? #"{"protected":true,"country_code":"CA"}"# : #"{"protected":false}"#
+        default:throw Failure("Unexpected command")
+        }
+    }
+    try app.write(Data(),"initialized")
+    let started=app.invoke("start")
+    precondition(started["state"]=="on" && started["connection"]=="self-managed")
+    precondition(app.invoke("guard")["state"]=="on")
+    precondition(!calls.contains{$0.contains("nordvpn") || $0.contains("iptables") || $0.contains("Health") || $0.contains("--nc")})
+    do {try app.configure(.nordVPN,user:"sample",password:"sample");preconditionFailure()} catch is Failure {}
+    isolated=false
+    precondition(app.invoke("guard")["state"]=="blocked" && running.isEmpty)
+    isolated=true
+    try app.configure(.nordVPN,user:"sample",password:"sample")
+    try app.files.removeItem(at:app.path("connection"))
+    calls.removeAll()
+    precondition(app.invoke("start")["state"]=="error" && running.isEmpty)
+    precondition(calls.contains{$0.contains("api.nordvpn.com")} && !calls.contains{$0.contains("--no-deps")})
+    passed=true
+    precondition(app.invoke("start")["state"]=="on")
+    healthy=false
+    guard app.invoke("status")["state"]=="blocked",running.isEmpty else {throw Failure("Refresh left downloads running after a failed tunnel check.")}
+    healthy=true
+    precondition(app.invoke("start")["state"]=="on")
+    passed=false
+    precondition(app.invoke("guard")["state"]=="blocked" && running.isEmpty)
+    try app.write(Data("unknown".utf8),"connection")
+    precondition(app.invoke("start")["state"]=="error")
+    try app.write(Data("self-managed".utf8),"connection")
+    precondition(app.invoke("start")["state"]=="error" && running.isEmpty)
+    print("PASS explicit self-managed mode, live switch refusal, legacy NordVPN gate and safety stops")
+}
+
 func check() throws {
     defer {try? FileManager.default.removeItem(at:root)}
+    try checkConnections()
     precondition(trial.root.lastPathComponent=="Beer Volcano" && trial.media.lastPathComponent=="Beer Volcano")
     precondition(Session(home:root).project=="beervolcano\(getuid())")
     let upgrade=root.appendingPathComponent("upgrade")

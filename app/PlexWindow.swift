@@ -4,7 +4,7 @@ import WebKit
 // One window per menu process. The remote Plex page has no handler on the local panel.
 final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigationDelegate, NSWindowDelegate {
     typealias Payload = [String:Any]
-    var check:()->Bool
+    var check:()->Connection?
     let settings:URL
     let project:String
     var window:NSWindow!
@@ -24,17 +24,18 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
     var testMessages=[String]()
     var inFlight=false
     var control:((String)->Void)?
-    var currentState="off", currentWork=""
-    func update(state:String,working:String) {
-        let changed=state != currentState || working != currentWork
+    var currentState="off", currentWork="", currentConnection="nordvpn"
+    func update(state:String,working:String,connection:String) {
+        let changed=state != currentState || working != currentWork || connection != currentConnection
+        currentConnection=connection
         currentState=state; currentWork=working
         guard loaded && !testing else {return}
-        let args=["state":state,"working":working]
-        side.callAsyncJavaScript("sessionState(state,working)",arguments:args,in:nil,in:.page,completionHandler:nil)
+        let args=["state":state,"working":working,"connection":connection]
+        side.callAsyncJavaScript("sessionState(state,working,connection)",arguments:args,in:nil,in:.page,completionHandler:nil)
         if changed && working.isEmpty && panelWidth.constant>0 {refresh()}
     }
 
-    init(settings:URL,project:String,check:@escaping ()->Bool) {
+    init(settings:URL,project:String,check:@escaping ()->Connection?) {
         self.settings=settings
         self.project=project
         self.check=check
@@ -150,7 +151,7 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
         }
         guard webView===side else{return}
         loaded=true
-        if testing {testPanel()} else {update(state:currentState,working:currentWork);refresh()}
+        if testing {testPanel()} else {update(state:currentState,working:currentWork,connection:currentConnection);refresh()}
     }
     func webView(_ view:WKWebView,createWebViewWith configuration:WKWebViewConfiguration,for action:WKNavigationAction,windowFeatures:WKWindowFeatures)->WKWebView? {
         guard view===browser,action.targetFrame==nil else{return nil}
@@ -214,7 +215,7 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
 
     // The API credentials travel on a private stdin pipe. No HTTP listener or page token.
     func request(_ body:Payload)->Payload {
-        guard check() else {return ["error":"Start media apps in Beer Volcano and wait for Running."]}
+        guard let mode=check() else {return ["error":"Start media apps in Beer Volcano and wait for Running."]}
         do {
             var keys=[String:String]()
             for (kind,app) in [("movie","radarr"),("show","sonarr")] {
@@ -239,13 +240,20 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
             let data=output.fileHandleForReading.readDataToEndOfFile()
             p.waitUntilExit()
             guard p.terminationStatus==0,var result=try JSONSerialization.jsonObject(with:data) as? Payload else {throw CocoaError(.fileReadCorruptFile)}
-            result["protected"]=true
+            result["protected"]=mode == .nordVPN
+            result["selfManaged"]=mode == .selfManaged
             return result
         } catch {return ["error":"Could not check the media apps. Try Refresh."]}
     }
     func testPanel(){
         let script="""
         (() => {
+          sessionState('on','','self-managed');
+          response('queue',{protected:false,selfManaged:true,count:0,rows:[]});
+          if($('#status').dataset.verified!=='false'||$('#networkWarning').hidden||$('#search').disabled)return 'self-managed availability';
+          sessionState('on','','nordvpn');
+          response('queue',{protected:false,selfManaged:true,count:0,rows:[]});
+          if(!$('#search').disabled||!$('#networkWarning').hidden)return 'unexpected downgrade';
           sessionState('blocked','');
           if($('#session').dataset.action!=='setup'||$('#retry').offsetHeight<44||!$('#next').textContent.includes('uploads'))return 'blocked recovery';
           $('#session').click();$('#retry').click();

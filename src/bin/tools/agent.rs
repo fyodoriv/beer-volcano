@@ -159,9 +159,18 @@ impl Mac {
             Command::new(app.join(ENTRY)).args(["--action", "status"]),
             20,
         )?)?;
+        let own = state["connection"] == "self-managed";
         let (next, flag) = match state["state"].as_str() {
+            Some("off") if own => (
+                "Transfers are off. Your network is self-managed. Check Docker routing before starting.",
+                Some("--menu-only"),
+            ),
+            Some("on") if own => (
+                "Media apps are running on your network. VPN protection is not checked.",
+                None,
+            ),
             Some("setup") => (
-                "Enter service credentials in Set up NordVPN on the Mac. Choose Save setup. Leave transfers off.",
+                "Choose a download connection on your Mac. Require NordVPN by default. Only choose your own network if you accept unverified transfers. Leave transfers off.",
                 Some("--setup"),
             ),
             Some("off") => (

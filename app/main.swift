@@ -10,12 +10,16 @@ final class PlexMenu: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
     var actions = [String:String]()
     lazy var plexWindow=PlexWindow(settings:session.root,project:session.project){[weak self] in
         for _ in 0..<4 {
-            let state=self?.invoke("status")["state"]
-            if state != "busy" {return state=="on"}
+            guard let reply=self?.invoke("status") else {return nil}
+            if reply["state"] != "busy" {
+                guard reply["state"]=="on",let mode=reply["connection"] else {return nil}
+                return Connection(rawValue:mode)
+            }
             Thread.sleep(forTimeInterval:0.35)
         }
-        return false
+        return nil
     }
+    var connection = Connection.nordVPN.rawValue
     var state = "off"
     var message = "Checking the local apps…"
     var working = ""
@@ -55,8 +59,8 @@ final class PlexMenu: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
     func setup() {
         panel.performClose(nil)
         let alert=NSAlert()
-        alert.messageText="Set up NordVPN"
-        alert.informativeText="Use Nord Account → Manual setup. Your regular password won’t work.\n\nCredentials stay in unencrypted files only your account can read. Saving leaves transfers off. Starting may resume saved transfers and uploads. Only use sources that permit both."
+        alert.messageText="Download connection"
+        alert.informativeText="Require NordVPN to block downloads if verification fails. Enter service credentials from Nord Account → Manual setup. These are stored unencrypted in private files.\n\nFor another VPN or network, leave the fields empty and choose Use my own network. Saving leaves transfers off."
         let user=NSSecureTextField(), password=NSSecureTextField()
         let userTitle=NSTextField(labelWithString:"Service username")
         let passwordTitle=NSTextField(labelWithString:"Service password")
@@ -76,15 +80,30 @@ final class PlexMenu: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
             field.font = .systemFont(ofSize:15)
         }
         alert.accessoryView=fields
-        alert.addButton(withTitle:"Save setup")
-        alert.addButton(withTitle:"Cancel")
+        alert.addButton(withTitle:"Require NordVPN")
+        alert.addButton(withTitle:"Use my own network…")
+        alert.addButton(withTitle:"Cancel").keyEquivalent="\u{1b}"
         alert.window.initialFirstResponder=user
         user.nextKeyView=password
         NSApp.activate(ignoringOtherApps:true)
-        if alert.runModal() == .alertFirstButtonReturn {
+        let choice=alert.runModal()
+        var selected:Connection?
+        if choice == .alertFirstButtonReturn {selected = .nordVPN}
+        if choice == .alertSecondButtonReturn {
+            let warning=NSAlert()
+            warning.alertStyle = .warning
+            warning.messageText="Skip NordVPN protection?"
+            warning.informativeText="Beer Volcano will not create a VPN tunnel, check your VPN or stop transfers if it drops. Downloads and uploads may use your normal internet connection. Check that your own setup covers Docker traffic before starting. This choice stays on until you change it."
+            warning.addButton(withTitle:"Cancel").keyEquivalent="\u{1b}"
+            warning.addButton(withTitle:"Use my own network")
+            if warning.runModal() == .alertSecondButtonReturn {selected = .selfManaged}
+        }
+        if let mode=selected {
             do {
-                try session.configure(user:user.stringValue,password:password.stringValue)
+                try session.configure(mode,user:user.stringValue,password:password.stringValue)
+                connection=mode.rawValue
                 state="off"
+                message="Connection saved. Transfers are off."
             }
             catch {
                 let notice=NSAlert()
@@ -217,6 +236,10 @@ final class PlexMenu: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
               document.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape"}));
             }
           }
+          for(const state of ["on","off"]){
+            const height=render({actions,state,message:"Ready",connection:"self-managed",macVPN:"Disconnected"});
+            if(height>510 || q("#media-vpn").dataset.ok==="true" || q("#media-vpn").textContent!=="Not checked" || !q("#detail").textContent.includes("normal connection"))return "self-managed warning";
+          }
           return Object.keys(actions).every(k=>seen.has(k))
         })()
         """
@@ -239,7 +262,7 @@ final class PlexMenu: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
         if !session.ready {if !panel.isShown {toggle()};return}
         if panel.isShown {panel.performClose(nil)}
         plexWindow.control={ [weak self] verb in self?.request(verb) }
-        plexWindow.update(state:state,working:working)
+        plexWindow.update(state:state,working:working,connection:connection)
         plexWindow.show()
         request("status")
     }
@@ -276,7 +299,8 @@ final class PlexMenu: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
         if action=="setup" {setup();return}
         if ["start","stop"].contains(action) {
             working=action=="start" ? "Starting…" : "Stopping…"
-            message=action=="start" ? "Preparing apps and checking NordVPN. First start can take several minutes." : "Saving the queue and closing the media apps."
+            let starting=connection=="self-managed" ? "Using your network without VPN checks." : "Preparing apps and checking NordVPN. First start can take several minutes."
+            message=action=="start" ? starting : "Saving the queue and closing the media apps."
             render()
         }
         worker.async {
@@ -285,6 +309,7 @@ final class PlexMenu: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
                 self.handling=false
                 self.working=""
                 self.macVPN=reply["macVPN"] ?? "Unknown"
+                self.connection=reply["connection"] ?? "unknown"
                 // Keep the reason for a safety stop visible across idle status checks.
                 if self.state != "blocked" || reply["state"] != "off" || ["start","stop"].contains(action) {
                     self.state=reply["state"] ?? "error"
@@ -320,11 +345,11 @@ final class PlexMenu: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
     }
     func render(){
         if testing {return}
-        plexWindow.update(state:state,working:working)
+        plexWindow.update(state:state,working:working,connection:connection)
         if let button=bar.button {configureIcon(button)}
         guard ready else {return}
         if state != "on" || !working.isEmpty {showingTools=false}
-        let data:[String:Any]=["actions":actions,"state":state,"message":message,"busy":working,"macVPN":macVPN,"tools":showingTools]
+        let data:[String:Any]=["actions":actions,"state":state,"message":message,"busy":working,"macVPN":macVPN,"tools":showingTools,"connection":connection]
         guard let output=try? JSONSerialization.data(withJSONObject:data),let json=String(data:output,encoding:.utf8) else{return}
         web.evaluateJavaScript("render(\(json))"){ result,_ in
             if let h=result as? NSNumber {self.panel.contentSize=NSSize(width:332,height:h.doubleValue)}
@@ -336,7 +361,7 @@ if CommandLine.arguments.count==3, CommandLine.arguments[1]=="--action" {
     let action=CommandLine.arguments[2], service=Session()
     guard action=="actions" || service.actions[action] != nil else {exit(2)}
     if action=="setup" {
-        print("Use Set up NordVPN in the menu. Credentials only enter through the secure fields.")
+        print("Open Connection settings in the menu. Choose Require NordVPN or explicitly confirm Use my own network.")
         exit(2)
     }
     if action=="start", !NSRunningApplication.runningApplications(withBundleIdentifier:Bundle.main.bundleIdentifier!).contains(where:{$0.processIdentifier != getpid()}) {
@@ -345,7 +370,7 @@ if CommandLine.arguments.count==3, CommandLine.arguments[1]=="--action" {
     }
     let result=service.invoke(action)
     print(String(decoding:try! JSONEncoder().encode(result),as:UTF8.self))
-    exit(["error","partial","busy"].contains(result["state"] ?? "") ? 1:0)
+    exit(Session.exitCode(action,result))
 }
 let application=NSApplication.shared
 application.setActivationPolicy(.accessory)

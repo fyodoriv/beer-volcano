@@ -4,9 +4,9 @@
 
 # Beer Volcano
 
-Request a movie or TV season on your Mac, then watch it in Plex. Beer Volcano runs the download apps through a separate NordVPN connection, so the rest of your Mac keeps its usual connection.
+Request a movie or TV season on your Mac, then watch it in Plex. Require a separate NordVPN connection or use your own network.
 
-**Mac app · Source beta 0.5.0** · [Install](#install-on-your-mac) · [Troubleshooting](INSTALL.md#troubleshooting)
+**Mac app · Source beta 0.6.0** · [Install](#install-on-your-mac) · [Troubleshooting](INSTALL.md#troubleshooting)
 
 ## Features
 
@@ -36,7 +36,7 @@ Only request media you have permission to download and share. The app provides n
 
 ## Install on your Mac
 
-You need an Apple silicon Mac with macOS 13 or later and a NordVPN subscription. Install Plex Media Server on this Mac and start Docker Desktop. Building from source requires Xcode Command Line Tools, Rust and Cargo.
+You need an Apple silicon Mac with macOS 13 or later. Only the built-in VPN requires a NordVPN subscription. Install Plex Media Server on this Mac and start Docker Desktop. Building from source requires Xcode Command Line Tools, Rust and Cargo.
 
 [Check the requirements](INSTALL.md#build-from-source) · [Upgrade an existing installation](INSTALL.md#upgrading-an-existing-installation)
 
@@ -55,20 +55,24 @@ git clone https://github.com/fyodoriv/beer-volcano.git && cd beer-volcano && ./s
 ```
 
 Setup [checks your Mac](scripts/doctor.sh). It installs the app in `~/Applications` or reuses a compatible copy.
-**Setup leaves transfers unchanged.** If a check fails, fix the reported issue and rerun `./setup` in the cloned folder.
+**Setup never starts transfers.** A failed safety check can stop a running session. If a check fails, fix the reported issue and rerun `./setup` in the cloned folder.
 
 ### First session
 
-1. Choose **Set up NordVPN** in the menu bar. Enter your [NordVPN service credentials](https://support.nordvpn.com/hc/en-us/articles/19685514639633-How-to-find-your-service-credentials-for-manual-NordVPN-setup) in the Mac dialog, never in chat. Choose **Save setup**.
+1. Choose **Connection settings** in the menu bar. Select [how downloads connect](INSTALL.md#choose-a-connection). Saving leaves transfers off.
 2. Open **Media folders**. Point your Plex libraries at the **Movies** and **TV Shows** folders under `~/Movies/Beer Volcano`.
-3. Choose **Start media apps**. The first run can take several minutes. Wait for **Running** and **Download apps · Protected**. **This Mac · Disconnected** is normal if the Mac VPN is off.
+3. Choose **Start media apps**. The first run can take several minutes. Wait for **Running**. With NordVPN, confirm **Download apps · Protected**. With your own network, expect **Not checked**.
 4. Open **Guide** for help with local logins. Open **Advanced tools → Search sources** to add an authorized source. Choose **Open Plex** and sign in.
 
 Keep the cloned folder for the [agent shortcuts](skills/beer-volcano/SKILL.md). Check status with `/beer-volcano` in Claude Code or `$beer-volcano` in Codex.
 
 ## Privacy and support
 
-Five [media services](INSTALL.md#service-reference) share the download VPN through Canada. Docker fetches missing software over your Mac’s usual connection.
+**Require NordVPN** is the default. A failed check blocks startup or stops the five [media services](INSTALL.md#service-reference). Beer Volcano never switches to another connection on failure.
+
+**Use my own network** skips NordVPN credentials, the tunnel and VPN checks. You manage routing and any kill switch. Downloads and uploads may use your normal connection if your VPN drops.
+
+Docker fetches missing software over your Mac’s usual connection.
 
 Use a trusted Mac. Other users on it may reach the local service pages. Beer Volcano stores your service credentials in unencrypted files that only your account can read by default.
 

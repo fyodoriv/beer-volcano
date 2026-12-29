@@ -12,7 +12,7 @@ h1{display:flex;gap:6px;align-items:center;font-size:16px;letter-spacing:-.4px;m
 #state[data-status=on]{color:var(--on)}#state[data-status=error],#state[data-status=blocked],#state[data-status=partial]{color:var(--accent)}
 .vpn{margin-top:10px;padding:7px 11px;background:var(--highlight);border-radius:12px;font-size:14px}
 .vpn h2{font-size:14px;font-weight:600;line-height:17px;color:var(--muted);margin:0 0 2px}
-.vpn .row{height:22px}
+.vpn .row{height:22px}#mac-row[hidden]{display:none}body[data-own=true] #media-vpn{color:var(--accent)}
 .vpn strong{font-weight:600;color:var(--muted)}
 .vpn strong:before{content:"";display:inline-block;vertical-align:2px;width:6px;height:6px;border:1.5px solid currentColor;border-radius:50%;margin-right:6px}
 .vpn strong[data-ok=true]{color:var(--on)}
@@ -38,7 +38,7 @@ footer button{border:0;font-weight:400;color:var(--muted);padding:7px 6px}
 <section class="vpn" aria-labelledby="vpn-title" aria-live="polite">
 <h2 id="vpn-title">NordVPN</h2>
 <div class="row">Download apps<strong id="media-vpn">Checking…</strong></div>
-<div class="row">This Mac<strong id="mac-vpn">Checking…</strong></div>
+<div class="row" id="mac-row">This Mac<strong id="mac-vpn">Checking…</strong></div>
 </section>
 <p id="detail" aria-live="polite">Checking the local apps…</p>
 <section id="main" aria-label="Download controls"></section><nav aria-label="Open apps"></nav>
@@ -64,14 +64,18 @@ function updateVPN(id,value,ok){
 }
 function render(data){
  const {state,message,actions,busy}=data;
- const media=busy?"Checking…":({setup:"Not set up",on:"Protected",off:"Stopped",blocked:"Blocked",busy:"Checking…"}[state]||"Unverified");
+ const own=data.connection==="self-managed";
+ q("#vpn-title").textContent=own?"Self-managed network":"NordVPN";
+ q("#mac-row").hidden=own;
+ document.body.dataset.own=String(own);
+ const media=own?"Not checked":busy?"Checking…":({setup:"Not set up",on:"Protected",off:"Stopped",blocked:"Blocked",busy:"Checking…"}[state]||"Unverified");
  const mac=data.macVPN||"Unknown";
  updateVPN("#media-vpn",media,media==="Protected");
  updateVPN("#mac-vpn",mac,mac==="Connected");
- const titles={setup:"Welcome",on:"Running",off:"Stopped",blocked:"VPN blocked",unavailable:"Docker off",error:"Check status",partial:"Check VPN",busy:"Working"};
+ const titles={setup:"Welcome",on:"Running",off:"Stopped",blocked:"Blocked",unavailable:"Docker off",error:"Check status",partial:"Check connection",busy:"Working"};
  document.body.dataset.state=state;
  const tools=data.tools&&state==="on"&&!busy;
- const next=JSON.stringify([state,message,busy,!!tools]);
+ const next=JSON.stringify([state,message,busy,!!tools,own]);
  const height=()=>Math.ceil(q("footer").getBoundingClientRect().bottom+10);
  if(document.body.dataset.last===next)return height();
  document.body.dataset.last=next;
@@ -80,7 +84,8 @@ function render(data){
  document.body.classList.toggle("tools",!!tools);
  q(".vpn").hidden=!!tools;
  q("h1").lastChild.textContent=tools?"Advanced tools":"Settings";
- q("#detail").textContent=tools?"These links open separate apps. Use Downloads in Plex for permission review.":state==="on"&&!busy?"Use Downloads in Plex to request a title and check progress.":message+warning;document.body.setAttribute("aria-busy",String(!!busy));
+ const risk=own&&!busy&&["off","on"].includes(state)?"Transfers may use your normal connection. VPN checks are off.":"";
+ q("#detail").textContent=tools?"These links open separate apps. Use Downloads in Plex for permission review.":risk?risk+warning:state==="on"&&!busy?"Use Downloads in Plex to request a title and check progress.":message+warning;document.body.setAttribute("aria-busy",String(!!busy));
  const previous=document.activeElement?.dataset?.action;
  for(const id of ["#main","nav","footer"])q(id).replaceChildren();
  const primary=["setup","blocked"].includes(state)?"setup":["on","partial","error"].includes(state)?"stop":"start";
@@ -98,7 +103,7 @@ function render(data){
   else button("nav",actions.setup,"setup",!!busy);
   button("nav",actions.library,"library",!!busy)
  }else{
-  button("#main",busy||actions[primary],primary,disabled);
+  button("#main",busy||(state==="setup"?"Choose connection":actions[primary]),primary,disabled);
   const recovery=state==="blocked"?["start","plex","library"]:state==="error"?["plex","library","setup"]:[];
   for(const key of recovery)button("nav",actions[key],key,!!busy)
  }

@@ -2,9 +2,11 @@
 
 ## Current status · December 28, 2026
 
-**Beer Volcano 0.5.0 is available as a [source beta](https://github.com/fyodoriv/beer-volcano/releases/latest).** Build the app on an Apple silicon Mac. The code and documentation use the [Apache License 2.0](LICENSE).
+**Beer Volcano 0.6.0 is available as a [source beta](https://github.com/fyodoriv/beer-volcano/releases/latest).** Build the app on an Apple silicon Mac. The code and documentation use the [Apache License 2.0](LICENSE).
 
 ### What works today
+
+- **Connection choice.** Require NordVPN or explicitly manage routing outside Beer Volcano. The [setup guide](INSTALL.md#choose-a-connection) explains both modes.
 
 - **Setup.** [One command](INSTALL.md#or-run-this-in-terminal) checks the Mac and installs or reuses the app. Starting the media services is a separate step.
 - **Requests.** Choose the volcano icon in the menu bar, then **Open Plex**. The **Downloads** panel opens beside Plex. Use **Shift–Command–R** to hide it or bring it back. Review one movie or season and confirm permission before sending the request. Plex pages stay unchanged. Playback starts after import and a library scan.

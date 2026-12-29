@@ -53,6 +53,11 @@ fn fake(cmd: &mut Command, _: u64) -> Result<Vec<u8>> {
             assert_eq!(args, [Path::new("--action"), Path::new("status")]);
             let app = Path::new(executable).ancestors().nth(3).unwrap();
             let status = fs::read_to_string(app.join("state")).unwrap_or("setup".into());
+            if let Some(state) = status.strip_prefix("own:") {
+                return Ok(serde_json::to_vec(&serde_json::json!({
+                    "state":state, "connection":"self-managed"
+                }))?);
+            }
             return Ok(serde_json::to_vec(&serde_json::json!({"state":status}))?);
         }
         _ => panic!("unexpected command"),
@@ -70,6 +75,17 @@ fn setup_then_repeat() -> Result<()> {
     fs::write(app.join("state"), "off")?;
     assert_eq!(mac.guide("setup", fake)?["state"], "off");
     assert_eq!(fs::read_to_string(app.join("opened"))?, "--menu-only");
+    for state in ["own:on", "own:off"] {
+        fs::write(app.join("state"), state)?;
+        let result = mac.guide("check", fake)?;
+        assert_eq!(result["connection"], "self-managed");
+        assert!(
+            !result["next"]
+                .as_str()
+                .unwrap()
+                .contains("protected session")
+        );
+    }
     for parent in [".agents", ".claude"] {
         assert!(
             mac.home
