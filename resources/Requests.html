@@ -5,12 +5,12 @@
 <style>
 :root{color-scheme:dark;--paper:#18191d;--card:#25262c;--text:#fcfcfc;--muted:#c6c7ce;--edge:#42434d;--gold:#ffbe52;--green:#79e1ba}
 @media(prefers-color-scheme:light){:root{color-scheme:light;--paper:#faf9f6;--card:#fff;--text:#202023;--muted:#555763;--edge:#cccdd1;--gold:#884306;--green:#11614b}}
-*{box-sizing:border-box}body{margin:0;padding:16px;background:var(--paper);color:var(--text);font:15px/1.4 -apple-system,sans-serif;overflow-wrap:anywhere}
-header,.row,form{display:flex;align-items:center;justify-content:space-between;gap:8px}
+*{box-sizing:border-box}body{margin:0;padding:16px 18px 20px;border-left:1px solid var(--edge);min-height:100dvh;background:var(--paper);color:var(--text);font:15px/1.4 -apple-system,sans-serif;overflow-wrap:anywhere}
+header{margin:0 0 12px}header span{color:var(--gold);font-size:14px;font-weight:600}header,.row,form{display:flex;align-items:center;justify-content:space-between;gap:8px}
 h1,h2,p{margin:0}h1{font-size:24px;letter-spacing:-.7px}h2{font-size:17px;letter-spacing:-.25px}
 p,small,label{font-size:14px;color:var(--muted)}label{display:block;margin:12px 0 6px}
-button,select,input{font:inherit;color:inherit;min-height:44px;min-width:44px;max-width:100%;background:var(--card);border:1px solid var(--edge);border-radius:11px;padding:8px 11px;transition:background .15s,filter .15s,opacity .15s}
-input{min-width:0;flex:1}select{appearance:none;height:44px;width:100%;margin:6px 0}button{cursor:pointer;font-weight:600}button:hover,select:hover{border-color:var(--gold);filter:brightness(1.2)}button:active{filter:brightness(.8)}:focus-visible{outline:3px solid var(--gold);outline-offset:2px}button:disabled,input:disabled{opacity:.65;cursor:default}
+button,select,input{font:inherit;color:inherit;min-height:44px;min-width:44px;max-width:100%;background:var(--card);border:1px solid var(--edge);border-radius:11px;padding:8px 11px;transition:background .15s,filter .15s,opacity .15s,border-color .15s,outline-color .15s}
+input{min-width:0;flex:1}select{appearance:none;height:44px;width:100%;margin:6px 0}button{cursor:pointer;font-weight:600}button:hover,select:hover{border-color:var(--gold);filter:brightness(1.2)}button:active{filter:brightness(.8)}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--gold);outline-offset:2px}:focus-visible{outline:3px solid var(--gold);outline-offset:2px}button:disabled,input:disabled{opacity:.65;cursor:default}
 .primary{background:#ffc261;color:#211703;border-color:#ffc261}article .primary{width:100%;margin-top:10px}
 article{border:1px solid var(--edge);background:var(--card);padding:12px;border-radius:14px;margin:9px 0}article strong{display:block;font-size:16px}
 #alerts{color:var(--gold);margin-top:8px}#alerts:empty{display:none}#status{color:var(--muted)}#status[data-verified=true]{color:var(--green)}#focus article{border-color:var(--gold)}#focus:empty{display:none}
@@ -18,14 +18,23 @@ article{border:1px solid var(--edge);background:var(--card);padding:12px;border-
 progress{margin:9px 0 0;appearance:none;height:5px;width:100%}progress::-webkit-progress-bar{background:var(--edge);border-radius:5px}
 progress::-webkit-progress-value{background:var(--green);border-radius:5px}
 #close{font-size:22px;background:none;border-color:transparent}#close:hover{background:var(--card)}.compact{white-space:nowrap}
-#policy{font-size:15px;margin-top:12px;padding:12px;border:1px solid var(--edge);border-radius:12px}
-#policy strong{display:block;color:var(--text);margin-bottom:4px}
+#policy{margin:18px 0 0;padding:14px 0 0;border-top:1px solid var(--edge);line-height:1.5}
+#policy strong{display:block;color:var(--text);margin-bottom:3px}
+#term{background:transparent;border-color:var(--muted)}
+#tools label{font-weight:600;color:var(--text);font-size:16px;margin-top:20px}
+#refresh{background:none;color:var(--gold);border-color:transparent}
+#refresh:hover,#close:hover{background:var(--card)}
+#queue article .row,#focus article .row{margin-top:4px}
+#queue article b,#focus article b{color:var(--green);font-variant-numeric:tabular-nums}
 dialog{width:calc(100% - 28px);max-width:330px;border:1px solid var(--edge);border-radius:18px;background:var(--paper);color:var(--text);padding:18px}
 dialog::backdrop{background:rgb(0 0 0/.65)}
 dialog h2{margin:8px 0 12px;font-size:20px}dialog p{margin-bottom:12px}
 dialog button{width:100%;margin-top:8px}
 dialog small{font-weight:600;color:var(--gold)}
-#connection{margin:6px 0 12px;border-radius:13px;padding:8px 10px 8px 12px;background:var(--card);border:1px solid var(--edge)}
+#connection{margin-bottom:14px;border-radius:13px;padding:6px 7px 6px 12px;background:var(--card);border:1px solid var(--edge)}
+#connection:has([data-verified=true]){background:color-mix(in srgb,var(--green) 7%,var(--paper));border-color:color-mix(in srgb,var(--green) 28%,var(--paper))}
+#session{font-size:14px;flex-shrink:0}
+#next:empty{display:none}
 #status{font-weight:600;line-height:1.3}
 #status[data-verified=true]:before{content:"";display:inline-block;width:8px;height:8px;background:var(--green);border-radius:50%;margin-right:6px}
 #retry{width:100%;margin-top:12px}
@@ -39,10 +48,9 @@ button:disabled{cursor:default}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head>
 <body>
-<header><h1>Downloads</h1><button id="close" aria-label="Close downloads">×</button></header>
+<header><div><span>Beer Volcano</span><h1>Downloads</h1></div><button id="close" aria-label="Close downloads">×</button></header>
 <main>
 <div id="connection" class="row"><p id="status" role="status">Checking the download VPN…</p><button id="session" hidden></button></div>
-<p id="policy"><strong>Authorized media only</strong>Use sources that allow downloading and sharing. Transfers can upload to others. Starting may resume saved transfers.</p>
 <dialog id="review" aria-labelledby="selection" aria-describedby="terms">
 <small>Review permission</small>
 <h2 id="selection"></h2>
@@ -56,10 +64,11 @@ button:disabled{cursor:default}
 <section id="focus" aria-label="Current download" aria-live="polite"></section>
 <div id="tools" hidden>
 <label for="term">Find a movie or TV show</label>
-<form><input type="search" id="term" maxlength="140" placeholder="Title" autocomplete="off" required><button class="primary" id="search">Find</button></form>
+<form><input type="search" id="term" maxlength="140" placeholder="Movie or TV title" autocomplete="off" required><button class="primary" id="search">Find</button></form>
 <p id="alerts" role="status"></p><section id="results" aria-label="Matches"></section>
 <div class="row" id="queueHeader"><h2>Activity <small id="count"></small></h2><button id="refresh">Refresh</button></div>
 <section id="queue" aria-label="Download activity"></section></div>
+<p id="policy"><strong>Authorized media only</strong>Use sources that allow downloading and sharing. Transfers can upload to others.</p>
 </main>
 <script>
 const $=s=>document.querySelector(s);
@@ -122,7 +131,7 @@ function sessionState(state,working){
  if(!available||resuming)verificationFailed=false;
  if(available&&resuming)$('#status').textContent='Checking the download VPN…';
  if(!verificationFailed)$('#next').textContent=available?'':working?'Wait for the session change to finish.':
-  ({off:'Start to search and see activity. Saved downloads and uploads may resume. Plex stays available.',
+  ({off:'Start the apps to search and see activity. Saved downloads and uploads may resume. You can still watch in Plex.',
     blocked:'The VPN check failed. Check your NordVPN service credentials before restarting. Starting may resume saved downloads and uploads.',
     partial:'Stop the media apps, then check the download VPN in Beer Volcano.',
     setup:'Open the Beer Volcano menu and choose Set up NordVPN.',
@@ -207,7 +216,7 @@ function showQueue(data){
  const key=JSON.stringify(data.rows);if(last===key)return;last=key;
  $('#count').textContent=String(data.count);
  const box=$('#queue');box.replaceChildren();
- if(!data.rows.length)box.append(node('p','No active downloads. Search above for authorized media.'));
+ if(!data.rows.length)box.append(node('p','No active downloads. Find a title above to review a request.'));
  for(const row of data.rows){
   const card=node('article'),line=node('div',null,'row');
   card.append(node('strong',row.title));

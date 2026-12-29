@@ -15,6 +15,7 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
     }()
     lazy var side=WKWebView(frame:.zero)
     var panelWidth:NSLayoutConstraint!
+    private lazy var downloads = NSButton(title:"Downloads",target:self,action:#selector(toggleSide))
     var loaded=false
     var poll:Timer?
     var popup:NSWindow?
@@ -69,7 +70,11 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
         let back=NSButton(title:"‹  Back",target:self,action:#selector(backPage))
         let reload=NSButton(title:"Reload",target:self,action:#selector(reloadPage))
         let regular=NSButton(title:"Open in Browser",target:self,action:#selector(openRegularPlex))
-        let toggle=NSButton(title:"↓  Downloads",target:self,action:#selector(toggleSide))
+        let toggle=downloads
+        toggle.setButtonType(.toggle)
+        toggle.image=NSImage(systemSymbolName:"arrow.down.circle",accessibilityDescription:nil)
+        toggle.imagePosition = .imageLeading
+        toggle.toolTip="Show or hide downloads (⇧⌘R)"
         toggle.keyEquivalent="r"
         toggle.keyEquivalentModifierMask=[.command,.shift]
         let space=NSView()
@@ -85,8 +90,12 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
             browser.bottomAnchor.constraint(equalTo:container.bottomAnchor),browser.rightAnchor.constraint(equalTo:side.leftAnchor),
             side.topAnchor.constraint(equalTo:browser.topAnchor),side.bottomAnchor.constraint(equalTo:container.bottomAnchor),
             side.rightAnchor.constraint(equalTo:container.rightAnchor),panelWidth])
+        setPanel(true)
         if testing {
-            panelWidth.constant=346
+            guard downloads.state == .on && panelWidth.constant == 346 else {exit(4)}
+            toggleSide()
+            guard downloads.state == .off && panelWidth.constant == 0 else {exit(4)}
+            toggleSide()
             container.layoutSubtreeIfNeeded()
             browser.navigationDelegate=self
             browser.loadHTMLString("<html><body><main><div class=\"PrePlayPrimaryTitle-primaryTitle-sample\">Demo</div><span class=\"PrePlaySecondaryTitle-secondaryTitle-sample\">1990</span></main></body></html>",baseURL:URL(string:"http://127.0.0.1:32400/details/"))
@@ -104,10 +113,12 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
     @objc func toggleSide(){setPanel(panelWidth.constant==0)}
     func setPanel(_ open:Bool) {
         panelWidth.constant=open ? 346:0
+        downloads.state=open ? .on:.off
+        downloads.contentTintColor=open ? .controlAccentColor:nil
         window.contentView?.layoutSubtreeIfNeeded()
-        if open {refresh()} else {poll?.invalidate();poll=nil;side.evaluateJavaScript("dismiss()")}
+        if open {refresh()} else {poll?.invalidate();poll=nil;if loaded {side.evaluateJavaScript("dismiss()")}}
     }
-    func windowWillClose(_ note:Notification){side.evaluateJavaScript("dismiss()");poll?.invalidate();poll=nil;popup?.close();popup=nil}
+    func windowWillClose(_ note:Notification){setPanel(false);popup?.close();popup=nil}
     func refresh() {
         guard loaded && !testing && panelWidth.constant>0 else {return}
         side.evaluateJavaScript("activity()")

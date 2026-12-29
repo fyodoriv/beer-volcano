@@ -22,11 +22,9 @@ button{transition:filter .15s,background .15s,opacity .15s;display:block;cursor:
 button:hover{background:var(--highlight)}button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}button:active{filter:brightness(.78)}
 button:disabled{cursor:default;opacity:.62}
 #main button{width:100%;font-size:16px;font-weight:600;background:#ffc261;border-color:transparent;color:#211703}
-body[data-state=on] #main button{background:transparent;border-color:var(--line);color:var(--ink);font-size:14px}
-body[data-state=on] #main button:hover{background:var(--highlight)}
-body[data-state=on] [data-action=plex]{background:#ffc261;color:#211703;border-color:transparent;font-weight:650}
-body[data-state=on] [data-action=plex]:hover{filter:brightness(1.08)}
-body[data-state=on] [data-action=plex]:active{filter:brightness(.85)}
+body.tools nav{grid-template-columns:1fr}
+body.tools nav button{display:flex;align-items:center;justify-content:space-between;text-align:left}
+body.tools nav span{color:var(--muted);font-weight:400}
 #main button:hover{filter:brightness(1.13)}#main button:active{filter:brightness(.8)}
 nav{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:7px 0}
 nav button:last-child:nth-child(odd){grid-column:1/-1}footer{border-top:1px solid var(--line);padding-top:6px}
@@ -35,7 +33,7 @@ footer button{border:0;font-weight:400;color:var(--muted);padding:7px 6px}
 @keyframes spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head>
-<body><header><h1><img alt="" width="30" height="30" src="../art/BeerVolcano.png">Beer Volcano</h1><span id="state" role="status">Checking</span></header>
+<body><header><h1><img alt="" width="30" height="30" src="../art/BeerVolcano.png">Settings</h1><span id="state" role="status">Checking</span></header>
 <main>
 <section class="vpn" aria-labelledby="vpn-title" aria-live="polite">
 <h2 id="vpn-title">NordVPN</h2>
@@ -72,25 +70,43 @@ function render(data){
  updateVPN("#mac-vpn",mac,mac==="Connected");
  const titles={setup:"Welcome",on:"Running",off:"Stopped",blocked:"VPN blocked",unavailable:"Docker off",error:"Check status",partial:"Check VPN",busy:"Working"};
  document.body.dataset.state=state;
- const next=JSON.stringify([state,message,busy]);
+ const tools=data.tools&&state==="on"&&!busy;
+ const next=JSON.stringify([state,message,busy,!!tools]);
  const height=()=>Math.ceil(q("footer").getBoundingClientRect().bottom+10);
  if(document.body.dataset.last===next)return height();
  document.body.dataset.last=next;
  q("#state").textContent=busy?"Working…":titles[state];q("#state").dataset.status=state;
  const warning=!busy&&["off","blocked"].includes(state)?" Starting may resume saved downloads and uploads.":"";
- q("#detail").textContent=message+warning;document.body.setAttribute("aria-busy",String(!!busy));
+ document.body.classList.toggle("tools",!!tools);
+ q(".vpn").hidden=!!tools;
+ q("h1").lastChild.textContent=tools?"Advanced tools":"Settings";
+ q("#detail").textContent=tools?"These links open separate apps. Use Downloads in Plex for permission review.":state==="on"&&!busy?"Use Downloads in Plex to request a title and check progress.":message+warning;document.body.setAttribute("aria-busy",String(!!busy));
  const previous=document.activeElement?.dataset?.action;
  for(const id of ["#main","nav","footer"])q(id).replaceChildren();
  const primary=["setup","blocked"].includes(state)?"setup":["on","partial","error"].includes(state)?"stop":"start";
- button("#main",busy||actions[primary],primary,!!busy||state==="busy"||state==="unavailable");
- const shortcuts=state==="on"?['plex','queue','movies','shows','search','subs','library']:
-   state==="blocked"?['start','plex','library']:["off","error"].includes(state)?['plex','library','setup']:[];
- for(const key of shortcuts)button("nav",actions[key],key,!!busy);
+ const disabled=!!busy||state==="busy"||state==="unavailable";
+ if(tools){
+  button("#main","← Back to settings","tools");
+  for(const [key,label] of Object.entries({movies:"Radarr",shows:"Sonarr",queue:"Transmission",search:"Prowlarr",subs:"Bazarr"})){
+   button("nav",actions[key],key);
+   const name=document.createElement("span");name.textContent=label;q("nav button:last-child").append(name)
+  }
+ }else if(state==="on"||state==="off"){
+  button("#main",actions.plex,"plex",!!busy);
+  button("nav",busy||actions[primary],primary,disabled);
+  if(state==="on")button("nav","Advanced tools","tools",!!busy);
+  else button("nav",actions.setup,"setup",!!busy);
+  button("nav",actions.library,"library",!!busy)
+ }else{
+  button("#main",busy||actions[primary],primary,disabled);
+  const recovery=state==="blocked"?["start","plex","library"]:state==="error"?["plex","library","setup"]:[];
+  for(const key of recovery)button("nav",actions[key],key,!!busy)
+ }
  button("footer",actions.help,"help",!!busy);
  button("footer",actions.status,"status",!!busy);
  if(["setup","off","unavailable","blocked"].includes(state))button("footer","Quit menu","quit",!!busy);
  if(previous)document.querySelector('[data-action="'+previous+'"]')?.focus({preventScroll:true});
  return Math.ceil(document.querySelector("footer").getBoundingClientRect().bottom+10)
 }
-document.addEventListener("keydown",e=>{if(e.key==="Escape")send("close")});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")send(document.body.classList.contains("tools")?"tools":"close")});
 </script></body></html>

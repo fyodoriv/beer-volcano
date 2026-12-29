@@ -18,7 +18,7 @@ struct Session {
     let workers=["transmission","sonarr","radarr","prowlarr","bazarr"]
     let ports=["transmission":9091,"sonarr":8989,"radarr":7878,"prowlarr":9696,"bazarr":6767]
     let links=["movies":("Add a movie","radarr","/add/new"),"shows":("Add a show","sonarr","/add/new"),
-               "queue":("Downloads","transmission","/transmission/web/"),"subs":("Subtitles","bazarr","/"),
+               "queue":("Transfer queue","transmission","/transmission/web/"),"subs":("Subtitles","bazarr","/"),
                "search":("Search sources","prowlarr","/"),"plex":("Open Plex","plex","/web/")]
     var actions:[String:String] {
         links.mapValues{$0.0}.merging(["start":"Start media apps","stop":"Stop media apps","status":"Refresh",

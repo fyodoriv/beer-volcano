@@ -22,9 +22,11 @@ final class PlexMenu: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
     var macVPN = "Checking…"
     var handling = false
     var guardPending = false
+    var showingTools = false
     var ready = false
     var pendingTap: String?
     var bridged = Set<String>()
+    var toolsTaps = 0
     let testing = CommandLine.arguments.contains("--check-ui")
     let backgroundLaunch = CommandLine.arguments.contains("--menu-only")
     var showOnLaunch = true
@@ -119,11 +121,10 @@ final class PlexMenu: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
             menu.addItem(NSMenuItem())
             menu.addItem(withTitle:"Edit",action:nil,keyEquivalent:"").submenu=edit
             NSApp.mainMenu=menu
-            bar = NSStatusBar.system.statusItem(withLength:NSStatusItem.variableLength)
+            bar = NSStatusBar.system.statusItem(withLength:NSStatusItem.squareLength)
             bar.button?.target = self
             bar.button?.action = #selector(toggle)
-            bar.button?.imagePosition = .imageLeading
-            bar.button?.setAccessibilityLabel("Beer Volcano")
+            if let button=bar.button {configureIcon(button)}
         }
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .nonPersistent()
@@ -179,6 +180,10 @@ final class PlexMenu: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
         guardPending=false
         guard let icon = menuIcon, icon.isValid, !icon.isTemplate,
               icon.size == NSSize(width:18,height:18) else {exit(6)}
+        let sample=NSButton(title:"Beer Volcano",target:nil,action:nil)
+        configureIcon(sample)
+        guard sample.title.isEmpty, sample.imagePosition == .imageOnly,
+              sample.image != nil, sample.toolTip?.contains(message) == true else {exit(6)}
         let json=String(data:try! JSONEncoder().encode(actions),encoding:.utf8)!
         let script="""
         (() => {
@@ -186,7 +191,8 @@ final class PlexMenu: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
           for(const state of ["setup","off","on","partial","blocked","unavailable","error"]){
             const message="Downloads use a separate VPN. Your Mac connection stays independent.";
             const size=render({actions,state,message,macVPN:"Disconnected"});
-            if(state==='on'&&[...document.querySelectorAll('nav button')].map(b=>b.dataset.action).join()!=='plex,queue,movies,shows,search,subs,library')return 'shortcut order';
+            if(state==="on" && (q("#main button").dataset.action!=="plex" || !q("[data-action=tools]") || q("[data-action=queue]")))return "settings hierarchy";
+            if(state==="on" && !q("#detail").textContent.includes("Downloads in Plex"))return "missing Plex hint";
             const media=document.querySelector('#media-vpn');
             const mac=document.querySelector('#mac-vpn');
             if(mac.textContent!=="Disconnected" || (media.textContent==="Protected")!==(state==="on"))return false;
@@ -199,9 +205,17 @@ final class PlexMenu: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
             if(size>510||document.body.scrollWidth>332||buttons.some(b=>b.offsetHeight<44||parseFloat(getComputedStyle(b).fontSize)<14))return state+" height="+size+" width="+document.body.scrollWidth;
             if(['off','blocked'].includes(state)&&!document.querySelector('#detail').textContent.includes('uploads'))return 'missing transfer warning';
             if(state==='blocked'&&!document.querySelector('nav [data-action=start]'))return 'missing retry';
-            const want=['setup','blocked'].includes(state)?"setup":['on','partial','error'].includes(state)?'stop':'start';
-            if(document.querySelector('#main button').dataset.action!==want)return false;
+            const want=["setup","blocked"].includes(state)?"setup":["on","partial","error"].includes(state)?"stop":"start";
+            if(!buttons.some(b=>b.dataset.action===want))return "session control";
             for(const b of buttons){seen.add(b.dataset.action);b.click()}
+            if(state==="on"){
+              const height=render({actions,state,message,tools:true,macVPN:"Disconnected"});
+              const services=Array.from(document.querySelectorAll("nav button"));
+              if(services.length!==5||height>510||document.body.scrollWidth>332||services.some(b=>b.offsetHeight<44))return "tools layout";
+              for(const b of services){seen.add(b.dataset.action);b.click()}
+              q("#main button").click();
+              document.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape"}));
+            }
           }
           return Object.keys(actions).every(k=>seen.has(k))
         })()
@@ -209,7 +223,7 @@ final class PlexMenu: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
         web.evaluateJavaScript(script) { result,error in
             guard result as? Bool == true else {print(result as? String ?? "Menu layout test failed");exit(3)}
             DispatchQueue.main.asyncAfter(deadline:.now()+0.3) {
-                guard self.bridged.isSuperset(of:self.actions.keys) else {
+                guard self.toolsTaps==3, self.bridged.isSuperset(of:self.actions.keys) else {
                     print("Menu actions did not reach the native bridge");exit(5)
                 }
                 print("PASS WebKit controls, button clicks, target sizes and action parity")
@@ -232,6 +246,7 @@ final class PlexMenu: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
     @objc func toggle() {
         guard let button=bar.button else {return}
         if panel.isShown {panel.performClose(nil);return}
+        if showingTools {showingTools=false;render()}
         macVPN="Checking…"
         if ready {web.evaluateJavaScript("updateVPN('#mac-vpn','Checking…',false);updateVPN('#media-vpn','Checking…',false)")}
         NSApp.activate(ignoringOtherApps:true)
@@ -242,8 +257,9 @@ final class PlexMenu: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
     func userContentController(_ controller:WKUserContentController,didReceive m:WKScriptMessage){
         guard m.frameInfo.isMainFrame, m.frameInfo.request.url?.isFileURL==true,
               let action=m.body as? String else {return}
-        if testing {bridged.insert(action);return}
+        if testing {bridged.insert(action);if action=="tools" {toolsTaps+=1};return}
         if action=="close" {panel.performClose(nil);return}
+        if action=="tools" && state=="on" && working.isEmpty {showingTools.toggle();render();return}
         if action=="quit" && ["setup","off","blocked","unavailable"].contains(state) && !handling {
             NSApp.terminate(nil);return
         }
@@ -293,20 +309,22 @@ final class PlexMenu: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
             }
         }
     }
+    func configureIcon(_ button:NSButton){
+        let label = working.isEmpty ? message : working
+        button.title = ""
+        button.image = menuIcon
+        button.imagePosition = .imageOnly
+        button.toolTip = "Beer Volcano · \(label)"
+        button.setAccessibilityLabel("Beer Volcano")
+        button.setAccessibilityValue(label)
+    }
     func render(){
         if testing {return}
         plexWindow.update(state:state,working:working)
-        if !working.isEmpty || ["error","blocked","partial"].contains(state) {
-            let mark = working.isEmpty ? "exclamationmark.shield" : "clock"
-            bar.button?.image=NSImage(systemSymbolName:mark,accessibilityDescription:"Beer Volcano")
-        } else {
-            bar.button?.image = menuIcon
-        }
-        let suffix = state=="on" ? " · On" : state=="off" ? " · Off" : ""
-        bar.button?.title = " Beer Volcano" + (working.isEmpty ? suffix : "")
-        bar.button?.toolTip="Beer Volcano · Open for live VPN status"
+        if let button=bar.button {configureIcon(button)}
         guard ready else {return}
-        let data:[String:Any]=["actions":actions,"state":state,"message":message,"busy":working,"macVPN":macVPN]
+        if state != "on" || !working.isEmpty {showingTools=false}
+        let data:[String:Any]=["actions":actions,"state":state,"message":message,"busy":working,"macVPN":macVPN,"tools":showingTools]
         guard let output=try? JSONSerialization.data(withJSONObject:data),let json=String(data:output,encoding:.utf8) else{return}
         web.evaluateJavaScript("render(\(json))"){ result,_ in
             if let h=result as? NSNumber {self.panel.contentSize=NSSize(width:332,height:h.doubleValue)}

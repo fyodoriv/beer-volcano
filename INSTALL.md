@@ -24,7 +24,7 @@ git clone https://github.com/fyodoriv/beer-volcano.git && cd beer-volcano && ./s
 2. Setup installs Beer Volcano in `~/Applications` or reuses a compatible copy. Keep the cloned folder for the [Claude Code and Codex shortcuts](skills/beer-volcano/SKILL.md).
 3. On first use, enter your **NordVPN service credentials** in the **Set up NordVPN** window on your Mac. Keep them out of chat. Choose **Save setup**.
 
-**Setup never starts or stops transfers.** When you’re ready, choose **Beer Volcano → Start media apps** in the menu bar. Wait for **Download apps · Protected**. The separate **This Mac** indicator can stay disconnected.
+**Setup never starts or stops transfers.** When you’re ready, choose the volcano icon and **Start media apps** in the menu bar. Wait for **Download apps · Protected**. The separate **This Mac** indicator can stay disconnected.
 
 If setup stops, fix the reported problem and run `./setup` again inside the existing folder.
 
@@ -63,11 +63,11 @@ Choose **Start media apps**. The first run can take several minutes while Docker
 
 **This Mac · Disconnected** can be normal. It describes the separate Mac VPN. See the [example menu](docs/screenshots/session.png).
 
-On first use, set local logins in the media managers when prompted. Open **Search sources** and configure only sources that permit automated access and sharing. There are no bundled sources.
+On first use, set local logins in the media managers when prompted. Open **Advanced tools → Search sources** and configure only sources that permit automated access and sharing. There are no bundled sources.
 
 ### Request a movie or season
 
-1. In the Mac window, open **Downloads** in the toolbar. Type a title and choose **Find**.
+1. In the Mac window, use **Downloads**. If the panel is closed, choose **Downloads** or press **Shift–Command–R**. Type a title and choose **Find**.
 2. Check the year. For TV, choose one season. Select **Review movie** or **Review season**.
 3. Read the [permission prompt](docs/screenshots/review.png). Choose **Cancel** if unsure. Otherwise choose **I have permission · Request**.
 4. Watch [Activity](docs/screenshots/activity.png). The panel refreshes every eight seconds while open. Once the manager imports the file, give Plex time to scan the library.
@@ -101,12 +101,14 @@ If the issue persists, [report it without private data](CONTRIBUTING.md).
 
 ## Service reference
 
+With the media apps running, choose the volcano icon in the menu bar and open **Advanced tools**. Use these services for configuration. Review new requests in the Plex window.
+
 | Menu item | Service | Purpose |
 | --- | --- | --- |
 | Add a movie | Radarr | Movie profiles and imports |
 | Add a show | Sonarr | TV seasons and episode imports |
 | Search sources | Prowlarr | Authorized indexers |
-| Downloads in the menu bar | Transmission | Transfer queue and upload settings |
+| Transfer queue | Transmission | Transfer queue and upload settings |
 | Subtitles | Bazarr | English subtitle providers |
 
 Gluetun supplies the VPN network for all five services. The **Downloads** button in the Plex window opens the companion panel. Direct changes in the service interfaces can bypass its confirmation step.

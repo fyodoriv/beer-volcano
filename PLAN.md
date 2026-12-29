@@ -7,7 +7,7 @@
 ### What works today
 
 - **Setup.** [One command](INSTALL.md#or-run-this-in-terminal) checks the Mac and installs or reuses the app. Starting the media services is a separate step.
-- **Requests.** Choose **Open Plex** from the menu bar, then **Downloads** in the window’s toolbar. Review one movie or season and confirm permission before sending the request. Plex pages stay unchanged. Playback starts after import and a library scan.
+- **Requests.** Choose the volcano icon in the menu bar, then **Open Plex**. The **Downloads** panel opens beside Plex. Use **Shift–Command–R** to hide it or bring it back. Review one movie or season and confirm permission before sending the request. Plex pages stay unchanged. Playback starts after import and a library scan.
 - **Releases.** Each push to `main` runs source and history checks, an Apple silicon build and service image checks. When all three pass, GitHub publishes a source ZIP with a checksum and build attestation. [Verifying an update](INSTALL.md#verify-an-update) leaves the installed app alone.
 
 ### Release checks and next steps

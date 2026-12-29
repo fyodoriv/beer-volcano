@@ -10,19 +10,19 @@ Request a movie or TV season on your Mac, then watch it in Plex. Beer Volcano ru
 
 ## Features
 
-Choose **Open Plex**, then **Downloads** in the Mac window’s toolbar. This opens the request panel. The menu bar’s **Downloads** opens Transmission instead.
+Choose the volcano icon in the menu bar, then **Open Plex**. The **Downloads** panel opens alongside Plex on first launch. Use the toolbar button or **Shift–Command–R** to hide or reopen it.
 
 | Check the connection | Review a request | Follow the download |
 | --- | --- | --- |
 | [![Menu showing protected downloads with the Mac VPN disconnected](docs/screenshots/session.png)](docs/screenshots/session.png) | [![Permission review for season two of Field Notes](docs/screenshots/review.png)](docs/screenshots/review.png) | [![Activity showing an episode at 72 percent](docs/screenshots/activity.png)](docs/screenshots/activity.png) |
 | Check **Download apps** in the menu bar. | Enter a title and choose **Find**. Check the year and select one movie or season. | **Activity** refreshes every eight seconds while the panel is open. |
 
-Select a screenshot to enlarge it. These examples use simulated data.
+Select a screenshot to enlarge it. These examples use simulated data from the previous layout. Service links now appear under **Advanced tools**.
 
 Searching adds nothing. Choose **Review movie** or **Review season** to [check your selection](INSTALL.md#request-a-movie-or-season). Choose **I have permission · Request** to send it, or **Cancel** if unsure.
 
 - **Picture quality.** Beer Volcano looks for 4K first and falls back to 1080p. The default limits are 100 GiB per movie release and 20 GiB per TV release.
-- **English subtitles.** The app checks for embedded English tracks. Add providers under **Subtitles** and set English as your preferred language in Plex. Availability varies by title.
+- **English subtitles.** The app checks for embedded English tracks. Add providers under **Advanced tools → Subtitles** and set English as your preferred language in Plex. Availability varies by title.
 - **Session controls.** Choose **Stop media apps** to stop transfers and keep Plex running. Closing the Plex window leaves transfers running.
 - **Playback.** Watch in Plex after import and a library scan. **Open in Browser** opens regular Plex Web. This version leaves Plex pages unchanged and has no partial playback or VLC integration.
 
@@ -62,7 +62,7 @@ Setup [checks your Mac](scripts/doctor.sh). It installs the app in `~/Applicatio
 1. Choose **Set up NordVPN** in the menu bar. Enter your [NordVPN service credentials](https://support.nordvpn.com/hc/en-us/articles/19685514639633-How-to-find-your-service-credentials-for-manual-NordVPN-setup) in the Mac dialog, never in chat. Choose **Save setup**.
 2. Open **Media folders**. Point your Plex libraries at the **Movies** and **TV Shows** folders under `~/Movies/Beer Volcano`.
 3. Choose **Start media apps**. The first run can take several minutes. Wait for **Running** and **Download apps · Protected**. **This Mac · Disconnected** is normal if the Mac VPN is off.
-4. Open **Guide** for help with local logins. Add an authorized source under **Search sources**. Choose **Open Plex** and sign in.
+4. Open **Guide** for help with local logins. Open **Advanced tools → Search sources** to add an authorized source. Choose **Open Plex** and sign in.
 
 Keep the cloned folder for the [agent shortcuts](skills/beer-volcano/SKILL.md). Check status with `/beer-volcano` in Claude Code or `$beer-volcano` in Codex.
 
