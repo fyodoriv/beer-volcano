@@ -278,3 +278,15 @@ Result — Rendered and inspected the 20 cinema concepts and 10 Close-up variati
 **Pivot** — Hold the build for a missing control, a permission or isolation failure, or one regression in the packaged UI tests.
 
 **Anchor** — The existing [Plex window](app/PlexWindow.swift) and [offline checks](scripts/check.sh) define the baseline.
+
+## 2026-12-28 · Optional NordVPN validation
+
+**Hypothesis** — Users who manage their own network can complete setup without a NordVPN account. Users who require NordVPN retain a blocking safety check.
+
+**Measurement** — Run `heavy-run --browser bash scripts/check.sh`. Exercise both connection modes, missing or damaged settings, guard failure, setup while running, the status command and Downloads. Use isolated sample data.
+
+**Success** — Zero NordVPN credentials or provider checks in self-managed mode. Zero claims of verified protection in that mode. All five workers share the selected network. Failed required checks allow zero requests and stop the workers. Existing configurations still require NordVPN.
+
+**Pivot** — Hold the release for one silent downgrade, misleading status, automatic start or failed isolation test.
+
+**Anchor** — The [session controller](app/Session.swift) owns the start and guard checks. Docker documents [shared container networking](https://docs.docker.com/engine/network/#container-networks).
