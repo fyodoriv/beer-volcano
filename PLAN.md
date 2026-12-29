@@ -350,3 +350,15 @@ Result — Rendered and inspected the 20 cinema concepts and 10 Close-up variati
 **Pivot** — On one wrong estimate, show an unknown state. If either player blocks full screen, use native presentation. Hold delivery on any regression.
 
 **Anchor** — At 99edff0, [Activity](resources/Requests.html) shows percentages, the [Mac toolbar](app/PlexWindow.swift) assumes Safari and [setup](INSTALL.md) uses separate prompts.
+
+## 2026-12-29 · Follow a title in Plex
+
+**Hypothesis** — When people open a movie or show in Beer Volcano, they can see what is on this computer and choose what to do without typing the title again. Clear settings, native icons and feedback help people use either VPN mode, choose both folders and open Plex here or in a browser. Removing duplicate Docker work should make starting and stopping faster.
+
+**Measurement** — Run `heavy-run --browser bash scripts/check.sh` on Mac and `./windows/check.ps1` on Windows. Compare Docker calls and median warm start and stop times across at least five offline trials per version. Review the menu and tray, settings, Plex title changes, local status, playback, transfer controls, loading and recovery.
+
+**Success** — Both desktops pass the same scenarios. Zero automatic requests, wrong transfers or lost files. Save each folder independently. Reduce each warm path by at least one Docker call and lower its median time.
+
+**Pivot** — Keep all connection checks. Stop on a failed safety check, a lost setting or no performance gain. Ask people to choose when a title is uncertain.
+
+**Anchor** — At 4edc542 the [panel](resources/Requests.html) requires a second search. The [Mac](app/Session.swift) and [Windows](windows/Session.cs) sessions use fixed folders. Follow the [Apple Human Interface Guidelines](https://developer.apple.com/design/human-interface-guidelines/) and [Windows design guidance](https://learn.microsoft.com/windows/apps/design/).
