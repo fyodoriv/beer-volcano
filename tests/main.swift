@@ -33,7 +33,8 @@ func checkConnections() throws {
     if !CommandLine.arguments.contains("--spec-only") {try app.compose(["config","-q"])}
 
     // Simulate only Docker's command replies. Never start networked workers in tests.
-    let workers=Set(app.workers),rule=app.dropRule
+    let workers=Set(app.workers),rule=app.dropRule,project=app.project
+    let manifest=app.path("compose.json")
     var running=Set<String>(),calls=[String](),passed=false,isolated=true,healthy=true
     app.testCommand={args,executable in
         let cmd=args.joined(separator:" ")
@@ -41,7 +42,11 @@ func checkConnections() throws {
         if executable != nil {return ""}
         switch args[0] {
         case "ps":return running.sorted().joined(separator:"\n")
+        case "stop":
+            for name in running where args.contains(project+"-"+name+"-1") {running.remove(name)}
+            return ""
         case "compose":
+            guard (try? Data(contentsOf:manifest)) != nil else {throw Failure("Missing Compose file.")}
             if args.contains("up") {
                 if args.contains("--no-deps") {running.formUnion(workers)}
                 else {running.insert("vpn")}
@@ -80,6 +85,19 @@ func checkConnections() throws {
     precondition(app.invoke("start")["state"]=="on")
     passed=false
     precondition(app.invoke("guard")["state"]=="blocked" && running.isEmpty)
+    passed=true
+    let original=try Data(contentsOf:manifest)
+    var failures=[String]()
+    for damage in ["missing","unreadable"] {
+        precondition(app.invoke("start")["state"]=="on")
+        try app.files.removeItem(at:manifest)
+        if damage=="unreadable" {try app.folder(manifest)}
+        if app.invoke("guard")["state"] != "blocked" || !running.isEmpty {failures.append(damage)}
+        running.removeAll()
+        if damage=="unreadable" {try app.files.removeItem(at:manifest)}
+        try app.write(original,"compose.json")
+    }
+    if !failures.isEmpty {throw Failure("Safety stop failed with a "+failures.joined(separator:" or ")+" Compose file.")}
     try app.write(Data("unknown".utf8),"connection")
     precondition(app.invoke("start")["state"]=="error")
     try app.write(Data("self-managed".utf8),"connection")

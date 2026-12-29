@@ -200,9 +200,11 @@ struct Session {
         guard !id.isEmpty, modes==Array(repeating:"container:"+id,count:workers.count) else {throw Failure("A media app is outside the selected network.")}
     }
     func stop()throws {
-        if !(try running()).isDisjoint(with:workers) {try compose(["stop","-t","45"]+workers)}
+        // Use the same project containers as verifyWorkers, even if compose.json is lost.
+        let active=try running().intersection(workers).sorted()
+        if !active.isEmpty {try run(["stop","-t","45"]+active.map{project+"-"+$0+"-1"},135)}
         guard try running().isDisjoint(with:workers) else {throw Failure("Apps still running. Retry Stop.")}
-        if try running().contains("vpn") {try compose(["stop","-t","30","vpn"])}
+        if try running().contains("vpn") {try run(["stop","-t","30",gateway],135)}
         guard try running().isEmpty else {throw Failure("Stop incomplete. Retry Stop.")}
     }
     func helper(_ mode:String)throws {
@@ -257,8 +259,9 @@ struct Session {
         return "Unknown"
     }
     func status(_ action:String)throws->(String,String) {
-        guard ready else {return ("setup","Require NordVPN or manage your own connection. Setup leaves transfers off.")}
-        guard let live=try? running() else {return ("unavailable","Open Docker Desktop, then refresh.")}
+        let current=try? running()
+        if !ready && current?.isEmpty != false {return ("setup","Require NordVPN or manage your own connection. Setup leaves transfers off.")}
+        guard let live=current else {return ("unavailable","Open Docker Desktop, then refresh.")}
         if live.isEmpty {return ("off",initialized ? "Queue saved. Plex playback stays available.":"First start installs the services. Allow several minutes.")}
         do {
             let mode=try connection()
