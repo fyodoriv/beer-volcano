@@ -254,3 +254,74 @@ fn permission_and_saved_counts() -> Result<()> {
     );
     Ok(())
 }
+
+#[test]
+fn audio_changes_wait_for_permission_and_valid_selection() {
+    let api = Fake::default();
+    for mut request in [movie(), show()] {
+        request["preferredAudio"] = json!("French");
+        request["rightsConfirmed"] = json!(false);
+        assert!(dispatch(&api, &request).is_err());
+        request["rightsConfirmed"] = json!(true);
+        request["year"] = json!(2001);
+        assert!(dispatch(&api, &request).is_err());
+    }
+    assert!(api.writes.lock().unwrap().is_empty());
+}
+
+#[test]
+fn custom_subtitle_rules_are_preserved() {
+    struct Custom(V);
+    impl Api for Custom {
+        fn call(&self, app: &str, path: &str, method: &str, _: Option<&V>) -> Result<V> {
+            assert_eq!(app, "bazarr");
+            assert_eq!(method, "GET");
+            assert_eq!(path, "system/languages/profiles");
+            Ok(json!([self.0]))
+        }
+    }
+    for (key, value) in [
+        ("name", json!("Personal")),
+        ("mustContain", json!(["dub"])),
+        (
+            "items",
+            json!([{"id":1,"language":"en"},{"id":2,"language":"es"}]),
+        ),
+        ("items", json!([{"id":1,"language":"en","forced":"True"}])),
+        ("cutoff", json!(null)),
+    ] {
+        let mut profile = json!({"name":"English","profileId":1,"profileType":"basic","items":[{"id":1,"language":"en"}],"cutoff":1});
+        profile[key] = value;
+        assert!(beer_volcano::languages::subtitles(&Custom(profile), "fr").is_err());
+    }
+}
+
+#[test]
+fn confirm_both_subtitle_settings_before_reporting_success() {
+    struct PartialSave(Mutex<V>);
+    impl Api for PartialSave {
+        fn call(&self, _: &str, path: &str, _: &str, data: Option<&V>) -> Result<V> {
+            match path {
+                "system/languages/profiles" => Ok(self.0.lock().unwrap().clone()),
+                "system/languages" => Ok(json!([
+                    {"code2":"it","enabled":true},{"code2":"en","enabled":true},{"code2":"fr","enabled":false}
+                ])),
+                "system/settings" => {
+                    let body = data.unwrap();
+                    assert_eq!(body["languages-enabled"], json!(["it", "en", "fr"]));
+                    let items = &body["languages-profiles"][0]["items"];
+                    assert_eq!(items[0]["language"], "en");
+                    assert_eq!(items[1]["language"], "fr");
+                    *self.0.lock().unwrap() = body["languages-profiles"].clone();
+                    Ok(json!({}))
+                }
+                _ => panic!("Unexpected operation"),
+            }
+        }
+    }
+    let api = PartialSave(Mutex::new(
+        json!([{"name":"English","profileId":1,"profileType":"basic","items":[{"id":1,"language":"en"}],"cutoff":1}]),
+    ));
+    assert!(beer_volcano::languages::subtitles(&api, "fr").is_err());
+    assert_eq!(api.0.lock().unwrap()[0]["items"][1]["language"], "fr");
+}

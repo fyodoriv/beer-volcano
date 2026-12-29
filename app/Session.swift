@@ -14,6 +14,26 @@ enum Connection:String {
     case selfManaged="self-managed"
 }
 
+// These ISO 639-1 choices belong to the current Mac user, including while offline.
+struct Languages:Codable,Equatable {
+    static let names=[
+        "en":"English","ar":"Arabic","bs":"Bosnian","bg":"Bulgarian","ca":"Catalan",
+        "zh":"Chinese","hr":"Croatian","cs":"Czech","da":"Danish","nl":"Dutch",
+        "et":"Estonian","fi":"Finnish","fr":"French","de":"German","el":"Greek",
+        "he":"Hebrew","hi":"Hindi","hu":"Hungarian","is":"Icelandic","id":"Indonesian",
+        "it":"Italian","ja":"Japanese","ko":"Korean","lv":"Latvian","lt":"Lithuanian",
+        "mk":"Macedonian","ml":"Malayalam","no":"Norwegian","fa":"Persian","pl":"Polish",
+        "pt":"Portuguese","ro":"Romanian","ru":"Russian","sr":"Serbian","sk":"Slovak",
+        "sl":"Slovenian","es":"Spanish","sv":"Swedish","ta":"Tamil","th":"Thai",
+        "tr":"Turkish","uk":"Ukrainian","vi":"Vietnamese"
+    ]
+    var audio="en"
+    var subtitles="en"
+    var valid:Bool {Self.names[audio] != nil && Self.names[subtitles] != nil}
+    var audioName:String {Self.names[audio] ?? "English"}
+    var subtitleName:String {Self.names[subtitles] ?? "English"}
+}
+
 // One private project per macOS user. Docker owns running jobs across menu launches.
 struct Session {
     let root:URL
@@ -28,7 +48,7 @@ struct Session {
                "search":("Search sources","prowlarr","/"),"plex":("Open Plex","plex","/web/")]
     var actions:[String:String] {
         links.mapValues{$0.0}.merging(["start":"Start media apps","stop":"Stop media apps","status":"Refresh",
-            "setup":"Connection settings","library":"Media folders","help":"Guide"]) {a,_ in a}
+            "setup":"Connection settings","languages":"Languages","library":"Media folders","help":"Guide"]) {a,_ in a}
     }
     init(home:URL = FileManager.default.homeDirectoryForCurrentUser, trial:String?=nil) {
         root=home.appendingPathComponent("Library/Application Support/Beer Volcano")
@@ -46,6 +66,24 @@ struct Session {
         let file=path(name)
         try data.write(to:file,options:.atomic)
         try files.setAttributes([.posixPermissions:0o600],ofItemAtPath:file.path)
+    }
+    var languages:Languages {savedLanguages ?? Languages()}
+    var savedLanguages:Languages? {
+        guard let data=try? Data(contentsOf:path("languages.json")),
+              let choices=try? JSONDecoder().decode(Languages.self,from:data),choices.valid else {return nil}
+        return choices
+    }
+    func choose(_ choices:Languages)throws {
+        guard choices.valid else {throw Failure("Choose both languages.")}
+        try folder(root)
+        try write(try JSONEncoder().encode(choices),"languages.json")
+    }
+    func syncSubtitles(_ choices:Languages)throws {
+        guard choices.valid,choices==savedLanguages,
+              let binary=Bundle.main.executableURL?.deletingLastPathComponent().appendingPathComponent("bv-core") else {
+            throw Failure("Check the language choices.")
+        }
+        try run(["languages",project,path("config").path,choices.subtitles],80,binary.path)
     }
     func connection()throws->Connection {
         let file=path("connection")
@@ -297,7 +335,8 @@ struct Session {
         if action=="actions" {return actions}
         func reply(_ state:String,_ message:String)->[String:String] {
             let mode=try? connection()
-            return ["state":state,"message":message,"connection":mode?.rawValue ?? "unknown",
+            let prefs=languages
+            return ["audio":prefs.audio,"subtitles":prefs.subtitles,"state":state,"message":message,"connection":mode?.rawValue ?? "unknown",
                     "macVPN":mode == .nordVPN ? macVPN():"Not checked"]
         }
         do {

@@ -108,6 +108,20 @@ func checkConnections() throws {
 func check() throws {
     defer {try? FileManager.default.removeItem(at:root)}
     try checkConnections()
+    precondition(trial.languages==Languages())
+    let picks=Languages(audio:"fr",subtitles:"uk")
+    try trial.choose(picks)
+    precondition(Session(home:root).languages==picks && !trial.ready)
+    do {try trial.choose(Languages(audio:"xx",subtitles:"en"));preconditionFailure()} catch is Failure {}
+    let attributes=try trial.files.attributesOfItem(atPath:trial.path("languages.json").path)
+    precondition(trial.languages==picks && attributes[.posixPermissions] as? Int==0o600)
+    for invalid in ["{",#"{"audio":"xx","subtitles":"fr"}"#] {
+        try trial.write(Data(invalid.utf8),"languages.json")
+        precondition(trial.savedLanguages==nil)
+    }
+    try trial.choose(Languages())
+    precondition(trial.languages==Languages())
+    print("PASS offline language choices, validation, persistence and English reset")
     precondition(trial.root.lastPathComponent=="Beer Volcano" && trial.media.lastPathComponent=="Beer Volcano")
     precondition(Session(home:root).project=="beervolcano\(getuid())")
     let upgrade=root.appendingPathComponent("upgrade")
@@ -173,5 +187,15 @@ func check() throws {
     let live=try trial.running()
     precondition(trial.initialized && live.isEmpty)
     print("PASS isolated first-run setup, app connections, limits and shutdown")
+    try trial.compose(["up","-d","--pull","never"],offline:true)
+    try trial.verifyWorkers()
+    guard try trial.run(["inspect","-f","{{.HostConfig.NetworkMode}}",trial.gateway])=="none" else {throw Failure("Offline network required.")}
+    let check=Process()
+    check.executableURL=Bundle.main.executableURL?.deletingLastPathComponent().appendingPathComponent("language-test")
+    check.arguments=["language-test",trial.project,trial.path("config").path]
+    try check.run()
+    check.waitUntilExit()
+    guard check.terminationStatus==0 else {throw Failure("Offline language check failed.")}
+    print("PASS real isolated movie and show audio profiles, English plus French subtitles and reset")
 }
 do {try check()} catch {print((error as? Failure)?.text ?? "Test failed"); exit(1)}

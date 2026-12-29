@@ -11,6 +11,7 @@ Use the trusted project folder. Resolve this file and go up three directories to
 
 - For “Set up Beer Volcano”, run `./setup` from the project folder. Resolve any missing prerequisite using INSTALL.md. If Docker Desktop is installed but stopped, open it and retry after it is ready. Keep the folder for subsequent agent use.
 - Leave the choice of connection to the user in the Mac dialog. **Require NordVPN** is the default and requires service credentials. **Use my own network** requires explicit confirmation, skips all VPN checks and can allow unprotected transfers. Never opt out for the user or change modes after a failed check. If the dialog is closed, open **Connection settings** while stopped. Use `scripts/bv check` after setup.
+- After the connection dialog, ask the user to choose audio and subtitle languages on the Mac. To change them later, open **Languages** in the menu or **Change** in Downloads. With the menu running, use `"/Applications/Beer Volcano.app/Contents/MacOS/BeerVolcano" --action languages` to show the picker. Check `audio` and `subtitles` in status for the saved codes. Leave Plex account settings unchanged.
 - For a status request or bare invocation, only run `scripts/bv check`. For development, see CONTRIBUTING.md. On a new library, help the user add the folders shown by **Media folders** in Plex. Preserve settings and shortcuts. A failed safety check can stop a running session. Report it and leave the session stopped.
 
 ## Everyday use

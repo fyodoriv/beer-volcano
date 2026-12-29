@@ -24,14 +24,16 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
     var testMessages=[String]()
     var inFlight=false
     var control:((String)->Void)?
+    var languageDetail=""
     var currentState="off", currentWork="", currentConnection="nordvpn"
     func update(state:String,working:String,connection:String) {
         let changed=state != currentState || working != currentWork || connection != currentConnection
         currentConnection=connection
         currentState=state; currentWork=working
         guard loaded && !testing else {return}
-        let args=["state":state,"working":working,"connection":connection]
-        side.callAsyncJavaScript("sessionState(state,working,connection)",arguments:args,in:nil,in:.page,completionHandler:nil)
+        let prefs=Session().languages
+        let args=["state":state,"working":working,"connection":connection,"audio":prefs.audioName,"subs":prefs.subtitleName,"detail":languageDetail]
+        side.callAsyncJavaScript("sessionState(state,working,connection);showLanguages(audio,subs,detail)",arguments:args,in:nil,in:.page,completionHandler:nil)
         if changed && working.isEmpty && panelWidth.constant>0 {refresh()}
     }
 
@@ -170,7 +172,7 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
         guard m.webView===side,m.name=="requests",
               let page=Bundle.main.url(forResource:"Requests",withExtension:"html"),
               m.frameInfo.request.url?.standardizedFileURL==page.standardizedFileURL,
-              let action=body["action"] as? String,["search","add","queue","close","setup","start","stop"].contains(action) else{return}
+              let action=body["action"] as? String,["search","add","queue","close","setup","start","stop","languages"].contains(action) else{return}
         if action=="add" {
             guard body["rightsConfirmed"] as? Bool==true,body["automatic"]==nil else{return}
             if !testing && (currentState != "on" || !window.isVisible || panelWidth.constant==0) {
@@ -180,6 +182,7 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
         }
         if testing {testMessages.append(action);return}
         if action=="close" {setPanel(false);return}
+        if action=="languages" {control?(action);return}
         if action=="setup" {
             if currentState=="blocked" && currentWork.isEmpty {control?(action)}
             return
@@ -230,7 +233,9 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
             p.environment=["HOME":home,"DOCKER_HOST":"unix://"+home+"/.docker/run/docker.sock","PATH":"/usr/local/bin:/usr/bin:/bin"]
             p.arguments=["request",project]
             p.standardInput=input;p.standardOutput=output;p.standardError=FileHandle.nullDevice
-            let payload=try JSONSerialization.data(withJSONObject:["keys":keys,"message":body])
+            var message=body
+            if body["action"] as? String=="add" {message["preferredAudio"]=Session().languages.audioName}
+            let payload=try JSONSerialization.data(withJSONObject:["keys":keys,"message":message])
             try p.run()
             let timeout=DispatchWorkItem{if p.isRunning {p.terminate()}}
             DispatchQueue.global().asyncAfter(deadline:.now()+65,execute:timeout)
@@ -248,6 +253,10 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
     func testPanel(){
         let script="""
         (() => {
+          sessionState('off','');
+          showLanguages('French','Ukrainian','Saved choices apply when the media apps start.');
+          if($('#languages').disabled||!$('#languages').innerText.includes('French')||!$('#languages').innerText.includes('Ukrainian'))return 'language access';
+          $('#languages').click();
           sessionState('on','','self-managed');
           response('queue',{protected:false,selfManaged:true,count:0,rows:[]});
           if($('#status').dataset.verified!=='false'||$('#networkWarning').hidden||$('#search').disabled)return 'self-managed availability';
@@ -310,7 +319,7 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
         """
         side.evaluateJavaScript(script){value,err in
             DispatchQueue.main.asyncAfter(deadline:.now()+0.3){
-                guard value as? Bool==true,self.testMessages==["setup","start","start","stop","search","add","queue","search","search","add","queue"] else {print("FAIL request panel",value ?? "nil",self.testMessages,err?.localizedDescription ?? "");exit(4)}
+                guard value as? Bool==true,self.testMessages==["languages","setup","start","start","stop","search","add","queue","search","search","add","queue"] else {print("FAIL request panel",value ?? "nil",self.testMessages,err?.localizedDescription ?? "");exit(4)}
                 print("PASS movie and season review, cancellation, synthetic click rejection, single submission, progress and offline reset");exit(0)
             }
         }

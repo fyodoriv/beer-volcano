@@ -25,10 +25,24 @@ impl Api for Services {
         let (port, version, kind) = match service {
             "radarr" => (7878, 3, "movie"),
             "sonarr" => (8989, 3, "show"),
+            "bazarr" if self.config.is_some() => (6767, 0, ""),
             "prowlarr" if self.config.is_some() => (9696, 1, ""),
             _ => bail!("service"),
         };
         let key = match &self.config {
+            Some(root) if service == "bazarr" => {
+                let config = std::fs::read_to_string(root.join("bazarr/config/config.yaml"))?;
+                config
+                    .lines()
+                    .skip_while(|line| line.trim_end() != "auth:")
+                    .skip(1)
+                    .take_while(|line| line.starts_with(' ') || line.is_empty())
+                    .find_map(|line| line.strip_prefix("  apikey:"))
+                    .context("subtitle settings")?
+                    .trim()
+                    .trim_matches(['\'', '"'])
+                    .to_owned()
+            }
             Some(root) => setup::key(root, service)?,
             None => self.keys[kind].as_str().context("key")?.to_owned(),
         };
@@ -39,7 +53,28 @@ impl Api for Services {
         // Only fixed loopback URLs inside the worker network. Disable curl config files,
         // redirects and proxies. Send headers and JSON on stdin, never on the command line.
         let mut input = format!("header = \"X-Api-Key: {key}\"\n");
-        if let Some(body) = data {
+        let form = service == "bazarr";
+        if let Some(body) = data
+            && form
+        {
+            ensure!(
+                method == "POST" && route == "system/settings",
+                "subtitle settings"
+            );
+            let profiles = body["languages-profiles"].to_string();
+            input.push_str(&format!(
+                "data-urlencode = {}\n",
+                serde_json::to_string(&format!("languages-profiles={profiles}"))?
+            ));
+            for code in body["languages-enabled"].as_array().context("languages")? {
+                let code = code.as_str().context("language")?;
+                ensure!(
+                    code.bytes().all(|c| c.is_ascii_alphabetic() || c == b'-'),
+                    "language"
+                );
+                input.push_str(&format!("data-urlencode = \"languages-enabled={code}\"\n"));
+            }
+        } else if let Some(body) = data {
             input.push_str(&format!(
                 "data-raw = {}\n",
                 serde_json::to_string(&body.to_string())?
@@ -48,7 +83,11 @@ impl Api for Services {
         let user = format!("{}:{}", unsafe { libc::getuid() }, unsafe {
             libc::getgid()
         });
-        let url = format!("http://127.0.0.1:{port}/api/v{version}/{route}");
+        let url = if form {
+            format!("http://127.0.0.1:{port}/api/{route}")
+        } else {
+            format!("http://127.0.0.1:{port}/api/v{version}/{route}")
+        };
         let result = pipe(
             Command::new("/Applications/Docker.app/Contents/Resources/bin/docker").args([
                 "exec",
@@ -68,7 +107,11 @@ impl Api for Services {
                 "--request",
                 method,
                 "--header",
-                "Content-Type: application/json",
+                if form {
+                    "Content-Type: application/x-www-form-urlencoded"
+                } else {
+                    "Content-Type: application/json"
+                },
                 "--config",
                 "-",
                 "--write-out",
@@ -81,7 +124,7 @@ impl Api for Services {
         )?;
         let (body, code) = result.split_at(result.len().checked_sub(3).context("status")?);
         ensure!(code[0] == b'2', "service error");
-        if body.is_empty() {
+        if body.is_empty() || (form && method == "POST") {
             return Ok(json!({}));
         }
         Ok(serde_json::from_slice(body)?)
@@ -101,6 +144,40 @@ fn run() -> Result<()> {
         keys: Value::Null,
     };
     match mode.as_str() {
+        "languages" => {
+            let root = PathBuf::from(args.next().context("config")?);
+            let code = args.next().context("subtitles")?;
+            api.config = Some(root);
+            beer_volcano::languages::subtitles(&api, &code)?;
+        }
+        #[cfg(debug_assertions)]
+        "language-test" if project.starts_with("beervolcanotest") => {
+            let root = PathBuf::from(args.next().context("config")?);
+            api.config = Some(root);
+            use std::time::{Duration, Instant};
+            let deadline = Instant::now() + Duration::from_secs(75);
+            for service in ["radarr", "sonarr", "bazarr"] {
+                let route = if service == "bazarr" {
+                    "system/languages"
+                } else {
+                    "language"
+                };
+                while api.get(service, route).is_err() {
+                    ensure!(Instant::now() < deadline, "services not ready");
+                    std::thread::sleep(Duration::from_secs(2));
+                }
+            }
+            for name in ["radarr", "sonarr"] {
+                for audio in ["English", "French", "French", "Unsupported"] {
+                    let (_, fallback) = beer_volcano::languages::audio(&api, name, audio)
+                        .with_context(|| format!("{name} audio"))?;
+                    ensure!(fallback == (audio == "Unsupported"), "audio fallback");
+                }
+            }
+            for code in ["fr", "fr", "en"] {
+                beer_volcano::languages::subtitles(&api, code)?;
+            }
+        }
         "connect" | "subtitles" => {
             let root = PathBuf::from(args.next().context("config")?);
             if mode == "subtitles" {
@@ -123,7 +200,11 @@ fn run() -> Result<()> {
     Ok(())
 }
 fn main() {
-    if run().is_err() {
+    if let Err(_issue) = run() {
+        #[cfg(debug_assertions)]
+        if env::args().nth(1).as_deref() == Some("language-test") {
+            eprintln!("Offline language test: {_issue:#}");
+        }
         eprintln!("Beer Volcano could not complete the service check.");
         std::process::exit(1)
     }

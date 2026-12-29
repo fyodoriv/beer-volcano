@@ -11,7 +11,7 @@ Cargo.toml Cargo.lock app/Info.plist app/PlexWindow.swift app/Session.swift app/
 commands/beer-volcano.md resources/Guide.html resources/Requests.html resources/Dockerfile resources/panel.html LICENSE NOTICE.md SECURITY.md scripts/update.sh docs/proof/metrics.json docs/screenshots/session.png docs/screenshots/review.png docs/screenshots/activity.png tests/delivery.rs src/bin/tools/update.rs
 scripts/build.sh scripts/bv scripts/check.sh scripts/core.sh scripts/doctor.sh scripts/history.sh scripts/offline.sh scripts/setup.sh
 setup skills/beer-volcano/SKILL.md src/bin/bv-core.rs src/bin/bv-tools.rs src/bin/tools/agent.rs src/bin/tools/package.rs
-src/lib.rs src/requests.rs src/setup.rs tests/main.swift tests/privacy.rs tests/onboarding.rs tests/requests.rs";
+src/lib.rs src/languages.rs src/requests.rs src/setup.rs tests/main.swift tests/privacy.rs tests/onboarding.rs tests/requests.rs";
     let git = Command::new("git").args(["ls-files", "-z"]).output()?;
     assert!(git.status.success());
     let listing = String::from_utf8(git.stdout)?;

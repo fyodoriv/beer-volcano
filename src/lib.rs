@@ -8,6 +8,7 @@ use std::{
 };
 use wait_timeout::ChildExt;
 
+pub mod languages;
 pub mod requests;
 pub mod setup;
 

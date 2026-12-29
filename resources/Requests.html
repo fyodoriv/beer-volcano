@@ -35,6 +35,7 @@ dialog small{font-weight:600;color:var(--gold)}
 #connection:has([data-verified=true]){background:color-mix(in srgb,var(--green) 7%,var(--paper));border-color:color-mix(in srgb,var(--green) 28%,var(--paper))}
 #session{font-size:14px;flex-shrink:0}
 #next:empty{display:none}
+#languages{display:flex;align-items:center;text-align:left;justify-content:space-between;gap:8px;width:100%;font-size:14px;margin:0 0 10px}#languages b{white-space:pre-line;line-height:1.45}#languages span{color:var(--gold)}#languageDetail{font-size:13px;line-height:1.4;color:var(--muted);margin:0 0 12px}#languageDetail:empty{display:none}#languageDetail[data-warning=true]{color:var(--gold)}
 #networkWarning{color:var(--gold);margin:0 0 12px;line-height:1.45}
 #status{font-weight:600;line-height:1.3}
 #status[data-verified=true]:before{content:"";display:inline-block;width:8px;height:8px;background:var(--green);border-radius:50%;margin-right:6px}
@@ -53,6 +54,8 @@ button:disabled{cursor:default}
 <main>
 <div id="connection" class="row"><p id="status" role="status">Checking connection…</p><button id="session" hidden></button></div>
 <p id="networkWarning" role="status" hidden>Self-managed network. Beer Volcano won’t stop transfers if your VPN disconnects.</p>
+<button id="languages"><b>Audio and subtitles</b><span>Change</span></button>
+<p role="status" id="languageDetail"></p>
 <dialog id="review" aria-labelledby="selection" aria-describedby="terms">
 <small>Review permission</small>
 <h2 id="selection"></h2>
@@ -76,6 +79,13 @@ button:disabled{cursor:default}
 const $=s=>document.querySelector(s);
 const node=(tag,txt,cls)=>{let el=document.createElement(tag);if(txt!=null)el.textContent=txt;if(cls)el.className=cls;return el};
 const send=obj=>window.webkit.messageHandlers.requests.postMessage(obj);
+function showLanguages(audio,subs,detail){
+ const label="Audio · "+audio+"\nSubtitles · "+subs;
+ if($("#languages b").textContent!==label)$("#languages b").textContent=label;
+ const note=$("#languageDetail");note.dataset.warning=String(detail.startsWith("Saved locally"));
+ if(note.textContent!==detail)note.textContent=detail;
+}
+$("#languages").onclick=()=>send({action:"languages"});
 let pending=false, fetching=false, nextSearch, last, tracked=null, currentState='off', currentWork='';
 // A pending choice belongs only to this open review dialog.
 let reviewing=null;

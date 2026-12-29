@@ -1,8 +1,8 @@
 # Install or update Beer Volcano
 
-This guide covers **Beer Volcano 0.6.0**. Open **Downloads** in the Mac window to review requests. This replaces the title-page button in 0.4.0. Check the version in [app/Info.plist](app/Info.plist) if your controls look different.
+This guide covers **Beer Volcano 0.7.0**. Open **Downloads** in the Mac window to review requests. This replaces the title-page button in 0.4.0. Check the version in [app/Info.plist](app/Info.plist) if your controls look different.
 
-[Build from source](#build-from-source) · [First session](#first-session) · [English subtitles](#english-subtitles) · [Troubleshooting](#troubleshooting) · [Updates](#updates)
+[Build from source](#build-from-source) · [First session](#first-session) · [Languages](#languages) · [Troubleshooting](#troubleshooting) · [Updates](#updates)
 
 ## Tell your agent
 
@@ -22,7 +22,7 @@ git clone https://github.com/fyodoriv/beer-volcano.git && cd beer-volcano && ./s
 
 1. Both routes download the source into `beer-volcano` and run `./setup`. The installer [checks your Mac](scripts/doctor.sh) and tells you if a prerequisite is missing.
 2. Setup installs Beer Volcano in `~/Applications` or reuses a compatible copy. Keep the cloned folder for the [Claude Code and Codex shortcuts](skills/beer-volcano/SKILL.md).
-3. On first use, [choose a connection](#choose-a-connection) in the Mac dialog. Keep credentials out of chat.
+3. On first use, [choose a connection](#choose-a-connection) in the Mac dialog. Keep credentials out of chat. The next dialog asks for your [audio and subtitle languages](#languages).
 
 **Setup never starts transfers.** If a running session fails a required safety check, the app requests a stop. When you’re ready, choose the volcano icon and **Start media apps** in the menu bar. Check the status for your chosen mode before requesting a title.
 
@@ -89,11 +89,15 @@ If startup fails, select **Open guide** and follow **Privacy and troubleshooting
 
 In the Plex window, **Downloads → Start apps** starts the media services and may resume saved downloads and uploads. If you see **Blocked**, review **Connection settings** before restarting. A failed connection check disables search. Check the selected mode and wait for **Running** before refreshing Downloads.
 
-## English subtitles
+## Languages
 
-Open **Subtitles** to configure providers you are authorized to use. The default setup checks embedded English subtitles. Availability depends on the file and provider.
+Choose **Preferred audio** and **Preferred subtitles**, then **Save languages**. Both start in English. **Cancel** keeps your previous choices. Each Mac user has separate preferences.
 
-In Plex, select English as your preferred subtitle language and enable subtitles by default. Check the selected track during playback. If no English track appears, check the file and provider results before trying another scan.
+Change either choice in the volcano menu under **Languages** or in **Downloads → Change** beside Plex. You can save while stopped. The app applies subtitle changes when the services next run. Saving never starts a transfer.
+
+- **Audio** helps rank releases for new movies and new shows within the quality settings. Your choice ranks ahead of English. Other audio can still appear if the release lacks accurate language information or neither language is available. Existing shows keep their original profile.
+- **Subtitles** asks for English and your chosen language, including for titles using the managed profile. Add authorized providers in **Advanced tools → Subtitles**. Setup enables embedded subtitles. Availability varies. If the app cannot apply a change, check Bazarr and save again. Custom profiles need manual configuration.
+- **Playback** stays under your control in Plex. Choose tracks in the player for the current video. For account defaults, use **Open Plex account settings** and [Audio & Subtitle Settings](https://support.plex.tv/articles/204985278-account-audio-subtitle-language-settings/). Saving in Beer Volcano leaves your Plex account unchanged.
 
 ## Troubleshooting
 
@@ -118,7 +122,7 @@ With the media apps running, choose the volcano icon in the menu bar and open **
 | Add a show | Sonarr | TV seasons and episode imports |
 | Search sources | Prowlarr | Authorized indexers |
 | Transfer queue | Transmission | Transfer queue and upload settings |
-| Subtitles | Bazarr | English subtitle providers |
+| Subtitles | Bazarr | Subtitle providers |
 
 In NordVPN mode, Gluetun supplies the VPN network for all five services. The **Downloads** button in the Plex window opens the companion panel. Direct changes in the service interfaces can bypass its confirmation step.
 

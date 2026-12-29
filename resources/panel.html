@@ -107,6 +107,7 @@ function render(data){
   const recovery=state==="blocked"?["start","plex","library"]:state==="error"?["plex","library","setup"]:[];
   for(const key of recovery)button("nav",actions[key],key,!!busy)
  }
+ if(!tools)button("nav",actions.languages,"languages");
  button("footer",actions.help,"help",!!busy);
  button("footer",actions.status,"status",!!busy);
  if(["setup","off","unavailable","blocked"].includes(state))button("footer","Quit menu","quit",!!busy);

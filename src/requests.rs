@@ -276,12 +276,32 @@ fn submit(api: &impl Api, msg: &V) -> Result<V> {
             .any(|r| r["path"] == root),
         "media root"
     );
-    let profiles = api.get(app, "qualityprofile")?;
-    let profile = rows(&profiles)?
-        .iter()
-        .find(|x| x["name"] == crate::setup::PROFILE)
-        .context("profile")?;
-    record["qualityProfileId"] = json!(profile["id"].as_u64().context("profile id")?);
+    if let Some(n) = season {
+        ensure!(
+            rows(&record["seasons"])?
+                .iter()
+                .any(|s| number(&s["seasonNumber"]) == n),
+            "season unavailable"
+        );
+    }
+    let (selected, fallback) = if let Some(audio) = msg["preferredAudio"].as_str() {
+        match crate::languages::audio(api, app, audio) {
+            Ok(selection) => selection,
+            Err(_) => {
+                return Ok(
+                    json!({"error":"Could not apply audio preferences. Check the quality profile in Advanced tools. No title added."}),
+                );
+            }
+        }
+    } else {
+        let profiles = api.get(app, "qualityprofile")?;
+        let profile = rows(&profiles)?
+            .iter()
+            .find(|x| x["name"] == crate::setup::PROFILE)
+            .context("profile")?;
+        (profile["id"].as_u64().context("profile id")?, false)
+    };
+    record["qualityProfileId"] = json!(selected);
     record["rootFolderPath"] = json!(root);
     record["monitored"] = json!(true);
     if k.movie() {
@@ -289,10 +309,7 @@ fn submit(api: &impl Api, msg: &V) -> Result<V> {
         record["addOptions"] = json!({"searchForMovie":true});
     } else {
         let seasons = record["seasons"].as_array_mut().context("seasons")?;
-        ensure!(
-            season.is_none_or(|n| seasons.iter().any(|s| s["seasonNumber"] == n)),
-            "season unavailable"
-        );
+
         for s in seasons {
             let n = number(&s["seasonNumber"]);
             s["monitored"] = json!(n > 0 && season.is_none_or(|requested| n == requested));
@@ -307,7 +324,12 @@ fn submit(api: &impl Api, msg: &V) -> Result<V> {
     }
     let result = api.write(app, route, "POST", &record)?;
     ensure!(number(&result["id"]) > 0, "unconfirmed");
-    Ok(json!({"notice":format!("Added {}. Searching for a release.",title(&record))}))
+    let warning = if fallback {
+        "Selected audio unsupported. Preferring English. "
+    } else {
+        ""
+    };
+    Ok(json!({"notice":format!("{warning}Added {}. Searching for a release.",title(&record))}))
 }
 pub fn dispatch(api: &impl Api, msg: &V) -> Result<V> {
     match msg["action"].as_str() {
