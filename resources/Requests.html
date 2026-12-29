@@ -93,12 +93,28 @@ button:disabled{cursor:default}
 @media(prefers-contrast:more){.mac{--rim:var(--muted)}.mac button,.mac input,.mac select{box-shadow:inset 0 0 0 1px currentColor}}
 @media(prefers-reduced-motion:reduce){.mac button:enabled:active{transform:none}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+:root:not(.mac) body{font-family:"Segoe UI Variable","Segoe UI",system-ui,sans-serif}
+:root:not(.mac){--gold:#ffcd79}
+@media(prefers-color-scheme:light){:root:not(.mac){--paper:#f5f6f8;--gold:#834300;--text:#17191c;--edge:#d7d9df}}
+:root:not(.mac) :is(article,button,input,select,#connection){border-radius:7px}
+:root:not(.mac) button:enabled:active{transform:scale(.98)}
+.actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.actions button{font-size:14px;flex:auto;padding-inline:10px}
+#delete,.remove{color:#b32228}
+@media(prefers-color-scheme:dark){#delete,.remove{color:#ff9c99}}
+#focus .context{color:var(--gold);display:block;margin-bottom:5px;font-weight:600}
+#player:not(:empty){margin-block:10px}
+#reload{width:100%;margin-bottom:10px}
+#focus button.primary{width:100%;margin-top:10px}
+#tools button[disabled],#focus button[disabled]{cursor:default}
 </style></head>
 <body>
 <header><div><span>Beer Volcano</span><h1>Downloads</h1></div><button id="close" aria-label="Close downloads">×</button></header>
 <main>
+<p id="player" role="status"></p><button id="reload" hidden>Retry Plex</button>
 <div id="connection" class="row"><p id="status" role="status">Checking connection…</p><button id="session" hidden></button></div>
-<p id="networkWarning" role="status" hidden>Self-managed network. Beer Volcano won’t stop transfers if your VPN disconnects.</p>
+<p id="networkWarning" role="status" hidden>You manage the connection. If your VPN drops, transfers can continue.</p>
 <button id="languages"><b>Audio and subtitles</b><span>Change</span></button>
 <p role="status" id="languageDetail"></p>
 <dialog id="review" aria-labelledby="selection" aria-describedby="terms">
@@ -108,6 +124,12 @@ button:disabled{cursor:default}
 <p>Confirm you can download and share these files from your sources. Streaming access alone is insufficient.</p>
 <button id="cancel" autofocus>Cancel</button>
 <button class="primary" id="approve">I have permission · Request</button>
+</dialog>
+<dialog id="remove" aria-labelledby="removeTitle" aria-describedby="consequences">
+<small>Delete this download?</small><h2 id="removeTitle"></h2>
+<p id="consequences">This stops the whole transfer and deletes its download files, including any other episodes in the same pack. Copies in your Plex library stay. Your media apps may look for another copy.</p>
+<button id="keep" autofocus>Cancel</button>
+<button id="delete">Delete download</button>
 </dialog>
 <p id="next" role="status"></p>
 <button id="retry" hidden>Start apps</button>
@@ -160,6 +182,99 @@ function approveReview(){
  pin(tracked,{status:'Adding…'});
  send({...tracked,action:'add',rightsConfirmed:true})
 }
+// Only the native window can supply a visible Plex title. Match against local
+// records first. Opening a title never sends it to an outside search service.
+let visibleTitle=null, following=false, localRequest=null, queuedTitle=null, removing=null;
+function followTitle(item){
+ if(currentState!=='on'||currentWork)item=null;
+ if(['title','year','season'].every(k=>item?.[k]===visibleTitle?.[k]))return;
+ visibleTitle=item;queuedTitle=null;delete $('#alerts').dataset.failed;
+ if(!item&&!following){dismiss();keepFiles();return}
+ dismiss();keepFiles();nextSearch=null;
+ tracked=null;following=!!item;
+ $('#focus').replaceChildren();$('#results').replaceChildren();$('#alerts').textContent='';
+ if(!item){$('#term').value='';return}
+ $('#term').value=item.title;
+ window.scrollTo(0,0);
+ pin(item,{status:'Checking this computer…'});
+ queuedTitle=item;
+ checkTitle()
+}
+function checkTitle(){
+ if(!queuedTitle||fetching||pending||reviewing||removing||currentWork||currentState!=='on')return;
+ localRequest=queuedTitle;queuedTitle=null;
+ busy(true);
+ send({action:'local',term:localRequest.title,year:localRequest.year})
+}
+function showMatch(item,data){
+ const matches=data.results.filter(r=>(!item.year||item.year===r.year)&&(!item.season||r.kind==='show'));
+ if(matches.length===1&&!data.partial){
+  const match=matches[0];
+  tracked={...match,scope:item.season?'season:'+item.season:'all'};
+  pin(tracked,{status:'Checking progress…'});
+  activity();
+  return
+ }
+ const status=data.partial?'Couldn’t check the whole library.':matches.length?'Choose the right title below.':'No match in Beer Volcano’s library.';
+ pin(item,{status});
+ if(matches.length)showResults(matches)
+}
+function command(label,cls,action){
+ const button=node('button',label,cls);
+ button.type='button';button.onclick=action;
+ return button
+}
+function watchButton(item){
+ return command('Watch in Plex','watch primary',event=>{
+  if(!event.isTrusted||currentWork||currentState!=='on')return;
+  plexState('Opening Plex…');
+  send({action:'watch',title:item.title})
+ })
+}
+function plexState(message,failed=false){
+ for(const button of document.querySelectorAll('.watch'))button.disabled=!!message&&!failed;
+ $('#player').textContent=message;
+ $('#reload').hidden=!failed
+}
+$('#reload').onclick=()=>send({action:'reload'});
+function keepFiles(){
+ removing=null;
+ if($('#remove').open)$('#remove').close()
+}
+$('#keep').onclick=keepFiles;
+$('#remove').oncancel=keepFiles;
+$('#delete').onclick=e=>{
+ if(!e.isTrusted||!removing||!$('#remove').open)return;
+ const item=removing;keepFiles();changeTransfer(item,'delete')
+};
+function changeTransfer(item,operation){
+ if(!item.transfer||reviewing||pending||fetching||verificationFailed||currentState!=='on'||currentWork)return;
+ busy(true);
+ delete $('#alerts').dataset.failed;
+ const label=({pause:'Pausing…',resume:'Resuming…',delete:'Deleting download…'})[operation];
+ $('#alerts').textContent=label;
+ for(const group of document.querySelectorAll('.actions'))if(group.dataset.transfer===item.transfer){
+  group.setAttribute('aria-busy','true');
+  (operation==='delete'?group.lastChild:group.firstChild).textContent=label
+ }
+ send({action:'transfer',operation,kind:item.kind,id:item.id,season:item.season??null,transfer:item.transfer,confirmed:true})
+}
+function controls(card,item){
+ if(!item?.transfer)return;
+ const row=node('div',null,'actions');row.dataset.transfer=item.transfer;
+ const op=item.paused?'resume':'pause';
+ row.append(command(item.paused?'Resume':'Pause',op,e=>{if(e.isTrusted)changeTransfer(item,op)}));
+ row.append(command('Delete download','remove',()=>{
+  if(pending||fetching||reviewing||removing||verificationFailed)return;
+  removing=item;
+  $('#removeTitle').textContent=[item.title,item.year,item.season?'Season '+item.season:null].filter(Boolean).join(' · ');
+  $('#remove').showModal()
+ }));
+ card.append(row);
+ row.firstChild.title=item.paused?'Resume this transfer':'Stop this transfer and keep the files';
+ row.firstChild.setAttribute('aria-label',row.firstChild.textContent+' '+item.title);
+ row.lastChild.setAttribute('aria-label','Delete download for '+item.title)
+}
 function speed(bytes){
  const units=['B/s','kB/s','MB/s','GB/s','TB/s'];
  let i=0;
@@ -188,18 +303,30 @@ function transferDetails(card,item){
   card.append(rates)
  }
 }
-function pin(item,progress){
+function pin(item,progress,rows=[]){
  const box=$('#focus');box.replaceChildren();
  if(!item)return;
  const card=node('article'),row=node('div',null,'row');
  const pct=progress.percent==null?'':progress.percent+'%';
+ if(following)card.append(node('small',['Now in Plex',item.year,visibleTitle?.season?'Season '+visibleTitle.season:''].filter(Boolean).join(' · '),'context'));
  card.append(node('strong',item.title));
  row.append(node('small',[progress.episode,progress.status].filter(Boolean).join(' · ')),node('b',pct));card.append(row);
  if(pct){
   const bar=node('progress');bar.max=100;bar.value=progress.percent;bar.setAttribute('aria-label',item.title+' progress');card.append(bar)
  }
  transferDetails(card,progress);
- if(progress.status==='Imported')card.append(node('p','Open Plex after your library finishes scanning.'));
+ if(progress.available||progress.status==='Imported'){
+  if(progress.episodes&&!progress.status.includes('imported'))card.append(node('p',progress.episodes+' episodes in the library'));
+  card.append(watchButton(item),node('p','Choose your library copy and press Play. New files appear after Plex scans the folder.'))
+ }
+ const matches=rows.filter(r=>r.kind===item.kind&&r.id===item.id&&(!visibleTitle?.season||!following||r.season===visibleTitle.season));
+ const keys=new Set(matches.map(r=>r.transfer));
+ if(matches.length&&keys.size===1)controls(card,matches[0]);
+ else if(matches.length>1)card.append(node('p','Manage each transfer in Activity below.'));
+ if(following && !progress.status.startsWith('Checking') && (!item.id||item.kind==='show')){
+  const button=command(item.id?'Find another season':'Find download','primary',()=>find(item.title));
+  card.append(button)
+ }
  box.append(card);
 }
 // Network mode comes only from the native session, never a request or search result.
@@ -209,11 +336,12 @@ function syncControls(){
  $('#refresh').disabled=!available||fetching||pending;
  $('#session').disabled=!!currentWork||pending;
  $('#retry').disabled=!!currentWork||pending||currentState!=='blocked';
+ for(const b of document.querySelectorAll('.actions button,#focus button:not(.watch)'))b.disabled=!available||fetching||pending||verificationFailed;
  for(const b of document.querySelectorAll('form button,form input,#results button,select'))b.disabled=!available||pending||verificationFailed;
 }
 function sessionState(state,working,connection='nordvpn'){
  const changed=selfManaged!==(connection==='self-managed');
- if(changed)dismiss();
+ if(changed){dismiss();keepFiles();visibleTitle=null;queuedTitle=null;following=false;tracked=null;$('#focus').replaceChildren()}
  selfManaged=connection==='self-managed';
  $('#networkWarning').hidden=!selfManaged;
  const resuming=changed||currentState!=='on'||currentWork;
@@ -244,7 +372,7 @@ function sessionState(state,working,connection='nordvpn'){
   $('#status').dataset.verified='false';
   $('#alerts').textContent='';
   clearTimeout(ratesTimer);
-  dismiss();nextSearch=null;tracked=null;$('#queue').replaceChildren();last=null;$('#rates').replaceChildren();$('#count').textContent='';
+  dismiss();keepFiles();queuedTitle=null;visibleTitle=null;following=false;nextSearch=null;tracked=null;$('#queue').replaceChildren();last=null;$('#rates').replaceChildren();$('#count').textContent='';
   $('#results').replaceChildren();$('#focus').replaceChildren()
  }
  button.onclick=()=>{if(!button.disabled&&!pending)send({action:button.dataset.action})}
@@ -255,22 +383,24 @@ function busy(state){
  $('form').setAttribute('aria-busy',state);
 }
 function activity(){
- if(reviewing||fetching||pending||currentWork||currentState!=='on')return;
- fetching=true;$('#refresh').disabled=true;$('#refresh').textContent='Checking…';
+ if(reviewing||removing||fetching||pending||currentWork||currentState!=='on')return;
+ fetching=true;syncControls();$('#refresh').disabled=true;$('#refresh').textContent='Checking…';
  send({action:'queue',track:tracked})
 }
 function find(term){
+ delete $('#alerts').dataset.failed;
  term=term.trim();
  if(!term){$('#term').focus();return}
- if(reviewing)return;
- if(fetching||pending){nextSearch=term;return}
+ if(reviewing||removing)return;
+ following=false;queuedTitle=null;
+ if(fetching||pending){nextSearch=term;$('#alerts').textContent='Waiting for activity to refresh…';return}
  tracked=null;$('#focus').replaceChildren();
  $('#term').value=term;window.scrollTo(0,0);$('#results').replaceChildren();
  if(currentState!=='on'||currentWork){
   $('#alerts').textContent='Start the media apps to find this title.';return
  }
  busy(true);$('#alerts').textContent='Looking for matches…';
- send({action:'search',term})
+ send({action:'search',term,year:term===visibleTitle?.title?visibleTitle.year:null})
 }
 function showResults(results){
  const box=$('#results');box.replaceChildren();
@@ -284,6 +414,7 @@ function showResults(results){
    if(isTV){
     selector.setAttribute('aria-label','Seasons for '+item.title);
     for(const n of seasons)selector.append(new Option('Season '+n+'  ▾',n===1?'firstSeason':'season:'+n));
+    if(visibleTitle?.title===item.title&&seasons.includes(visibleTitle.season))selector.value=visibleTitle.season===1?'firstSeason':'season:'+visibleTitle.season;
     card.append(selector)
    }
    const button=node('button',isTV?'Review season':'Review movie','primary');
@@ -296,8 +427,10 @@ function showResults(results){
   }
   if(item.state){
    const button=node('button','Check progress');
+   if(item.state.includes('imported')||item.state==='Imported')card.append(watchButton(item));
    button.onclick=()=>{
-    tracked={id:item.id,kind:item.kind,title:item.title,year:item.year,scope:'all'};
+    if(fetching||pending)return;
+    following=false;tracked={id:item.id,kind:item.kind,title:item.title,year:item.year,scope:'all'};
     $('#results').replaceChildren();$('#alerts').textContent='';activity()
    };card.append(button)
   }
@@ -322,9 +455,10 @@ function showQueue(data){
  else expireRates()
 }
 function renderQueue(data){
+ if($('#alerts').textContent==='Updating activity…')$('#alerts').textContent='';
  if(data.progress&&tracked){
-  $('#alerts').textContent='';
-  pin(tracked,data.progress)
+  if(!$('#alerts').dataset.failed)$('#alerts').textContent='';
+  pin(tracked,data.progress,data.rows)
  }
  showRates($('#rates'),data.rates);
  const key=JSON.stringify([data.count,data.rows]);if(last===key)return;last=key;
@@ -340,7 +474,7 @@ function renderQueue(data){
    const progress=node('progress');progress.max=100;progress.value=row.percent;
    progress.setAttribute('aria-label',row.title+' download');card.append(line,progress)
   }else card.append(line);
-  transferDetails(card,row);
+  transferDetails(card,row);controls(card,row);
   box.append(card)
  }
  if(data.count>data.rows.length)box.append(node('p','Showing '+data.rows.length+' transfers.'))
@@ -362,10 +496,25 @@ function response(action,data){
   expireRates();
   if(!data.error)data={error:'Connection check failed.'}
  }
+ if((action==='local'&&localRequest!==visibleTitle)||queuedTitle){
+  if(action==='transfer'&&data.error)$('#alerts').textContent=data.error;
+  if(queuedTitle)checkTitle();
+  else if(nextSearch){const term=nextSearch;nextSearch=null;find(term)}
+  return
+ }
  if(data.error){
+  if(action==='transfer'){
+   last=null;$('#alerts').dataset.failed='true';$('#alerts').textContent=data.error;$('#alerts').scrollIntoView({block:'nearest'});
+   for(const group of document.querySelectorAll('.actions'))group.remove();
+   return
+  }
   if(action==='queue'){clearTimeout(ratesTimer);if(tracked)pin(tracked,{status:'Status unavailable'});last=null;$('#queue').replaceChildren(node('p',data.error));$('#rates').replaceChildren();$('#count').textContent=''}
   else{$('#results').replaceChildren();$('#alerts').textContent=data.error;tracked=null;$('#focus').replaceChildren()}
  }else if(action==='queue')showQueue(data);
+ else if(action==='local')showMatch(localRequest,data);
+ else if(action==='transfer'){
+  $('#alerts').textContent='Updating activity…';last=null;activity()
+ }
  else if(action==='search'){
   if(nextSearch){const args=nextSearch;nextSearch=null;find(args);return}
   showResults(data.results);
@@ -374,9 +523,14 @@ function response(action,data){
   $('#results').replaceChildren();$('#alerts').textContent=data.notice;last=null;
   if(tracked)pin(tracked,{status:'Checking queue…'});activity()
  }
+ syncControls();
  if(nextSearch&&!fetching){const args=nextSearch;nextSearch=null;find(args)}
 }
 $('form').onsubmit=e=>{e.preventDefault();find($('#term').value)};
-$('#refresh').onclick=activity;$('#close').onclick=()=>send({action:'close'});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!reviewing)send({action:'close'})});
+$('#refresh').onclick=()=>{
+ delete $('#alerts').dataset.failed;
+ if(following&&!tracked&&visibleTitle){queuedTitle=visibleTitle;checkTitle()}
+ else activity()
+};$('#close').onclick=()=>send({action:'close'});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!reviewing&&!removing)send({action:'close'})});
 </script></body></html>

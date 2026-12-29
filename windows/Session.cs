@@ -8,6 +8,7 @@ namespace BeerVolcano;
 
 internal sealed record Preferences(string Audio = "en", string Subtitles = "en");
 internal sealed record Status(string State, string Message);
+internal sealed record Folders(string Downloads, string Library);
 
 // One Windows account owns this directory. The tray process serializes service changes.
 // Docker owns the queue across app restarts. Logs never receive process input or output.
@@ -22,7 +23,11 @@ internal sealed class Session
     readonly string root, project, uid, docker, core;
     readonly Dictionary<string, string> images = new();
     readonly Func<string[], string>? simulated;
-    internal string Media { get; }
+    readonly string defaultMedia;
+    readonly string[] restricted;
+    // Library root with Movies and TV Shows. Downloads root with complete and incomplete.
+    internal string Media => TrySaved()?.Library ?? defaultMedia;
+    internal string DownloadFolder => TrySaved()?.Downloads ?? Path.Combine(defaultMedia,"Incoming");
     internal string At(string name) => Path.Combine(root, name);
     string Gateway => project + "-vpn-1";
     string Rule => $"-o eth0 -m owner --uid-owner {uid} -m conntrack --ctdir ORIGINAL -j DROP";
@@ -34,13 +39,19 @@ internal sealed class Session
     };
 
     internal Session(string root, string media, string project, string uid = "1000",
-                     Func<string[], string>? simulated = null)
+                     Func<string[], string>? simulated = null, string[]? restricted = null)
     {
         this.root = root;
         this.project = project;
         this.uid = uid;
         this.simulated = simulated;
-        Media = media;
+        defaultMedia = media;
+        // Folders that must not be shared with containers: the profile itself, then system and app data.
+        this.restricted = restricted ?? new[] {
+            Environment.SpecialFolder.UserProfile, Environment.SpecialFolder.LocalApplicationData,
+            Environment.SpecialFolder.ApplicationData, Environment.SpecialFolder.CommonApplicationData,
+            Environment.SpecialFolder.Windows, Environment.SpecialFolder.ProgramFiles, Environment.SpecialFolder.ProgramFilesX86
+        }.Select(f => Environment.GetFolderPath(f,Environment.SpecialFolderOption.DoNotVerify)).ToArray();
         docker = OperatingSystem.IsWindows() ? @"C:\Program Files\Docker\Docker\resources\bin\docker.exe" : "/usr/bin/docker";
         core = Path.Combine(AppContext.BaseDirectory, OperatingSystem.IsWindows() ? "bv-core.exe" : "bv-core");
         foreach (var line in File.ReadLines(Path.Combine(AppContext.BaseDirectory, "Dockerfile")))
@@ -55,9 +66,9 @@ internal sealed class Session
         Require(images.Count == 6);
     }
 
-    static void Require(bool ok)
+    static void Require(bool ok, string message = "Service check failed.")
     {
-        if (!ok) throw new InvalidDataException("Service check failed.");
+        if (!ok) throw new InvalidDataException(message);
     }
 
     string Run(string file, string[] args, int seconds, string? input = null)
@@ -133,15 +144,17 @@ internal sealed class Session
                     VERSION_INFORMATION = "off", FIREWALL_INPUT_PORTS = string.Join(",", ports) }
             };
         }
-        var path = Media.Replace('\\','/').Replace("$","$$");
+        var chosen = Saved();
+        var downloads = chosen.Downloads.Replace('\\','/').Replace("$","$$");
+        var library = chosen.Library.Replace('\\','/').Replace("$","$$");
         foreach (var (name, _) in Ports)
         {
             var mounts = new List<string> { $"./config/{name}:/config" };
             if (offline || !own) mounts.Add("./resolv.conf:/etc/resolv.conf:ro");
-            if (name == "transmission") mounts.Add(path + "/Incoming:/downloads");
-            if (name is "radarr" or "sonarr") mounts.Add(path + "/Incoming/complete:/downloads/complete");
-            if (name is "radarr" or "bazarr") mounts.Add(path + "/Movies:/movies");
-            if (name is "sonarr" or "bazarr") mounts.Add(path + "/TV Shows:/tv");
+            if (name == "transmission") mounts.Add(downloads + ":/downloads");
+            if (name is "radarr" or "sonarr") mounts.Add(downloads + "/complete:/downloads/complete");
+            if (name is "radarr" or "bazarr") mounts.Add(library + "/Movies:/movies");
+            if (name is "sonarr" or "bazarr") mounts.Add(library + "/TV Shows:/tv");
             services[name] = new
             {
                 image = images[name], restart = "no", network_mode = "service:vpn",
@@ -158,6 +171,113 @@ internal sealed class Session
         var temp = At(Guid.NewGuid().ToString("N"));
         try { File.WriteAllText(temp, text); File.Move(temp, At(name), true); }
         finally { File.Delete(temp); }
+    }
+
+    bool CustomFolders => File.Exists(At("folders.json"));
+    // A damaged choice must stop the caller. Only a missing file means the defaults.
+    Folders Saved()
+    {
+        if (!CustomFolders) return new(Path.Combine(defaultMedia,"Incoming"),defaultMedia);
+        Folders? saved;
+        try { saved = JsonSerializer.Deserialize<Folders>(File.ReadAllText(At("folders.json"))); }
+        catch (JsonException) { saved = null; }
+        Require(saved?.Downloads is {} d && saved.Library is {} l && Path.IsPathFullyQualified(d) && Path.IsPathFullyQualified(l),
+            "Check folder settings.");
+        return saved!;
+    }
+    Folders? TrySaved()
+    {
+        try { return Saved(); }
+        catch (Exception e) when(e is IOException or InvalidDataException or UnauthorizedAccessException) { return null; }
+    }
+    // Follow links in every part of the path, so two names for one folder compare equal.
+    static string Resolved(string path)
+    {
+        var full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+        var parent = Path.GetDirectoryName(full);
+        if (parent == null) return full.ToLowerInvariant();
+        var here = Path.Combine(Resolved(parent),Path.GetFileName(full));
+        var target = new DirectoryInfo(here).LinkTarget == null ? null : Directory.ResolveLinkTarget(here,true);
+        return target == null ? here.ToLowerInvariant() : Resolved(target.FullName);
+    }
+    static bool Within(string a, string b) =>
+        a == b || a.StartsWith(Path.EndsInDirectorySeparator(b) ? b : b + Path.DirectorySeparatorChar);
+    static bool IsFolder(string path) => new DirectoryInfo(path) is { Exists: true, LinkTarget: null };
+    static string[] Inside(Folders f) => [Path.Combine(f.Downloads,"complete"), Path.Combine(f.Downloads,"incomplete"),
+        Path.Combine(f.Library,"Movies"), Path.Combine(f.Library,"TV Shows")];
+
+    void ValidateFolders(Folders chosen)
+    {
+        const string separate = "Choose a separate media folder.";
+        foreach (var path in new[] {chosen.Downloads,chosen.Library})
+        {
+            Require(Path.IsPathFullyQualified(path) && !path.StartsWith(@"\\") && !path.StartsWith("//"), "Choose a folder on this computer.");
+            Require(IsFolder(path), "Choose a folder you can read and change.");
+            var full = Path.GetFullPath(path);
+            var drive = Path.GetPathRoot(full)!;
+            // Compose splits mounts at colons. Only the drive letter may have one.
+            Require(!full[drive.Length..].Contains(':') && !full.Any(char.IsControl), separate);
+            if (OperatingSystem.IsWindows()) Require(new DriveInfo(drive).DriveType != DriveType.Network, "Choose a folder on this computer.");
+            var place = Resolved(full);
+            Require(place != Resolved(drive) && !place.Split(Path.DirectorySeparatorChar).Any(p => p.StartsWith('.')), separate);
+            var own = Resolved(root);
+            Require(!Within(place,own) && !Within(own,place) && !Within(place,Resolved(AppContext.BaseDirectory)), separate);
+            for (var i = 0; i < restricted.Length; i++)
+            {
+                if (restricted[i].Length == 0) continue;
+                var other = Resolved(restricted[i]);
+                // The first entry is the profile: its subfolders are fine, itself and its parents are not.
+                Require(i == 0 ? !Within(other,place) : !Within(place,other), separate);
+            }
+            try { _ = Directory.EnumerateFileSystemEntries(full).Any(); }
+            catch (UnauthorizedAccessException) { Require(false, "Choose a folder you can read and change."); }
+        }
+        var d = Resolved(chosen.Downloads);
+        var l = Resolved(chosen.Library);
+        // The original layout keeps downloads in Incoming inside the library.
+        Require(d == Path.Combine(l,"incoming") || !Within(d,l) && !Within(l,d), "Choose folders that do not overlap.");
+        foreach (var path in Inside(chosen))
+            Require(!Path.Exists(path) || IsFolder(path), "Check the folders inside your media folders.");
+    }
+    // A missing folder is empty. An unreadable one throws, which keeps the old choice.
+    static HashSet<string> Entries(string path) => !Directory.Exists(path) ? [] :
+        Directory.EnumerateFileSystemEntries(path).Select(p => Path.GetFileName(p)).Where(n => !n.StartsWith('.')).ToHashSet();
+
+    // Choose new places only. Media and downloads are never moved or deleted here.
+    // Caller holds the tray operation lock.
+    internal void SaveFolders(string downloads, string library)
+    {
+        Directory.CreateDirectory(root);
+        Require(Running().Count == 0, "Stop media apps before changing folders.");
+        ValidateFolders(new(downloads,library));
+        var chosen = new Folders(Path.GetFullPath(downloads),Path.GetFullPath(library));
+        var old = Saved();
+        if (Resolved(old.Downloads) != Resolved(chosen.Downloads))
+            Require(new[] { Path.Combine(old.Downloads,"complete"), Path.Combine(old.Downloads,"incomplete"),
+                At("config/transmission/torrents"), At("config/transmission/resume") }.All(p => Entries(p).Count == 0),
+                "Finish or remove pending downloads first.");
+        // A title missing from the new library could be downloaded again.
+        if (Resolved(old.Library) != Resolved(chosen.Library))
+            foreach (var name in new[] {"Movies","TV Shows"})
+                Require(Entries(Path.Combine(old.Library,name)).IsSubsetOf(Entries(Path.Combine(chosen.Library,name))),
+                    "Copy your movies and shows to the new library folder first.");
+        var mode = Ready ? Mode : null;
+        foreach (var path in Inside(chosen)) Directory.CreateDirectory(path);
+        Save("folders.json",JsonSerializer.Serialize(chosen));
+        if (mode != null) WriteSpecs(mode);
+    }
+    // Docker would create a missing source, hiding an unplugged drive behind an empty folder.
+    void CheckFolders()
+    {
+        if (!CustomFolders) return;
+        var chosen = Saved();
+        ValidateFolders(chosen);
+        Require(Inside(chosen).All(IsFolder), "Reconnect your media folders or choose them again.");
+    }
+    void WriteSpecs(string mode)
+    {
+        Save("offline.json", Spec(true, Nord));
+        Save("compose.json", Spec(false, mode));
     }
 
     // Per-user opt-in. The tray holds its operations lock during changes.
@@ -226,8 +346,9 @@ internal sealed class Session
                             : mode == Own && confirmed);
         Directory.CreateDirectory(root);
         Require(Running().Count == 0);
-        foreach (var dir in new[] {"Incoming/complete","Incoming/incomplete","Movies","TV Shows"})
-            Directory.CreateDirectory(Path.Combine(Media, dir));
+        if (CustomFolders) CheckFolders();
+        else foreach (var dir in new[] {"Incoming/complete","Incoming/incomplete","Movies","TV Shows"})
+            Directory.CreateDirectory(Path.Combine(defaultMedia, dir));
         foreach (var name in Ports.Keys) Directory.CreateDirectory(At("config/" + name));
         if (mode == Nord)
         {
@@ -246,8 +367,7 @@ internal sealed class Session
                  "incomplete-dir-enabled":true,"ratio-limit-enabled":true,"ratio-limit":0,
                  "download-queue-enabled":true,"download-queue-size":1}
                 """);
-        Save("offline.json", Spec(true, Nord));
-        Save("compose.json", Spec(false, mode));
+        WriteSpecs(mode);
         Save("connection", mode);
     }
 
@@ -256,9 +376,11 @@ internal sealed class Session
     string Inspect(string field) => Docker("inspect","-f","{{"+field+"}}",Gateway);
     void Workers()
     {
-        var id = Inspect(".Id");
-        var modes = Docker(["inspect","-f","{{.HostConfig.NetworkMode}}", ..Ports.Keys.Select(n => project+"-"+n+"-1")]);
-        Require(id.Length > 0 && modes.Replace("\r","").Split('\n').SequenceEqual(Enumerable.Repeat("container:"+id,Ports.Count)));
+        // One call returns the gateway ID, then each worker's network.
+        var lines = Docker(["inspect","-f","{{.Id}} {{.HostConfig.NetworkMode}}", Gateway, ..Ports.Keys.Select(n => project+"-"+n+"-1")])
+            .Replace("\r","").Split('\n').Select(l => l.Split(' ')).ToArray();
+        var id = lines[0][0];
+        Require(lines.Length == Ports.Count+1 && id.Length > 0 && lines.Skip(1).All(l => l.Length == 2 && l[1] == "container:"+id));
     }
     void Verify(string mode, bool probe)
     {
@@ -285,6 +407,13 @@ internal sealed class Session
         Require(File.ReadAllText(At("resolv.conf")) == Resolver);
         if (mode == Nord) Require(File.ReadAllText(At("post-rules.txt")) == "iptables -I OUTPUT "+Rule+"\n");
     }
+    // Stop ends by proving nothing runs. Use this result at once instead of checking again.
+    // Later refresh, guard and quit checks must still call Check.
+    internal Status StopAndReport()
+    {
+        Stop();
+        return Off();
+    }
     internal void Stop()
     {
         var running = Running();
@@ -292,7 +421,8 @@ internal sealed class Session
         if (workers.Length > 0) Run(docker,["stop","-t","45",..workers],135);
         running = Running();
         Require(!running.Overlaps(Ports.Keys));
-        if (running.Contains("vpn")) Run(docker,["stop","-t","30",Gateway],135);
+        // Use the container's own grace. The self-managed placeholder ignores signals.
+        if (running.Contains("vpn")) Run(docker,["stop",Gateway],135);
         Require(Running().Count == 0);
     }
 
@@ -316,8 +446,15 @@ internal sealed class Session
     {
         Require(Ready && Running().Count == 0);
         var mode = Mode;
+        CheckFolders();
         Validate(mode);
-        Compose(false,"pull","--policy","missing");
+        // Pinned images only change with an app update. Skip the pull once these are present.
+        var pins = string.Join("\n",images.Values.Order());
+        if (!File.Exists(At("initialized")) || !File.Exists(At("pulled")) || File.ReadAllText(At("pulled")) != pins)
+        {
+            Compose(false,"pull","--policy","missing");
+            Save("pulled",pins);
+        }
         Prepare();
         ApplySeeding();
         try
@@ -329,7 +466,13 @@ internal sealed class Session
             Workers();
             Verify(mode,false);
         }
-        catch { Stop(); throw; }
+        // Pull again next time in case an image was removed.
+        catch
+        {
+            Stop();
+            File.Delete(At("pulled"));
+            throw;
+        }
     }
 
     internal Status Check(bool probe)
@@ -338,8 +481,7 @@ internal sealed class Session
         HashSet<string> running;
         try { running = Running(); }
         catch { return new("unavailable","Start Docker Desktop in Linux mode and refresh. Check for running services before quitting."); }
-        if (running.Count == 0)
-            return Ready ? new("off","Downloads stopped. Plex is available.") : new("setup","Choose a download connection first.");
+        if (running.Count == 0) return Off();
         try
         {
             Require(Ready && running.SetEquals(Ports.Keys.Append("vpn")));
@@ -356,13 +498,16 @@ internal sealed class Session
         }
     }
 
+    Status Off() => Ready ? new("off","Downloads stopped. Plex is available.") : new("setup","Choose a download connection first.");
+
     // Caller holds the tray operation lock. Check the actual network before each service request.
     internal JsonObject Request(JsonObject request, string audio)
     {
         Require(Check(false).State == "on");
         var mode = Mode;
         var action = (string?)request["action"];
-        Require(action is "queue" or "search" or "add");
+        Require(action is "queue" or "search" or "add" or "local" or "transfer");
+        if (action == "transfer") Require((bool?)request["confirmed"] == true, "Confirm the transfer change.");
         if (action == "add")
         {
             Require((bool?)request["rightsConfirmed"] == true && !request.ContainsKey("automatic"));

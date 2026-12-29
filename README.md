@@ -4,7 +4,7 @@
 
 # Beer Volcano
 
-Request a movie or TV season on your Mac or Windows PC, then watch it in Plex. First choose how downloads connect: the built-in VPN or your own network.
+Request a movie or TV season on your Mac or Windows PC, then watch it in Plex. Choose the built-in VPN or manage the connection yourself.
 
 **Source beta 0.9.0** · [Mac](#install-on-your-mac) · [Windows](#install-on-windows) · [Troubleshooting](INSTALL.md#troubleshooting)
 
@@ -23,13 +23,13 @@ Choose the volcano icon in the Mac menu bar or Windows system tray, then **Open 
 | Check the connection | Review a request | Follow the download |
 | --- | --- | --- |
 | [![Menu showing protected downloads with the Mac VPN disconnected](docs/screenshots/session.png)](docs/screenshots/session.png) | [![Permission review for season two of Field Notes](docs/screenshots/review.png)](docs/screenshots/review.png) | [![Activity showing an episode at 72 percent](docs/screenshots/activity.png)](docs/screenshots/activity.png) |
-| Check **Download apps** in Settings. | Enter a title and choose **Find**. Check the year and select one movie or season. | **Activity** refreshes every few seconds while the panel is open. |
+| Check **Download apps** in Settings. | Open a title in Plex or type it and choose **Find**. Check the year and select one movie or season. | **Activity** refreshes every few seconds while the panel is open. |
 
 Select a screenshot to enlarge it. These examples use simulated data. The menu and permission review show the previous layout. Service links now appear under **Advanced tools**.
 
 Searching adds nothing. Choose **Review movie** or **Review season** to [check your selection](INSTALL.md#request-a-movie-or-season). Choose **I have permission · Request** to send it, or **Cancel** if unsure.
 
-- **Follow a title.** Open a movie or show in Plex inside Beer Volcano, and **Downloads** [shows it](INSTALL.md#follow-a-title). Choose **Find** to search outside your computer.
+- **Follow a title.** Open a movie or show in Plex inside Beer Volcano, and **Downloads** [shows it](INSTALL.md#follow-a-title). Choose **Find** or **Find download** to search outside your computer.
 - **Watch in Plex.** After an import and a library scan, this opens Plex results for the title. Choose your library copy, then **Play**.
 - **Transfers.** **Pause**, **Resume** or [**Delete download**](INSTALL.md#pause-resume-or-delete). **Activity** shows download and upload speeds and, when known, time left.
 - **Folders.** [Choose your download and library folders](INSTALL.md#download-and-library-folders) separately.
@@ -79,7 +79,7 @@ Setup builds and tests the app, then adds a Start menu shortcut. Before an updat
 
 ## First session
 
-**Setup never starts transfers.** The built-in VPN needs a NordVPN subscription. NordVPN is the only provider it supports now.
+**Setup never starts transfers.** The built-in VPN currently supports only NordVPN. You can also use a VPN you manage yourself.
 
 1. **Choose your VPN setup first.** Open **Connection settings** and choose [how downloads connect](INSTALL.md#choose-a-connection). Then choose your languages. Saving leaves transfers off.
 2. Open **Download and library folders**. Point your Plex libraries at the **Movies** and **TV Shows** folders in your library folder.
@@ -90,9 +90,9 @@ Keep the cloned folder for the [agent shortcuts](skills/beer-volcano/SKILL.md). 
 
 ## Privacy and support
 
-**Require NordVPN** is the default. If a check fails, Beer Volcano blocks startup or stops the [media services](INSTALL.md#service-reference). It never switches to another connection by itself.
+The **built-in VPN** is the default. If a check fails, Beer Volcano blocks startup or stops the [media services](INSTALL.md#service-reference). It never switches to another connection by itself.
 
-**Use my own network instead** is outside Beer Volcano’s control. It runs no provider checks and has no kill switch. If your VPN drops, downloads and uploads may use your normal connection.
+**Your own VPN** stays under your control. Beer Volcano cannot check it or stop transfers if it drops. If your VPN drops, downloads and uploads may use your normal connection.
 
 Docker fetches missing software over your computer’s usual connection.
 

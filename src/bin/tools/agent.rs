@@ -170,7 +170,7 @@ impl Mac {
                 None,
             ),
             Some("setup") => (
-                "First, choose your VPN setup on your Mac. Require NordVPN is the default. Use your own network only if you accept unchecked transfers. Then choose languages. Leave transfers off.",
+                "First, choose your VPN setup on your Mac. The built-in VPN is the default. Use your own network only if you accept unchecked transfers. Then choose languages. Leave transfers off.",
                 Some("--setup"),
             ),
             Some("off") => (

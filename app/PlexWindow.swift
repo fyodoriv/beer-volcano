@@ -135,6 +135,7 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
             browser.load(URLRequest(url:URL(string:"http://127.0.0.1:32400/web/")!))
             return
         }
+        browser.navigationDelegate=self
         browser.uiDelegate=self
         browser.allowsBackForwardNavigationGestures=true
         side.configuration.userContentController.add(self,name:"requests")
@@ -171,7 +172,7 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
             checkBrowserItem(toolbar)
             container.layoutSubtreeIfNeeded()
             browser.navigationDelegate=self
-            browser.loadHTMLString("<html><body><main><div class=\"PrePlayPrimaryTitle-primaryTitle-sample\">Demo</div><span class=\"PrePlaySecondaryTitle-secondaryTitle-sample\">1990</span></main></body></html>",baseURL:URL(string:"http://127.0.0.1:32400/details/"))
+            browser.loadHTMLString("<html><body><main><div class=\"PrePlayPrimaryTitle-primaryTitle-sample\">Demo</div><span class=\"PrePlaySecondaryTitle-secondaryTitle-sample\">1990</span></main></body></html>",baseURL:URL(string:"http://127.0.0.1:32400/web/"))
             return
         }
         loadSidebar()
@@ -232,7 +233,87 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
     private func updateBrowserItem() {
         if let item=window.toolbar?.items.first(where:{$0.itemIdentifier.rawValue=="external"}) {showDefaultBrowser(item)}
     }
-    @objc func openRegularPlex(){ if !NSWorkspace.shared.open(Self.regularPlex) {NSSound.beep()} }
+    private lazy var titleReader = Bundle.main.url(forResource:"PlexTitle",withExtension:"js")
+        .flatMap {try? String(contentsOf:$0,encoding:.utf8)}
+    private var following:Timer?
+    private var reading=false
+    private var plexMessage="", plexFailure=false
+    private static func isPlex(_ url:URL?)->Bool {
+        guard let url=url else {return false}
+        return url.absoluteString.hasPrefix(regularPlex.absoluteString)
+    }
+    // A visible sidebar reads only the current local title. Plex and its sign-in
+    // windows never get a request handler or a persistent user script.
+    private func follow() {
+        guard loaded,!reading,panelWidth.constant>0,window.isVisible,!window.isMiniaturized,
+              currentState=="on",currentWork.isEmpty else {return}
+        let page=browser.url
+        guard Self.isPlex(page),let script=titleReader,!browser.isLoading else {
+            side.evaluateJavaScript("followTitle(null)");return
+        }
+        reading=true
+        browser.evaluateJavaScript(script,in:nil,in:.defaultClient){[weak self] result in
+            guard let self=self else{return}
+            self.reading=false
+            guard self.browser.url==page,self.panelWidth.constant>0 else {return}
+            if case .success(let item as Payload)=result {
+                self.side.callAsyncJavaScript("followTitle(item)",arguments:["item":item],in:nil,in:.page,completionHandler:nil)
+            } else {self.side.evaluateJavaScript("followTitle(null)")}
+        }
+    }
+    private func message(_ text:String,failed:Bool=false) {
+        plexMessage=text;plexFailure=failed
+        if loaded {
+            side.callAsyncJavaScript("plexState(text,failed)",arguments:["text":text,"failed":failed],in:nil,in:.page,completionHandler:nil)
+        }
+    }
+    func webView(_ view:WKWebView,didStartProvisionalNavigation navigation:WKNavigation!) {
+        if view===browser {message("Opening Plex…")}
+    }
+    func webView(_ view:WKWebView,didFailProvisionalNavigation navigation:WKNavigation!,withError error:Error) {
+        if view===browser && (error as NSError).code != NSURLErrorCancelled {
+            message("Plex didn’t open. Start Plex Media Server and retry.",failed:true)
+        }
+    }
+    func webView(_ view:WKWebView,didFail navigation:WKNavigation!,withError error:Error) {
+        webView(view,didFailProvisionalNavigation:navigation,withError:error)
+    }
+    func webViewWebContentProcessDidTerminate(_ view:WKWebView) {
+        if view===browser {message("Plex stopped responding.",failed:true)}
+        if view===side {loaded=false;loadSidebar()}
+    }
+    static func searchURL(_ title:String)->URL? {
+        guard (1...140).contains(title.count),
+              let query=title.addingPercentEncoding(withAllowedCharacters:.alphanumerics) else{return nil}
+        return URL(string:regularPlex.absoluteString+"index.html#!/search?query="+query)
+    }
+    private func watch(_ title:String) {
+        guard let url=Self.searchURL(title) else{return}
+        if Session().playback == .browser {
+            openBrowser(url)
+        } else {
+            browser.load(URLRequest(url:url))
+            window.makeFirstResponder(browser)
+        }
+    }
+    // Rebuild a plain local link. Never pass authentication or extra parameters
+    // from a web view to the default browser.
+    static func browserTarget(_ page:URL?)->URL {
+        guard isPlex(page),let part=page?.fragment,
+              part.range(of:"^!?/server/[A-Za-z0-9_-]+/details[?]key=%2Flibrary%2Fmetadata%2F[0-9]+$",options:[.regularExpression,.caseInsensitive]) != nil,
+              let url=URL(string:regularPlex.absoluteString+"index.html#"+part) else{return regularPlex}
+        return url
+    }
+    private func openBrowser(_ url:URL){
+        if NSWorkspace.shared.open(url) {message("")}
+        else {
+            let alert=NSAlert()
+            alert.messageText="Couldn’t open the browser"
+            alert.informativeText="Check your default browser in System Settings and try again."
+            alert.runModal()
+        }
+    }
+    @objc func openRegularPlex(){openBrowser(Self.browserTarget(browser.url))}
     // The default browser may change while the window is open.
     func windowDidBecomeKey(_ note:Notification){updateBrowserItem()}
     @objc func toggleFullScreen(){window.toggleFullScreen(nil)}
@@ -244,7 +325,9 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
     }
     @objc func backPage(){browser.goBack()}
     @objc func forwardPage(){browser.goForward()}
-    @objc func reloadPage(){browser.reload()}
+    @objc func reloadPage(){
+        if Self.isPlex(browser.url) {browser.reload()} else {browser.load(URLRequest(url:Self.regularPlex))}
+    }
     @objc func toggleSide(){setPanel(panelWidth.constant==0)}
     func setPanel(_ open:Bool,remember:Bool=true) {
         // Only the automatic hide on entry is temporary.
@@ -255,12 +338,16 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
         downloads.sizeToFit()
         downloads.setAccessibilityValue(open ? "Shown":"Hidden")
         window.contentView?.layoutSubtreeIfNeeded()
-        if open {refresh()} else {poll?.invalidate();poll=nil;if loaded {side.evaluateJavaScript("dismiss()")}}
+        if open {refresh()} else {poll?.invalidate();poll=nil;following?.invalidate();following=nil;if loaded {side.evaluateJavaScript("dismiss();keepFiles()")}}
     }
     func windowWillClose(_ note:Notification){setPanel(false);popup?.close();popup=nil}
     func refresh() {
         guard loaded && !testing && panelWidth.constant>0 else {return}
         side.evaluateJavaScript("activity()")
+        if following==nil {
+            follow()
+            following=Timer.scheduledTimer(withTimeInterval:1,repeats:true){[weak self] _ in self?.follow()}
+        }
         if poll==nil {
             poll=Timer.scheduledTimer(withTimeInterval:8,repeats:true){[weak self] _ in
                 guard let self=self,self.window.isVisible,!self.window.isMiniaturized else{return}
@@ -281,6 +368,7 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
             }
             return
         }
+        if webView===browser {message("");follow()}
         if webView===browser && testing {
             guard browser.configuration.userContentController.userScripts.isEmpty else {exit(5)}
             print("PASS Plex browser has no injected scripts")
@@ -292,11 +380,23 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
                   window.performKeyEquivalent(with:shortcut),panelWidth.constant==346
                 else {print("FAIL Downloads shortcut with WebKit focused");exit(4)}
             print("PASS Downloads shortcut with WebKit focused")
-            loadSidebar()
+            guard let reader=titleReader,
+                  Self.searchURL("A & B#")?.absoluteString.hasSuffix("query=A%20%26%20B%23")==true,
+                  Self.browserTarget(URL(string:"http://example.invalid/web/#/server/test/details?key=%2Flibrary%2Fmetadata%2F1"))==Self.regularPlex,
+                  Self.browserTarget(URL(string:"http://127.0.0.1:32400/web/index.html#!/server/test/details?key=%2Flibrary%2Fmetadata%2F1")) != Self.regularPlex
+                else {print("FAIL Plex link routing");exit(4)}
+            browser.evaluateJavaScript(reader,in:nil,in:.defaultClient){result in
+                guard case .success(let title as Payload)=result,title["title"] as? String=="Demo",title["year"] as? Int==1990 else {
+                    print("FAIL reading visible Plex heading");exit(4)
+                }
+                print("PASS local Plex title and safe playback links")
+                self.loadSidebar()
+            }
             return
         }
         guard webView===side else{return}
         loaded=true
+        message(plexMessage,failed:plexFailure)
         if testing {testPanel()} else {update(state:currentState,working:currentWork,connection:currentConnection);refresh()}
     }
     func webView(_ view:WKWebView,createWebViewWith configuration:WKWebViewConfiguration,for action:WKNavigationAction,windowFeatures:WKWindowFeatures)->WKWebView? {
@@ -316,15 +416,21 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
         guard m.webView===side,m.name=="requests",
               let page=Bundle.main.url(forResource:"Requests",withExtension:"html"),
               m.frameInfo.request.url?.standardizedFileURL==page.standardizedFileURL,
-              let action=body["action"] as? String,["search","add","queue","close","setup","start","stop","languages"].contains(action) else{return}
-        if action=="add" {
-            guard body["rightsConfirmed"] as? Bool==true,body["automatic"]==nil else{return}
+              let action=body["action"] as? String,["search","local","add","transfer","queue","close","setup","start","stop","languages","watch","reload"].contains(action) else{return}
+        if action=="add" || action=="transfer" {
+            guard body[action=="add" ? "rightsConfirmed":"confirmed"] as? Bool==true,body["automatic"]==nil else{return}
             if !testing && (currentState != "on" || !window.isVisible || panelWidth.constant==0) {
-                side.evaluateJavaScript("response('add',{error:'Open Downloads and review permission again.'})")
+                side.evaluateJavaScript("response('"+action+"',{error:'Open Downloads and check the title again.'})")
                 return
             }
         }
         if testing {testMessages.append(action);return}
+        if action=="reload" {reloadPage();return}
+        if action=="watch" {
+            guard currentState=="on",currentWork.isEmpty,window.isVisible,panelWidth.constant>0,
+                  let title=body["title"] as? String else{return}
+            watch(title);return
+        }
         if action=="close" {setPanel(false);return}
         if action=="languages" {control?(action);return}
         if action=="setup" {
@@ -397,6 +503,7 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
     func testPanel(){
         let script="""
         (() => {
+          if(typeof followTitle!=='function')return 'Plex title following missing';
           sessionState('unavailable','');
           if(!$('#next').textContent.includes('menu bar'))return 'Docker offline help';
           sessionState('off','');
@@ -428,7 +535,7 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
           find('Sample');
           response('search',{protected:true,results:[{title:'Sample',kind:'movie',id:123,year:1990},{title:'Sample',kind:'show',id:222,year:1990}]});
           if(document.querySelector('select').value!=='firstSeason')return 'scope';
-          if(Array.from(document.querySelectorAll('button:not(dialog button):not(#retry),select,input')).some(b=>b.offsetHeight<44))return Array.from(document.querySelectorAll('button:not(dialog button):not(#retry),select,input')).map(b=>b.offsetHeight).join();
+          if(Array.from(document.querySelectorAll('button:not(dialog button):not(#retry):not([hidden]),select,input')).some(b=>b.offsetHeight<44))return Array.from(document.querySelectorAll('button:not(dialog button):not(#retry):not([hidden]),select,input')).map(b=>b.offsetHeight).join();
           const first=document.querySelector('#results button');
           first.click();
           if($('#approve').offsetHeight<44||$('#cancel').offsetHeight<44||!$('#review').open||!$('#selection').textContent.includes('Sample')||!$('#terms').textContent.includes('upload'))return 'permission';
@@ -477,12 +584,30 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
           response('queue',{protected:true,rows:[],count:0,progress:{status:'Downloading',percent:64}});
           if(document.querySelector('#focus progress')?.value!==64||!$('#focus').textContent.includes('Time left unknown'))return 'pinned progress';
           response('queue',{protected:true,rows:[],count:0,progress:{status:'Imported'}});
-          return !document.querySelector('#alerts').textContent && document.querySelector('#focus').textContent.includes('Imported') && !document.querySelector('#focus progress');
+          if($('#alerts').textContent||!$('#focus').textContent.includes('Imported')||$('#focus progress'))return 'import failed';
+          followTitle({title:'Demo',year:1990,season:2});
+          response('local',{protected:true,results:[{title:'Demo',year:1990,id:99,kind:'show',state:'Added',seasons:[1,2]}]});
+          const row={kind:'show',id:99,season:2,title:'Demo',transfer:'sample',status:'Downloading',paused:false};
+          response('queue',{protected:true,rows:[row],count:1,progress:{status:'Downloading',available:true,episodes:2}});
+          if(!$('#focus .watch')||!$('#focus .pause')||!$('#queue .remove')||tracked?.scope!=='season:2')return 'title controls';
+          $('#queue .remove').click();
+          if(!$('#remove').open||document.activeElement!==$('#keep'))return 'delete confirmation';
+          $('#delete').click();
+          if(!$('#remove').open||pending)return 'synthetic delete';
+          $('#keep').click();
+          if($('#remove').open)return 'cancel delete';
+          response('queue',{protected:true,rows:[{...row,paused:true}],count:1});
+          if(!$('#queue .resume')||$('#queue .pause'))return 'resume';
+          followTitle({title:'Another movie',year:2023});
+          followTitle(null);
+          response('local',{protected:true,results:[{title:'Another movie',year:2023,id:1,kind:'movie'}]});
+          return !tracked && !$('#focus').textContent && !$('#review').open && !$('#remove').open;
         })()
         """
         side.evaluateJavaScript(script){value,err in
             DispatchQueue.main.asyncAfter(deadline:.now()+0.3){
-                guard value as? Bool==true,self.testMessages==["languages","setup","start","start","stop","search","add","queue","search","search","add","queue"] else {print("FAIL request panel",value ?? "nil",self.testMessages,err?.localizedDescription ?? "");exit(4)}
+                guard value as? Bool==true,self.testMessages==["languages","setup","start","start","stop","search","add","queue","search","search","add","queue","local","queue","local"] else {print("FAIL request panel",value ?? "nil",self.testMessages,err?.localizedDescription ?? "");exit(4)}
+                print("PASS title tracking, season status, playback, pause, resume, deletion review and stale replies")
                 print("PASS delayed expired sample stays unavailable")
                 print("PASS fresh identical sample restores rates and ETA")
                 print("PASS stale transfer speeds and ETA expire before a delayed refresh returns")

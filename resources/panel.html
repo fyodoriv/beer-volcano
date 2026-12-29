@@ -32,6 +32,24 @@ footer button{border:0;font-weight:400;color:var(--muted);padding:7px 6px}
 [aria-busy=true] #main button:before{content:"";display:inline-block;border-radius:50%;width:13px;height:13px;border:2px solid currentColor;border-top-color:transparent;margin-right:8px;vertical-align:-2px;animation:spin 800ms linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 
+/* Windows settings window. */
+.win body{font:15px "Segoe UI Variable Text","Segoe UI",sans-serif}
+.win .vpn,.win nav{border:1px solid var(--line);border-radius:8px}
+.win header{padding:3px 2px}
+.win h1{font-size:19px;gap:10px}
+.win .vpn{padding:12px 14px}
+.win .vpn h2{color:var(--ink);margin-bottom:5px}
+.win nav{padding:3px;grid-template-columns:1fr;gap:1px;background:color-mix(in srgb,var(--paper) 65%,var(--highlight))}
+.win button{border-radius:6px;font-family:inherit;display:flex;align-items:center;justify-content:center;gap:8px}
+.win nav button{border-color:transparent;text-align:left;justify-content:flex-start;padding-inline:12px;font-size:15px}
+.win nav button span{margin-left:auto}
+.win nav button svg{color:var(--accent)}
+.win nav button:hover{background:var(--highlight);border-color:var(--line)}
+.win button:focus-visible{outline-offset:-2px}
+.win footer button svg{width:17px;height:17px}
+.win #main button{box-shadow:inset 0 -1px 0 #0003}
+.win #detail{margin:10px 3px}
+
 /* AppKit popover. Use the same grouped controls in light, dark and increased contrast. */
 .mac{--paper:#f1f2f5;--surface:#fff;--hover:#e4e8f0;--ink:#17181b;--muted:#555961;--line:#d9dbe0;--accent:#005cc5;--on:#157443;--warn:#9b4800;--danger:#ba1a23;--button:#0064d6;--button-ink:white;--rim:#0000000d}
 @media(prefers-color-scheme:dark){
@@ -77,7 +95,7 @@ footer button{border:0;font-weight:400;color:var(--muted);padding:7px 6px}
 <body><header><h1><img alt="" width="30" height="30" src="../art/BeerVolcano.png">Settings</h1><span id="state" role="status">Checking</span></header>
 <main>
 <section class="vpn" aria-labelledby="vpn-title" aria-live="polite">
-<h2 id="vpn-title">NordVPN</h2>
+<h2 id="vpn-title">VPN · Built in</h2>
 <div class="row">Download apps<strong id="media-vpn">Checking…</strong></div>
 <div class="row" id="mac-row">This Mac<strong id="mac-vpn">Checking…</strong></div>
 </section>
@@ -89,6 +107,7 @@ footer button{border:0;font-weight:400;color:var(--muted);padding:7px 6px}
 const q=s=>document.querySelector(s);
 const mac=!!window.webkit?.messageHandlers?.plex;
 if(mac)document.documentElement.classList.add('mac');
+else if(window.chrome?.webview)document.documentElement.classList.add('win');
 const symbols={
  plex:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M10 8.5l5.5 3.5-5.5 3.5z',
  start:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M10 8.5l5.5 3.5-5.5 3.5z',
@@ -99,6 +118,9 @@ const symbols={
  library:'M2.5 7a2 2 0 0 1 2-2H9l2.5 2.5h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2z M3 10.5h18',
  languages:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M3.5 9h17m-17 6h17 M12 3C7 7 7 17 12 21C17 17 17 7 12 3',
  help:'M21.5 12a9.5 9.5 0 1 1-19 0 9.5 9.5 0 1 1 19 0 M9.5 9a2.6 2.6 0 1 1 4 2.3Q12 12 12 14m0 3v.1',
+ folders:'M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2h8.5A1.5 1.5 0 0 1 21 8.500V18a1.500 1.500 0 0 1-1.500 1.500h-15A1.500 1.500 0 0 1 3 18z M12 10.500v6m-3-3 3 3 3-3',
+ playback:'M4 5h16v11H4z M9 20h6 M10.5 8l4 2.5-4 2.5z',
+ plexApp:'M3 5h18v14H3z M3 9h18 M10.5 11.5l4 2.5-4 2.5z',
  status:'M19 8a8 8 0 1 0 .7 6 M19 3v5h-5',
  quit:'M12 2v9M7 5a8.5 8.5 0 1 0 10 0'
 };
@@ -113,7 +135,7 @@ function send(action){
 }
 function button(parent,label,action,disabled=false){
  const b=document.createElement("button");b.textContent=label;b.dataset.action=action;b.disabled=disabled;
- if(mac && symbols[action] && !disabled && !(action==="tools" && parent==="#main"))b.prepend(symbol(action));
+ if(symbols[action] && !disabled && !(action==="tools" && parent==="#main"))b.prepend(symbol(action));
  b.onclick=()=>{if(!b.disabled)send(action)};
  if(!matchMedia("(prefers-reduced-motion:reduce)").matches){
    for(const ev of ["pointerenter","pointerleave","pointerdown","pointerup","focus","blur"]){
@@ -130,17 +152,18 @@ function updateVPN(id,value,ok){
 function render(data){
  const {state,message,actions,busy}=data;
  const own=data.connection==="self-managed";
- q("#vpn-title").textContent=own?"Self-managed network":"NordVPN";
+ q("#vpn-title").textContent=own?"VPN · Outside Beer Volcano":"VPN · Built in";
+ const browser=data.playback==="browser";
  q("#mac-row").hidden=own||data.platform==="windows";
  document.body.dataset.own=String(own);
  const media=own?"Not checked":busy?"Checking…":({setup:"Not set up",on:"Protected",off:"Stopped",blocked:"Blocked",busy:"Checking…"}[state]||"Unverified");
  const deviceVPN=data.macVPN||"Unknown";
  updateVPN("#media-vpn",media,media==="Protected");
  updateVPN("#mac-vpn",deviceVPN,deviceVPN==="Connected");
- const titles={setup:"Welcome",on:"Running",off:"Stopped",blocked:"Blocked",unavailable:"Docker off",error:"Check status",partial:"Check connection",busy:"Working"};
+ const titles={setup:"Welcome",on:"Running",off:"Stopped",blocked:"Blocked",unavailable:"Docker is off",error:"Something failed",partial:"Check connection",busy:"Working"};
  document.body.dataset.state=state;
  const tools=data.tools&&state==="on"&&!busy;
- const next=JSON.stringify([state,message,busy,!!tools,own,data.seeding]);
+ const next=JSON.stringify([state,message,busy,!!tools,own,data.seeding,browser]);
  const height=()=>Math.ceil(q("footer").getBoundingClientRect().bottom+10);
  if(document.body.dataset.last===next)return height();
  document.body.dataset.last=next;
@@ -153,6 +176,7 @@ function render(data){
  if(tools)detail="These links open separate apps. Use Downloads in Plex for permission review.";
  else if(!busy&&state==="off")detail=own?"Downloads and uploads may resume on your normal connection. VPN checks are off.":warning.trim();
  else if(!busy&&state==="on")detail=own?"VPN checks off. Transfers may use your normal connection.":"Open Downloads in Plex to track requests.";
+ if(!busy&&state==="on")detail+=" Stop to change VPN or folders.";
  q("#detail").textContent=detail;
  document.body.setAttribute("aria-busy",String(!!busy));
  const previous=document.activeElement?.dataset?.action;
@@ -166,18 +190,22 @@ function render(data){
    const name=document.createElement("span");name.textContent=label;q("nav button:last-child").append(name)
   }
  }else if(state==="on"||state==="off"){
-  button("#main",actions.plex,"plex",!!busy);
+  button("#main",browser?actions.plex+" in browser":actions.plex,"plex",!!busy);
+  if(browser&&actions.plexApp)button("nav",actions.plexApp,"plexApp",!!busy);
   button("nav",busy||actions[primary],primary,disabled);
   if(state==="on")button("nav","Advanced tools","tools",!!busy);
   else button("nav",actions.setup,"setup",!!busy);
   button("nav",actions.library,"library",!!busy);
+  if(actions.folders)button("nav",actions.folders,"folders",!!busy);
+  if(actions.playback)button("nav",actions.playback+" · "+(browser?"Browser":"Here"),"playback",!!busy);
   const seed=actions.seeding+" · "+(data.seeding?"On":"Off");
   if(state==="off")button("nav",seed,"seeding",!!busy);
-  else if(!busy)q("#detail").textContent+=" "+seed+". Stop to change."
+  else if(!busy)q("#detail").textContent+=" "+seed+".";
  }else{
-  button("#main",busy||(state==="setup"?"Choose connection":actions[primary]),primary,disabled);
-  const recovery=state==="blocked"?["start","plex","library"]:state==="error"?["plex","library","setup"]:[];
-  for(const key of recovery)button("nav",actions[key],key,!!busy)
+  button("#main",busy||(state==="setup"?"Choose VPN":actions[primary]),primary,disabled);
+  if(["unavailable","error","partial"].includes(state))button("nav","Try again","status",!!busy);
+  const recovery=state==="blocked"?["start","plex","library","folders"]:state==="error"?["plex","library","setup","folders"]:state==="setup"?["folders"]:[];
+  for(const key of recovery)if(actions[key])button("nav",actions[key],key,!!busy)
  }
  if(!tools)button("nav",actions.languages,"languages");
  button("footer",actions.help,"help",!!busy);

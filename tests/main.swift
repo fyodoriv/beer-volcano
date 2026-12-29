@@ -61,7 +61,11 @@ func checkConnections() throws {
             if args.contains("stop") {running.subtract(args)}
             return ""
         case "inspect":
-            if cmd.contains("NetworkMode"){return Array(repeating:isolated ? "container:sample":"outside",count:5).joined(separator:"\n")}
+            if cmd.contains("NetworkMode"){
+                let mode=isolated ? "container:sample":"outside"
+                if cmd.contains("{{.Id}} ") {return "sample bridge\n"+Array(repeating:"worker "+mode,count:5).joined(separator:"\n")}
+                return Array(repeating:mode,count:5).joined(separator:"\n")
+            }
             if cmd.contains("Labels"){return "self-managed"}
             if cmd.contains("Health"){return healthy ? "healthy":"unhealthy"}
             return "sample"
@@ -129,9 +133,224 @@ func checkConnections() throws {
     print("PASS explicit self-managed mode, live switch refusal, legacy NordVPN gate and safety stops")
 }
 
+#if !BASELINE
+// Offline Docker replies. A started session holds all six services.
+final class Engine {
+    var running=Set<String>(),calls=[[String]](),broken=false,delay=0.0
+    func attach(_ app:inout Session) {
+        let workers=Set(app.workers),rule=app.dropRule,project=app.project
+        app.testCommand={[self] args,executable in
+            if executable != nil {return ""}
+            calls.append(args)
+            if delay>0 {Thread.sleep(forTimeInterval:delay)}
+            let cmd=args.joined(separator:" ")
+            switch args[0] {
+            case "ps":return running.sorted().joined(separator:"\n")
+            case "stop":
+                for name in running where args.contains(project+"-"+name+"-1") {running.remove(name)}
+                return ""
+            case "compose":
+                if broken && args.contains("up") {throw Failure("Missing image")}
+                if args.contains("up") {
+                    if args.contains("--no-deps") {running.formUnion(workers)} else {running.insert("vpn")}
+                }
+                return ""
+            case "inspect":
+                if cmd.contains("{{.Id}} ") {return "sample bridge\n"+Array(repeating:"worker container:sample",count:5).joined(separator:"\n")}
+                if cmd.contains("Labels"){return "self-managed"}
+                if cmd.contains("Health"){return "healthy"}
+                return "sample"
+            case "exec":return cmd.contains("iptables") ? "-P OUTPUT DROP\n-A OUTPUT "+rule:"via dev tun0 src sample"
+            case "run":return #"{"protected":true,"country_code":"CA"}"#
+            default:throw Failure("Unexpected command")
+            }
+        }
+    }
+    func count(_ word:String)->Int {calls.filter{$0.contains(word)}.count}
+}
+
+func checkFolders() throws {
+    let home=root.appendingPathComponent("folders"),files=FileManager.default,engine=Engine()
+    var app=Session(home:home,trial:trial.project+"folders")
+    engine.attach(&app)
+    func dir(_ name:String)throws->URL {
+        let url=home.appendingPathComponent(name)
+        try files.createDirectory(at:url,withIntermediateDirectories:true)
+        return url
+    }
+    func put(_ url:URL)throws {try files.createDirectory(at:url.deletingLastPathComponent(),withIntermediateDirectories:true);try Data("keep".utf8).write(to:url)}
+    func text(_ name:String)->String {(try? String(contentsOf:app.path(name),encoding:.utf8)) ?? ""}
+    func refuses(_ downloads:URL,_ library:URL,_ why:String) {
+        let before=(app.media.path,app.downloadFolder.path,text("compose.json"),text("folders.json"))
+        do {try app.saveFolders(downloads:downloads,library:library);preconditionFailure(why)} catch {}
+        precondition(before==(app.media.path,app.downloadFolder.path,text("compose.json"),text("folders.json")),why)
+    }
+    let standard=home.appendingPathComponent("Movies/Beer Volcano")
+    precondition(app.actions["folders"]=="Download and library folders" && app.actions["playback"]=="Choose where Plex opens")
+    precondition(app.actions["plexApp"]=="Open Plex in Beer Volcano")
+    precondition(app.media.path==standard.path && app.downloadFolder.path==standard.appendingPathComponent("Incoming").path)
+    try app.save(.selfManaged)
+    for name in ["secrets","post-rules.txt","folders.json"] {precondition(!files.fileExists(atPath:app.path(name).path))}
+    let defaultSpec=text("compose.json")
+    precondition(defaultSpec.contains(standard.path+"/Incoming:/downloads\""))
+    try app.saveFolders(downloads:app.downloadFolder,library:app.media)
+    precondition(text("compose.json")==defaultSpec)
+
+    let disk=try dir("Disk $ One/Incoming"),shelf=try dir("Shelf")
+    try app.saveFolders(downloads:disk,library:app.media)
+    precondition(app.downloadFolder.path==disk.path && app.media.path==standard.path)
+    try app.saveFolders(downloads:app.downloadFolder,library:shelf)
+    let again=Session(home:home)
+    precondition(again.media.path==shelf.path && again.downloadFolder.path==disk.path)
+    let attributes=try files.attributesOfItem(atPath:app.path("folders.json").path)
+    precondition(attributes[.posixPermissions] as? Int==0o600)
+    let spec=try JSONSerialization.jsonObject(with:Data(contentsOf:app.path("compose.json"))) as! JSON
+    let services=spec["services"] as! [String:JSON]
+    func mounts(_ name:String)->[String] {services[name]!["volumes"] as! [String]}
+    let escaped=disk.path.replacingOccurrences(of:"$",with:"$$")
+    precondition(mounts("transmission").contains(escaped+":/downloads"))
+    precondition(mounts("radarr").contains(escaped+"/complete:/downloads/complete") && mounts("radarr").contains(shelf.path+"/Movies:/movies"))
+    precondition(mounts("sonarr").contains(shelf.path+"/TV Shows:/tv"))
+    let offline=try app.spec(true)
+    precondition(text("offline.json")==String(decoding:offline,as:UTF8.self))
+    for name in ["complete","incomplete"] {precondition(files.fileExists(atPath:disk.appendingPathComponent(name).path))}
+    print("PASS independent folders, private storage, actual mounts and unchanged defaults")
+
+    let other=try dir("Other")
+    refuses(shelf,shelf,"same folder")
+    refuses(try dir("Shelf/Movies/new"),shelf,"downloads inside library")
+    try files.removeItem(at:shelf.appendingPathComponent("Movies/new"))
+    refuses(other,try dir("Other/library"),"library inside downloads")
+    refuses(URL(fileURLWithPath:"/"),shelf,"root")
+    refuses(home,shelf,"home")
+    refuses(try dir("Library/Downloads"),shelf,"Library")
+    refuses(try dir("Library/Application Support/Beer Volcano/config/inside"),shelf,"settings")
+    refuses(try dir(".hidden"),shelf,"hidden")
+    refuses(try dir("colon:name"),shelf,"colon")
+    refuses(home.appendingPathComponent("absent"),shelf,"missing")
+    let link=home.appendingPathComponent("link")
+    try files.createSymbolicLink(at:link,withDestinationURL:other)
+    refuses(link,shelf,"link")
+    let alias=home.appendingPathComponent("alias")
+    try files.createSymbolicLink(at:alias,withDestinationURL:shelf)
+    refuses(alias.appendingPathComponent("Movies"),shelf,"linked overlap")
+    let locked=try dir("locked")
+    try files.setAttributes([.posixPermissions:0o500],ofItemAtPath:locked.path)
+    refuses(locked,shelf,"read only")
+
+    let part=disk.appendingPathComponent("incomplete/part")
+    try put(part)
+    refuses(other,shelf,"pending files")
+    precondition(files.fileExists(atPath:part.path))
+    try files.removeItem(at:part)
+    let torrent=app.path("config/transmission/torrents/sample.torrent")
+    try put(torrent)
+    refuses(other,shelf,"queued transfer")
+    try files.removeItem(at:torrent)
+    let film=shelf.appendingPathComponent("Movies/Film/film.mkv")
+    try put(film)
+    let newShelf=try dir("New Shelf")
+    refuses(disk,newShelf,"library left behind")
+    precondition(files.fileExists(atPath:film.path) && !files.fileExists(atPath:newShelf.appendingPathComponent("Movies/Film").path))
+    try put(newShelf.appendingPathComponent("Movies/Film/film.mkv"))
+    try app.saveFolders(downloads:disk,library:newShelf)
+    precondition(files.fileExists(atPath:film.path))
+    engine.running=["radarr"]
+    refuses(other,newShelf,"running")
+    engine.running=[]
+    print("PASS folder safety, pending downloads, stopped only and no moves or deletes")
+
+    // Switching connection modes keeps folders. Saving folders never asks for credentials.
+    try app.configure(.nordVPN,user:"sample",password:"sample")
+    try app.saveFolders(downloads:other,library:newShelf)
+    precondition(text("secrets/password")=="sample" && text("compose.json").contains("gluetun") && text("compose.json").contains(other.path))
+    try app.write(Data(),"initialized")
+    precondition(app.invoke("start")["state"]=="on")
+    precondition(app.invoke("stop")["state"]=="off")
+    try app.configure(.selfManaged)
+    precondition(!text("compose.json").contains("gluetun") && text("compose.json").contains(other.path))
+    precondition(app.invoke("start")["state"]=="on" && app.invoke("stop")["state"]=="off")
+    try files.moveItem(at:other,to:home.appendingPathComponent("unplugged"))
+    engine.calls=[]
+    precondition(app.invoke("start")["state"]=="error" && engine.count("up")==0 && !files.fileExists(atPath:other.path))
+    try files.moveItem(at:home.appendingPathComponent("unplugged"),to:other)
+    try app.write(Data("{".utf8),"folders.json")
+    precondition(app.invoke("start")["state"]=="error" && engine.count("up")==0)
+    try files.removeItem(at:app.path("folders.json"))
+    try app.configure(.selfManaged)
+    print("PASS switching either way, disconnected and damaged folder settings")
+
+    // Warm sessions skip the image pull and repeated checks. A failed start pulls again.
+    _ = app.invoke("start");_ = app.invoke("stop")
+    engine.calls=[]
+    precondition(app.invoke("start")["state"]=="on" && engine.count("pull")==0 && engine.count("ps")==2)
+    engine.calls=[]
+    precondition(app.invoke("stop")["state"]=="off" && engine.count("ps")==3)
+    precondition(engine.calls.last{$0[0]=="stop"}==["stop",app.gateway])
+    engine.broken=true
+    precondition(app.invoke("start")["state"]=="error" && engine.running.isEmpty)
+    engine.broken=false;engine.calls=[]
+    precondition(app.invoke("start")["state"]=="on" && engine.count("pull")==1)
+    _ = app.invoke("stop")
+    print("PASS warm start and stop call reductions")
+}
+#endif
+
+// Simulated Docker: each command costs 50 ms. Only call counts and relative time mean anything.
+func timing() throws {
+    defer {try? FileManager.default.removeItem(at:root)}
+    for mode in [Connection.nordVPN,.selfManaged] {
+        var app=Session(home:root.appendingPathComponent(mode.rawValue),trial:trial.project+"timing")
+        var running=Set<String>(),calls=0
+        let workers=Set(app.workers),rule=app.dropRule,project=app.project
+        app.testCommand={args,executable in
+            if executable != nil {return ""}
+            calls+=1
+            Thread.sleep(forTimeInterval:0.05)
+            let cmd=args.joined(separator:" ")
+            switch args[0] {
+            case "ps":return running.sorted().joined(separator:"\n")
+            case "stop":
+                for name in running where args.contains(project+"-"+name+"-1") {running.remove(name)}
+                return ""
+            case "compose":
+                if args.contains("up") {if args.contains("--no-deps") {running.formUnion(workers)} else {running.insert("vpn")}}
+                return ""
+            case "inspect":
+                if cmd.contains("{{.Id}} ") {return "sample bridge\n"+Array(repeating:"worker container:sample",count:5).joined(separator:"\n")}
+                if cmd.contains("NetworkMode"){return Array(repeating:"container:sample",count:5).joined(separator:"\n")}
+                if cmd.contains("Labels"){return "self-managed"}
+                if cmd.contains("Health"){return "healthy"}
+                return "sample"
+            case "exec":return cmd.contains("iptables") ? "-P OUTPUT DROP\n-A OUTPUT "+rule:"via dev tun0 src sample"
+            default:return #"{"protected":true,"country_code":"CA"}"#
+            }
+        }
+        try app.save(mode,user:"sample",password:"sample")
+        try app.write(Data(),"initialized")
+        var samples=["start":[(Double,Int)](),"stop":[(Double,Int)]()]
+        for round in 0...5 {
+            for action in ["start","stop"] {
+                calls=0
+                let began=Date()
+                let state=app.invoke(action)["state"]
+                precondition(state==(action=="start" ? "on":"off"))
+                if round>0 {samples[action]!.append((Date().timeIntervalSince(began)*1000,calls))}
+            }
+        }
+        for action in ["start","stop"] {
+            let times=samples[action]!.map{$0.0}.sorted()
+            print("TIMING swift \(mode.rawValue) \(action) calls=\(samples[action]![0].1) median_ms=\(Int(times[2].rounded())) samples=5")
+        }
+    }
+}
+
 func check() throws {
     defer {try? FileManager.default.removeItem(at:root)}
     try checkConnections()
+#if !BASELINE
+    try checkFolders()
+#endif
     precondition(trial.languages==Languages())
     let picks=Languages(audio:"fr",subtitles:"uk")
     try trial.choose(picks)
@@ -224,4 +443,4 @@ func check() throws {
     guard check.terminationStatus==0 else {throw Failure("Offline language check failed.")}
     print("PASS real isolated movie and show audio profiles, English plus French subtitles and reset")
 }
-do {try check()} catch {print((error as? Failure)?.text ?? "Test failed"); exit(1)}
+do {if CommandLine.arguments.contains("--timing") {try timing()} else {try check()}} catch {print((error as? Failure)?.text ?? "Test failed"); exit(1)}
