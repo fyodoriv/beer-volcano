@@ -99,6 +99,12 @@ fn identity_and_pins() -> Result<()> {
                 && !text.contains("/archive/refs/heads/")
         )
     }
+    for page in ["INSTALL.md", "resources/Guide.html"] {
+        let text = fs::read_to_string(page)?;
+        assert!(text.contains("Require NordVPN"));
+        assert!(text.contains("Use my own network instead") && text.contains("Save connection"));
+    }
+    assert!(fs::read_to_string("skills/beer-volcano/SKILL.md")?.contains("~/Applications"));
     for page in ["AGENTS.md", "skills/beer-volcano/SKILL.md"] {
         let text = fs::read_to_string(page)?;
         assert!(text.contains("./setup") && text.contains(r".\setup.ps1"));

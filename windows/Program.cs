@@ -468,11 +468,11 @@ internal sealed class Desktop : Form
             var (border,state)=(FormBorderStyle,WindowState);
             foreach(var player in new[]{true,false})
             {
-                if(player) playerFull=true; else windowFull=true;
-                Present();
+                if(player) {playerFull=true; Present();}
+                else if(!Shortcut(Keys.F11)) throw new InvalidDataException("F11");
                 if(FormBorderStyle!=FormBorderStyle.None || side.Visible || toolbar.Visible) throw new InvalidDataException("Full screen");
-                playerFull=windowFull=false;
-                Present();
+                if(player) {playerFull=false; Present();}
+                else if(!Shortcut(Keys.Escape)) throw new InvalidDataException("Escape");
                 if(FormBorderStyle!=border || WindowState!=state || side.Visible!=open || !toolbar.Visible)
                     throw new InvalidDataException("Full screen exit");
             }
@@ -537,10 +537,27 @@ internal sealed class Desktop : Form
         if(await Script(side,"document.querySelector('#cancel').click();!document.querySelector('#review').open")!="true")
             throw new InvalidDataException("Cancel");
         if(await Script(side,"""
-            response('queue',{protected:true,count:1,rates:{down:8000000,up:169000},rows:[{title:'Field Notes',status:'Downloading',percent:72,rates:{down:8000000,up:124000,eta:121}}]});
-            $('#queue').innerText.includes('3 min left') && $('#queue').innerText.includes('124 kB/s') && $('#rates').innerText.includes('169 kB/s')
+            (()=>{
+                const sampleQueue={protected:true,count:1,rates:{down:8000000,up:169000},rows:[{title:'Field Notes',status:'Downloading',percent:72,rates:{down:8000000,up:124000,eta:121}}]};
+                let expire;
+                const schedule=window.setTimeout;
+                window.setTimeout=(fn,ms)=>{if(ms===12000)expire=fn;else return schedule(fn,ms)};
+                response('queue',sampleQueue);
+                window.setTimeout=schedule;
+                const visible=()=>$('#queue').innerText.includes('3 min left') && $('#queue').innerText.includes('124 kB/s') && $('#rates').innerText.includes('169 kB/s');
+                if(!visible()||typeof expire!=='function')return false;
+                expire();
+                if($('#queue').innerText.includes('3 min left')||$('#queue').innerText.includes('124 kB/s')||$('#rates').innerText.includes('169 kB/s'))return false;
+                response('queue',sampleQueue);
+                return visible()
+            })()
             """)!="true") throw new InvalidDataException("Transfer speeds");
         await Capture(side,"activity");
+        Console.WriteLine("PASS stale transfer speeds and ETA expire before a delayed refresh returns");
+        Console.WriteLine("PASS fresh reply restores transfer speeds and ETA");
+        if(await Script(side,"sessionState('unavailable','','nordvpn');$('#next').textContent.includes('system tray')")!="true")
+            throw new InvalidDataException("Docker offline help");
+        Console.WriteLine("PASS Docker offline help points to the Windows system tray");
         Console.WriteLine("PASS native Windows preferences, WebView2 Downloads, permission and cancellation");
         Quit();
     }

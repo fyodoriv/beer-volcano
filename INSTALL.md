@@ -83,8 +83,12 @@ Read the [authorized-use rules](README.md#before-you-request-anything) and [loca
 
 On first use, select **Choose connection**. To change modes later, stop the media apps, wait for **Stopped** and open **Connection settings**. Saving never starts transfers.
 
-- **Require NordVPN** is the default for new and existing installations. Enter both NordVPN service credentials and select **Require NordVPN**. The app checks the Canadian gateway before starting any media app. A failed check blocks startup or triggers a safety stop. It never switches modes automatically.
-- **Use my own network** skips NordVPN entirely. Leave the fields empty and confirm the warning. Beer Volcano provides no VPN or VPN kill switch in this mode. Check that your own provider or network covers [Docker Desktop traffic](https://docs.docker.com/desktop/features/networking/) before starting. If it disconnects, downloads and uploads may continue over your regular connection.
+- **Mac.** For the default connection, enter both NordVPN service credentials and choose **Require NordVPN**. For your own network, leave the fields empty, choose **Use my own network** and confirm the warning.
+- **Windows.** For the default connection, enter both NordVPN service credentials and choose **Save connection**. For your own network, leave the fields empty, check **Use my own network instead**, choose **Save connection** and confirm the warning.
+
+**Require NordVPN** is the default on both desktops. The app checks the Canadian gateway before starting any media app. A failed check blocks startup or triggers a safety stop. It never switches modes automatically.
+
+**Use my own network** skips NordVPN entirely. Beer Volcano provides no VPN or VPN kill switch in this mode. Check that your own provider or network covers [Docker Desktop traffic](https://docs.docker.com/desktop/features/networking/) before starting. If it disconnects, downloads and uploads may continue over your regular connection.
 
 Your choice persists across launches. Switching modes keeps the queue and media. Previously saved NordVPN credentials stay in their private files and are not mounted in self-managed mode.
 
@@ -109,7 +113,7 @@ On first use, set local logins in the media managers when prompted. Open **Advan
 3. Read the [permission prompt](docs/screenshots/review.png). Choose **Cancel** if unsure. Otherwise choose **I have permission · Request**.
 4. Watch [Activity](docs/screenshots/activity.png). **Activity** shows total download and upload speeds. Each matched transfer shows its own rates. The estimate covers downloading. Import and the Plex scan take extra time. The panel refreshes while open. Once the manager imports the file, give Plex time to scan the library.
 
-To end the session, choose **Stop media apps**. Wait for **Stopped** before choosing **Quit menu**. Closing the Plex window leaves transfers running.
+To end the session, choose **Stop media apps**. Wait for **Stopped**, then choose **Quit** on Mac or **Quit menu** on Windows. Closing the Plex window leaves transfers running.
 
 ### Seeding
 
@@ -121,7 +125,7 @@ Use Plex’s full-screen control or the toolbar’s **Full screen** button. Togg
 
 ### If downloads are unavailable
 
-If startup fails, select **Open guide** and follow **Privacy and troubleshooting**. Check **Download apps** in the Beer Volcano menu. On Mac, **This Mac** tracks a separate connection.
+If startup fails, open **Guide** from the Mac menu bar or Windows **Settings**. Follow **Privacy and troubleshooting**. Check **Download apps** on both platforms. On Mac, **This Mac** tracks a separate connection. Windows only shows the download connection.
 
 In the Plex window, **Downloads → Start apps** starts the media services and may resume saved downloads and uploads. If you see **Blocked**, review **Connection settings** before restarting. A failed connection check disables search. Check the selected mode and wait for **Running** before refreshing Downloads.
 

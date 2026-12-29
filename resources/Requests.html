@@ -181,7 +181,7 @@ function waitTime(seconds){
  return [hours?hours+' hr':'',mins%60?mins%60+' min':'','left'].filter(Boolean).join(' ')
 }
 function transferDetails(card,item){
- if(item.status==='Downloading')card.append(node('p',waitTime(item.rates?.eta)));
+ if(item.status==='Downloading')card.append(node('p',waitTime(item.rates?.eta),'wait'));
  if(item.rates){
   const rates=node('div',null,'rates');
   showRates(rates,item.rates);
@@ -230,7 +230,7 @@ function sessionState(state,working,connection='nordvpn'){
     blocked:'The connection check failed. Review Connection settings before restarting. Starting may resume saved downloads and uploads.',
     partial:'Stop the media apps and check Connection settings.',
     setup:'Select Choose connection in the Beer Volcano menu.',
-    unavailable:'Open Docker Desktop, then refresh Beer Volcano from the menu bar.'})[state]||'Check Connection settings in the Beer Volcano menu.';
+    unavailable:window.chrome?.webview?'Open Docker Desktop, then refresh Beer Volcano from the system tray.':'Open Docker Desktop, then refresh Beer Volcano from the menu bar.'})[state]||'Check Connection settings in the Beer Volcano menu.';
  const button=$('#session');
  button.dataset.action=state==='blocked'?'setup':['on','partial'].includes(state)?'stop':'start';
  $('#retry').hidden=state!=='blocked'||!!working;
@@ -243,6 +243,7 @@ function sessionState(state,working,connection='nordvpn'){
   $('#status').textContent=working||({off:'Downloads stopped',blocked:'Blocked',partial:'Check connection',setup:'Setup required',unavailable:'Docker offline'}[state]||'Check Beer Volcano');
   $('#status').dataset.verified='false';
   $('#alerts').textContent='';
+  clearTimeout(ratesTimer);
   dismiss();nextSearch=null;tracked=null;$('#queue').replaceChildren();last=null;$('#rates').replaceChildren();$('#count').textContent='';
   $('#results').replaceChildren();$('#focus').replaceChildren()
  }
@@ -303,7 +304,17 @@ function showResults(results){
   box.append(card)
  }
 }
+// Expire the panel's measurements after two missed refreshes, including during reviews.
+let ratesTimer;
+function expireRates(){
+ last=null;
+ showRates($('#rates'),null);
+ for(const row of document.querySelectorAll('#queue .rates,#focus .rates'))row.remove();
+ for(const wait of document.querySelectorAll('.wait'))wait.textContent=waitTime(null)
+}
 function showQueue(data){
+ clearTimeout(ratesTimer);
+ ratesTimer=setTimeout(expireRates,window.chrome?.webview?12000:16000);
  if(data.progress&&tracked){
   $('#alerts').textContent='';
   pin(tracked,data.progress)
@@ -342,7 +353,7 @@ function response(action,data){
  $('#next').textContent=verificationFailed?'Check the connection in Beer Volcano, then choose Refresh.':'';
  if(verificationFailed&&!data.error)data={error:'Connection check failed.'};
  if(data.error){
-  if(action==='queue'){if(tracked)pin(tracked,{status:'Status unavailable'});last=null;$('#queue').replaceChildren(node('p',data.error));$('#rates').replaceChildren();$('#count').textContent=''}
+  if(action==='queue'){clearTimeout(ratesTimer);if(tracked)pin(tracked,{status:'Status unavailable'});last=null;$('#queue').replaceChildren(node('p',data.error));$('#rates').replaceChildren();$('#count').textContent=''}
   else{$('#results').replaceChildren();$('#alerts').textContent=data.error;tracked=null;$('#focus').replaceChildren()}
  }else if(action==='queue')showQueue(data);
  else if(action==='search'){
