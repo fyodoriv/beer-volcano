@@ -292,3 +292,15 @@ Result — Rendered and inspected the 20 cinema concepts and 10 Close-up variati
 **Pivot** — Hold the release for one silent downgrade, misleading status, automatic start or failed isolation test.
 
 **Anchor** — The [session controller](app/Session.swift) owns the start and guard checks. Docker documents [shared container networking](https://docs.docker.com/engine/network/#container-networks).
+
+## 2026-12-29 · Audio and subtitle languages
+
+**Hypothesis** — Asking during setup and offering one language picker from Settings and the Plex window lets people choose different audio and subtitle languages without restarting transfers.
+
+**Measurement** — Run `heavy-run --browser bash scripts/check.sh`. Exercise the two pickers, persistence, cancellation, conflicting service settings and a simulated request. Verify language handling with an isolated Docker project.
+
+**Success** — Both settings survive reopening. English remains in every managed subtitle profile and is the fallback audio preference. Zero live requests from changing settings, zero automatic transfer starts, zero changes to custom profiles. Existing shows retain their profile.
+
+**Pivot** — Hold for one lost preference, unsafe profile change, privacy failure or failed packaged control.
+
+**Anchor** — The [request handler](src/requests.rs), [service setup](src/setup.rs) and [Plex playback selection rules](https://support.plex.tv/articles/204985278-account-audio-subtitle-language-settings/) define the separate roles.
