@@ -345,6 +345,7 @@ fn live_transfer_rates() -> Result<()> {
     };
     let request = json!({"action":"queue","track":movie()});
     let q = dispatch(&api, &request)?;
+    assert!(q["measuredAt"].as_u64().is_some_and(|ms| ms > 0));
     assert_eq!(q["rates"], json!({"down":8000000,"up":169000}));
     for row in [&q["rows"][0], &q["progress"]] {
         assert_eq!(row["rates"], json!({"down":8000000,"up":124000,"eta":121}));

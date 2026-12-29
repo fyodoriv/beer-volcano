@@ -83,7 +83,7 @@ Read the [authorized-use rules](README.md#before-you-request-anything) and [loca
 
 On first use, select **Choose connection**. To change modes later, stop the media apps, wait for **Stopped** and open **Connection settings**. Saving never starts transfers.
 
-- **Mac.** For the default connection, enter both NordVPN service credentials and choose **Require NordVPN**. For your own network, leave the fields empty, choose **Use my own network** and confirm the warning.
+- **Mac.** For the default connection, enter both NordVPN service credentials and choose **Require NordVPN**. For your own network, leave the fields empty, choose **Use my own network…** and confirm the warning.
 - **Windows.** For the default connection, enter both NordVPN service credentials and choose **Save connection**. For your own network, leave the fields empty, check **Use my own network instead**, choose **Save connection** and confirm the warning.
 
 **Require NordVPN** is the default on both desktops. The app checks the Canadian gateway before starting any media app. A failed check blocks startup or triggers a safety stop. It never switches modes automatically.
@@ -137,7 +137,7 @@ Change either choice from the volcano icon under **Languages** or in **Downloads
 
 - **Audio** helps rank releases for new movies and new shows within the quality settings. Your choice ranks ahead of English. Other audio can still appear if the release lacks accurate language information or neither language is available. Existing shows keep their original profile.
 - **Subtitles** asks for English and your chosen language, including for titles using the managed profile. Add authorized providers in **Advanced tools → Subtitles**. Setup enables embedded subtitles. Availability varies. If the app cannot apply a change, check Bazarr and save again. Custom profiles need manual configuration.
-- **Playback** stays under your control in Plex. Choose tracks in the player for the current video. For account defaults, use **Plex playback settings** and [Audio & Subtitle Settings](https://support.plex.tv/articles/204985278-account-audio-subtitle-language-settings/). Saving in Beer Volcano leaves your Plex account unchanged.
+- **Playback** stays under your control in Plex. Choose tracks in the player for the current video. For account defaults, choose **Plex playback settings** on Mac or **Open Plex playback settings** on Windows. See [Audio & Subtitle Settings](https://support.plex.tv/articles/204985278-account-audio-subtitle-language-settings/). Saving in Beer Volcano leaves your Plex account unchanged.
 
 ## Troubleshooting
 

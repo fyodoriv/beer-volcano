@@ -1,7 +1,7 @@
 use crate::Api;
 use anyhow::{Context, Result, bail, ensure};
 use serde_json::{Value as V, json};
-use std::{collections::HashMap, thread};
+use std::{collections::HashMap, thread, time::SystemTime};
 
 #[derive(Clone, Copy)]
 enum Kind {
@@ -122,12 +122,17 @@ fn search(api: &impl Api, k: Kind, term: &str) -> Result<Vec<V>> {
 // count a season pack only once even when Sonarr lists every episode.
 #[derive(Default)]
 struct Transfers {
+    measured_at: Option<u64>,
     totals: V,
     by_id: HashMap<String, V>,
 }
 fn transfers(api: &impl Api) -> Result<Transfers> {
+    let measured_at = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH)?;
     let data = api.get("transmission", "rates")?;
-    let mut snapshot = Transfers::default();
+    let mut snapshot = Transfers {
+        measured_at: Some(measured_at.as_millis().try_into()?),
+        ..Transfers::default()
+    };
     let (mut down, mut up) = (0u64, 0u64);
     for item in rows(&data)? {
         let id = item["hashString"]
@@ -385,7 +390,7 @@ pub fn dispatch(api: &impl Api, msg: &V) -> Result<V> {
                     row["rates"] = rates.clone();
                 }
             }
-            let mut result = json!({"count":a+b,"rates":stats.totals});
+            let mut result = json!({"count":a+b,"rates":stats.totals,"measuredAt":stats.measured_at});
             if let Some(item) = msg.get("track").filter(|t| !t.is_null()) {
                 result["progress"] = progress(api, item, &list)?;
             }

@@ -307,14 +307,21 @@ function showResults(results){
 // Expire the panel's measurements after two missed refreshes, including during reviews.
 let ratesTimer;
 function expireRates(){
- last=null;
+ clearTimeout(ratesTimer);last=null;
  showRates($('#rates'),null);
  for(const row of document.querySelectorAll('#queue .rates,#focus .rates'))row.remove();
  for(const wait of document.querySelectorAll('.wait'))wait.textContent=waitTime(null)
 }
 function showQueue(data){
+ // A slow manager can hold the queue reply after Transmission has answered.
+ const age=data.measuredAt==null?0:Math.max(0,Date.now()-data.measuredAt);
+ const remaining=(window.chrome?.webview?12000:16000)-age;
  clearTimeout(ratesTimer);
- ratesTimer=setTimeout(expireRates,window.chrome?.webview?12000:16000);
+ renderQueue(data);
+ if(remaining>0)ratesTimer=setTimeout(expireRates,remaining);
+ else expireRates()
+}
+function renderQueue(data){
  if(data.progress&&tracked){
   $('#alerts').textContent='';
   pin(tracked,data.progress)
@@ -351,7 +358,10 @@ function response(action,data){
  $('#status').dataset.verified=String(verified);
  $('#status').textContent=verificationFailed?'Downloads unavailable':verified?'Download VPN verified':'VPN not checked';
  $('#next').textContent=verificationFailed?'Check the connection in Beer Volcano, then choose Refresh.':'';
- if(verificationFailed&&!data.error)data={error:'Connection check failed.'};
+ if(verificationFailed){
+  expireRates();
+  if(!data.error)data={error:'Connection check failed.'}
+ }
  if(data.error){
   if(action==='queue'){clearTimeout(ratesTimer);if(tracked)pin(tracked,{status:'Status unavailable'});last=null;$('#queue').replaceChildren(node('p',data.error));$('#rates').replaceChildren();$('#count').textContent=''}
   else{$('#results').replaceChildren();$('#alerts').textContent=data.error;tracked=null;$('#focus').replaceChildren()}

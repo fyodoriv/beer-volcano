@@ -449,7 +449,9 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
           if(typeof expire!=='function')return 'stale transfer speeds';
           expire();
           if($('#queue').innerText.includes('3 min left')||$('#queue').innerText.includes('124 kB/s')||$('#rates').innerText.includes('169 kB/s'))return 'stale transfer speeds';
-          response('queue',sampleQueue);
+          response('queue',{...sampleQueue,measuredAt:Date.now()-17000});
+          if($('#queue').innerText.includes('3 min left')||$('#queue').innerText.includes('124 kB/s')||$('#rates').innerText.includes('169 kB/s'))return 'stale transfer speeds';
+          response('queue',{...sampleQueue,measuredAt:Date.now()});
           if(!$('#queue').innerText.includes('3 min left')||!$('#queue').innerText.includes('124 kB/s')||!$('#rates').innerText.includes('169 kB/s'))return 'missing refreshed speeds';
           if(document.querySelector('progress').value!==43||document.body.scrollWidth>346)return 'width '+document.body.scrollWidth;
           response('queue',{error:'Offline'});
@@ -481,6 +483,8 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
         side.evaluateJavaScript(script){value,err in
             DispatchQueue.main.asyncAfter(deadline:.now()+0.3){
                 guard value as? Bool==true,self.testMessages==["languages","setup","start","start","stop","search","add","queue","search","search","add","queue"] else {print("FAIL request panel",value ?? "nil",self.testMessages,err?.localizedDescription ?? "");exit(4)}
+                print("PASS delayed expired sample stays unavailable")
+                print("PASS fresh identical sample restores rates and ETA")
                 print("PASS stale transfer speeds and ETA expire before a delayed refresh returns")
                 print("PASS fresh reply restores transfer speeds and ETA")
                 print("PASS movie and season review, cancellation, synthetic click rejection, single submission, progress and offline reset");exit(0)

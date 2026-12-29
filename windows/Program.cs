@@ -143,14 +143,7 @@ internal sealed class Desktop : Form
                 activity.Start();
                 _=Listen(project);
                 await Refresh(true);
-                await plex.EnsureCoreWebView2Async(await CoreWebView2Environment.CreateAsync(null,session.At("Plex")));
-                // Plex has its own profile and no native message handler.
-                plex.CoreWebView2.Settings.IsWebMessageEnabled=false;
-                plex.CoreWebView2.Settings.AreHostObjectsAllowed=false;
-                plex.CoreWebView2.ContainsFullScreenElementChanged+=(_,_)=>{
-                    playerFull=plex.CoreWebView2.ContainsFullScreenElement;
-                    Present();
-                };
+                await PreparePlex();
                 plex.Source=new Uri(RegularPlex);
                 if(!session.Ready) Dispatch("setup");
                 else Dispatch(action);
@@ -162,6 +155,18 @@ internal sealed class Desktop : Form
                 Environment.ExitCode=1;
                 Quit();
             }
+        };
+    }
+
+    async Task PreparePlex()
+    {
+        await plex.EnsureCoreWebView2Async(await CoreWebView2Environment.CreateAsync(null,session.At("Plex")));
+        // Plex has its own profile and no native message handler.
+        plex.CoreWebView2.Settings.IsWebMessageEnabled=false;
+        plex.CoreWebView2.Settings.AreHostObjectsAllowed=false;
+        plex.CoreWebView2.ContainsFullScreenElementChanged+=(_,_)=>{
+            playerFull=plex.CoreWebView2.ContainsFullScreenElement;
+            Present();
         };
     }
 
@@ -460,35 +465,68 @@ internal sealed class Desktop : Form
         if (!result.ContainsKey("protected")) Dispatch("status");
     }
 
-    void CheckFullScreen()
+    async Task CheckFullScreen()
     {
+        await PreparePlex();
+        var page=plex.CoreWebView2;
+        var ready=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        page.NavigationCompleted+=(_,e)=>ready.TrySetResult(e.IsSuccess);
+        page.NavigateToString("<!doctype html><title>Offline full screen test</title><main>Sample</main>");
+        if(!await ready.Task.WaitAsync(TimeSpan.FromSeconds(10))) throw new InvalidDataException("Offline player");
+        async Task Player(bool enter)
+        {
+            var changed=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            void Observe(object? sender,object e)=>changed.TrySetResult(page.ContainsFullScreenElement);
+            page.ContainsFullScreenElementChanged+=Observe;
+            try
+            {
+                // Simulate a click in this disposable offline page only.
+                var expression=enter ? "document.documentElement.requestFullscreen()" : "document.exitFullscreen()";
+                await page.CallDevToolsProtocolMethodAsync("Runtime.evaluate",Json(new {expression,userGesture=true}));
+                if(await changed.Task.WaitAsync(TimeSpan.FromSeconds(6))!=enter || playerFull!=enter)
+                    throw new InvalidDataException("Player event");
+            }
+            finally {page.ContainsFullScreenElementChanged-=Observe;}
+        }
         foreach(var open in new[]{true,false})
         {
             side.Visible=open;
             var (border,state)=(FormBorderStyle,WindowState);
             foreach(var player in new[]{true,false})
             {
-                if(player) {playerFull=true; Present();}
+                if(player) await Player(true);
                 else if(!Shortcut(Keys.F11)) throw new InvalidDataException("F11");
                 if(FormBorderStyle!=FormBorderStyle.None || side.Visible || toolbar.Visible) throw new InvalidDataException("Full screen");
-                if(player) {playerFull=false; Present();}
+                if(player) await Player(false);
                 else if(!Shortcut(Keys.Escape)) throw new InvalidDataException("Escape");
                 if(FormBorderStyle!=border || WindowState!=state || side.Visible!=open || !toolbar.Visible)
                     throw new InvalidDataException("Full screen exit");
             }
         }
         side.Visible=true;
+        Console.WriteLine("PASS WebView2 player full screen entered and exited");
     }
     void CheckBrowser()
     {
         var found=DefaultBrowser.Find();
-        var (fallback,icon)=DefaultBrowser.Show(null);
-        using var fallbackIcon=icon;
-        var (sample,sampleIcon)=DefaultBrowser.Show((Application.ExecutablePath,"Test browser"));
-        using var testIcon=sampleIcon;
-        if(fallback!="Open in Browser" || sample!="Open in Test browser" || testIcon.Width!=24 ||
-            external.Image==null || external.Text!=(found is {} app ? "Open in "+app.Name : fallback))
+        if(external.Image==null || external.Text!=(found is {} app ? "Open in "+app.Name : "Open in Browser"))
             throw new InvalidDataException("Default browser");
+        // Inject HTTP registration results without changing the machine's associations.
+        var path=Application.ExecutablePath;
+        var configured=DefaultBrowser.Find(kind=>kind switch {2=>path,4=>"Test browser",_=>null});
+        var (label,image)=DefaultBrowser.Show(configured);
+        using var actual=(Bitmap)image;
+        using var icon=Icon.ExtractAssociatedIcon(path)!;
+        using var full=icon.ToBitmap();
+        using var expected=new Bitmap(full,24,24);
+        if(label!="Open in Test browser" || actual.Size!=expected.Size) throw new InvalidDataException("Browser label");
+        for(int y=0;y<24;y++) for(int x=0;x<24;x++)
+            if(actual.GetPixel(x,y)!=expected.GetPixel(x,y)) throw new InvalidDataException("Browser icon");
+        Console.WriteLine("PASS configured HTTP browser name and icon");
+        var (fallback,generic)=DefaultBrowser.Show(DefaultBrowser.Find(_=>null));
+        using var fallbackIcon=generic;
+        if(fallback!="Open in Browser" || generic.Size!=expected.Size) throw new InvalidDataException("Browser fallback");
+        Console.WriteLine("PASS browser fallback");
     }
 
     async Task CheckUI()
@@ -518,8 +556,14 @@ internal sealed class Desktop : Form
             throw new InvalidDataException("Settings");
         if(await Script(menu,"q('[data-action=seeding]').textContent.includes('Off')")!="true") throw new InvalidDataException("Seeding default");
         await Capture(menu,"settings");
-        CheckFullScreen();
+        settings.Hide();
+        await CheckFullScreen();
         CheckBrowser();
+        using(var strip=new Bitmap(toolbar.Width,toolbar.Height))
+        {
+            toolbar.DrawToBitmap(strip,new Rectangle(Point.Empty,toolbar.Size));
+            strip.Save(Path.Combine(dir,"toolbar.png"));
+        }
         await Script(side,"document.querySelector('#languages').click()");
         await Task.Delay(300);
         if(!received) throw new InvalidDataException("Language control");
@@ -548,11 +592,15 @@ internal sealed class Desktop : Form
                 if(!visible()||typeof expire!=='function')return false;
                 expire();
                 if($('#queue').innerText.includes('3 min left')||$('#queue').innerText.includes('124 kB/s')||$('#rates').innerText.includes('169 kB/s'))return false;
-                response('queue',sampleQueue);
+                response('queue',{...sampleQueue,measuredAt:Date.now()-17000});
+                if($('#queue').innerText.includes('3 min left')||$('#queue').innerText.includes('124 kB/s')||$('#rates').innerText.includes('169 kB/s'))return false;
+                response('queue',{...sampleQueue,measuredAt:Date.now()});
                 return visible()
             })()
             """)!="true") throw new InvalidDataException("Transfer speeds");
         await Capture(side,"activity");
+        Console.WriteLine("PASS delayed expired sample stays unavailable");
+        Console.WriteLine("PASS fresh identical sample restores rates and ETA");
         Console.WriteLine("PASS stale transfer speeds and ETA expire before a delayed refresh returns");
         Console.WriteLine("PASS fresh reply restores transfer speeds and ETA");
         if(await Script(side,"sessionState('unavailable','','nordvpn');$('#next').textContent.includes('system tray')")!="true")
@@ -569,7 +617,7 @@ internal static class DefaultBrowser
     [DllImport("shlwapi.dll",CharSet=CharSet.Unicode,ExactSpelling=true)]
     static extern int AssocQueryStringW(int flags,int kind,string association,string? extra,StringBuilder? result,ref int length);
 
-    public static (string Path,string Name)? Find()
+    public static (string Path,string Name)? Find(Func<int,string?>? query=null)
     {
         static string? Query(int kind)
         {
@@ -579,8 +627,9 @@ internal static class DefaultBrowser
             return AssocQueryStringW(protocol,kind,"http","open",result,ref length)==0 ? result.ToString() : null;
         }
         // 2 is the program path and 4 is its display name. OpenWith means no default is set.
-        var path=Query(2);
-        var name=Query(4);
+        query??=Query;
+        var path=query(2);
+        var name=query(4);
         return path!=null && !string.IsNullOrWhiteSpace(name) && File.Exists(path) &&
             !Path.GetFileName(path).Equals("OpenWith.exe",StringComparison.OrdinalIgnoreCase) ? (path,name) : null;
     }

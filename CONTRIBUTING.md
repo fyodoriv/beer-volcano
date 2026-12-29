@@ -22,7 +22,7 @@ On Windows 11 x64, run `./windows/check.ps1` from PowerShell with the [Windows p
 
 Run `cargo test --locked --test requests --test delivery` to replay the README examples, compare the saved measurements and verify links and headings. If request rules change, review the fixture results before updating the README and saved measurements together.
 
-For screenshots, use only the isolated WebKit test views with fictional records. Capture the rendered panels without a desktop, browser profile or personal account. Review every image and its metadata before staging it. Update the public file list in [the privacy check](tests/privacy.rs) for any new asset.
+For screenshots, use the isolated WebKit test views on Mac. On Windows, run `./windows/check.ps1` and use the WebView2 and native controls in `build/proof/`. Use only fictional records. Capture the rendered panels without a desktop, browser profile or personal account. Review every image and its metadata before staging it. Update the public file list in [the privacy check](tests/privacy.rs) for any new asset.
 
 ## Report problems and ideas
 
