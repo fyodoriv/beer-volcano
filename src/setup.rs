@@ -1,10 +1,13 @@
-use crate::{Api, pipe};
+use crate::Api;
+#[cfg(not(windows))]
+use crate::pipe;
 use anyhow::{Context, Result, ensure};
 use serde_json::{Value as V, json};
+#[cfg(not(windows))]
+use std::process::Command;
 use std::{
     fs,
     path::Path,
-    process::Command,
     thread::sleep,
     time::{Duration, Instant},
 };
@@ -86,6 +89,22 @@ fn schema(api: &impl Api, service: &str, route: &str, kind: &str) -> Result<V> {
         .cloned()
         .context("implementation")
 }
+#[cfg(windows)]
+fn subtitles_ready(database: &Path) -> bool {
+    use rusqlite::{Connection, OpenFlags};
+    Connection::open_with_flags(database, OpenFlags::SQLITE_OPEN_READ_ONLY)
+        .and_then(|db| {
+            db.prepare("SELECT profileId FROM table_languages_profiles LIMIT 0")?;
+            db.query_row(
+                "SELECT 1 FROM table_settings_languages WHERE code2='en' LIMIT 1",
+                [],
+                |_| Ok(()),
+            )
+        })
+        .is_ok()
+}
+
+#[cfg(not(windows))]
 fn subtitles_ready(database: &Path) -> bool {
     // Bazarr creates the file before it finishes migrating and seeding the tables.
     // Only read here. Apply the profile after the isolated services have stopped.
@@ -225,6 +244,10 @@ CREATE TEMP TABLE verify_language (ok INTEGER NOT NULL CHECK (ok=1));
 INSERT INTO verify_language SELECT EXISTS(SELECT 1 FROM table_languages_profiles WHERE profileId=1 AND name='English') AND EXISTS(SELECT 1 FROM table_settings_languages WHERE code2='en' AND enabled=1);
 COMMIT;
 "#;
+    #[cfg(windows)]
+    rusqlite::Connection::open_with_flags(&database, rusqlite::OpenFlags::SQLITE_OPEN_READ_WRITE)?
+        .execute_batch(sql)?;
+    #[cfg(not(windows))]
     pipe(
         Command::new("/usr/bin/sqlite3")
             .args(["-batch", "-bail", "-init", "/dev/null"])
@@ -264,5 +287,20 @@ fn subtitle_readiness() -> Result<()> {
         sql("SELECT enabled FROM table_settings_languages;")?,
         b"0\n"
     );
+    Ok(())
+}
+
+#[cfg(all(test, windows))]
+#[test]
+fn windows_subtitle_readiness() -> Result<()> {
+    let dir = tempfile::tempdir()?;
+    let db = dir.path().join("test file.db");
+    assert!(!subtitles_ready(&db));
+    assert!(!db.exists());
+    let conn = rusqlite::Connection::open(&db)?;
+    conn.execute_batch("CREATE TABLE table_settings_languages(code2 TEXT); CREATE TABLE table_languages_profiles(profileId INTEGER);")?;
+    assert!(!subtitles_ready(&db));
+    conn.execute_batch("INSERT INTO table_settings_languages VALUES ('en');")?;
+    assert!(subtitles_ready(&db));
     Ok(())
 }

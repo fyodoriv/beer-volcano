@@ -13,10 +13,10 @@ fn release_boundary() {
     let (checks, publish) = CI.split_once("\n  publish:\n").unwrap();
     assert!(!checks.contains(": write") && !CI.contains("pull_request_target"));
     assert!(
-        publish.contains("needs: [privacy, mac, services]")
+        publish.contains("needs: [privacy, mac, services, windows, desktop-services]")
             && publish.contains("github.event_name == 'push' && github.ref == 'refs/heads/main'")
     );
-    let action = Regex::new(r"^actions/(checkout|attest)@[0-9a-f]{40}$").unwrap();
+    let action = Regex::new(r"^actions/(checkout|attest|upload-artifact)@[0-9a-f]{40}$").unwrap();
     for line in CI
         .lines()
         .filter_map(|l| l.trim().trim_start_matches("- ").strip_prefix("uses: "))
@@ -67,6 +67,9 @@ fn pin_validation() -> Result<()> {
 #[test]
 fn image_retry() -> Result<()> {
     let code = CI
+        .split_once("\n  services:\n")
+        .unwrap()
+        .1
         .split_once("for ref in ")
         .unwrap()
         .1

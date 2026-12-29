@@ -46,7 +46,10 @@ footer button{border:0;font-weight:400;color:var(--muted);padding:7px 6px}
 <footer aria-label="Utilities"></footer>
 <script>
 const q=s=>document.querySelector(s);
-function send(action){window.webkit.messageHandlers.plex.postMessage(action)}
+function send(action){
+ if(window.chrome?.webview)window.chrome.webview.postMessage(action);
+ else window.webkit.messageHandlers.plex.postMessage(action)
+}
 function button(parent,label,action,disabled=false){
  const b=document.createElement("button");b.textContent=label;b.dataset.action=action;b.disabled=disabled;
  b.onclick=()=>{if(!b.disabled)send(action)};
@@ -66,7 +69,7 @@ function render(data){
  const {state,message,actions,busy}=data;
  const own=data.connection==="self-managed";
  q("#vpn-title").textContent=own?"Self-managed network":"NordVPN";
- q("#mac-row").hidden=own;
+ q("#mac-row").hidden=own||data.platform==="windows";
  document.body.dataset.own=String(own);
  const media=own?"Not checked":busy?"Checking…":({setup:"Not set up",on:"Protected",off:"Stopped",blocked:"Blocked",busy:"Checking…"}[state]||"Unverified");
  const mac=data.macVPN||"Unknown";

@@ -80,6 +80,18 @@ impl Api for Services {
                 serde_json::to_string(&body.to_string())?
             ));
         }
+        #[cfg(windows)]
+        let (docker, user) = (
+            r"C:\Program Files\Docker\Docker\resources\bin\docker.exe",
+            "1000:1000".to_owned(),
+        );
+        #[cfg(not(windows))]
+        let docker = if cfg!(target_os = "macos") {
+            "/Applications/Docker.app/Contents/Resources/bin/docker"
+        } else {
+            "/usr/bin/docker"
+        };
+        #[cfg(not(windows))]
         let user = format!("{}:{}", unsafe { libc::getuid() }, unsafe {
             libc::getgid()
         });
@@ -89,7 +101,7 @@ impl Api for Services {
             format!("http://127.0.0.1:{port}/api/v{version}/{route}")
         };
         let result = pipe(
-            Command::new("/Applications/Docker.app/Contents/Resources/bin/docker").args([
+            Command::new(docker).args([
                 "exec",
                 "-i",
                 "--user",
@@ -188,6 +200,13 @@ fn run() -> Result<()> {
             // A fresh offline project has no real titles. Exercise the same queue transport as the app.
             let queue = requests::dispatch(&api, &json!({"action":"queue"}))?;
             ensure!(queue["rows"].is_array(), "queue");
+        }
+        "desktop-request" => {
+            api.config = Some(PathBuf::from(args.next().context("config")?));
+            let msg: Value = serde_json::from_reader(io::stdin().lock().take(65536))?;
+            let result = requests::dispatch(&api, &msg)
+                .unwrap_or_else(|_| json!({"error":"Check Downloads before retrying."}));
+            println!("{result}");
         }
         "request" => {
             let payload: Value = serde_json::from_reader(io::stdin().lock().take(65536))?;

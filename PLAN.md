@@ -2,10 +2,11 @@
 
 ## Current status · December 29, 2026
 
-**Beer Volcano 0.7.0 is available as a [source beta](https://github.com/fyodoriv/beer-volcano/releases/latest).** Build the app on an Apple silicon Mac. The code and documentation use the [Apache License 2.0](LICENSE).
+**Beer Volcano 0.8.0 is available as a [source beta](https://github.com/fyodoriv/beer-volcano/releases/latest).** Build the app on Windows 11 x64 or an Apple silicon Mac. The code and documentation use the [Apache License 2.0](LICENSE).
 
 ### What works today
 
+- **Windows.** The [Windows setup](INSTALL.md#windows) installs a tray app with the same Downloads panel and Rust request checks.
 - **Connection choice.** Require NordVPN or explicitly manage routing outside Beer Volcano. The [setup guide](INSTALL.md#choose-a-connection) explains both modes.
 
 - **Setup.** [One command](INSTALL.md#or-run-this-in-terminal) checks the Mac and installs or reuses the app. Starting the media services is a separate step.

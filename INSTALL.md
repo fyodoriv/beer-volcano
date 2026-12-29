@@ -1,8 +1,26 @@
 # Install or update Beer Volcano
 
-This guide covers **Beer Volcano 0.7.0**. Open **Downloads** in the Mac window to review requests. This replaces the title-page button in 0.4.0. Check the version in [app/Info.plist](app/Info.plist) if your controls look different.
+This guide covers **Beer Volcano 0.8.0**. Open **Downloads** in the app window to review requests. This replaces the title-page button in 0.4.0. Check the version in [app/Info.plist](app/Info.plist) if your controls look different.
 
-[Build from source](#build-from-source) · [First session](#first-session) · [Languages](#languages) · [Troubleshooting](#troubleshooting) · [Updates](#updates)
+[Windows](#windows) · [Mac](#build-from-source) · [First session](#first-session) · [Languages](#languages) · [Troubleshooting](#troubleshooting) · [Updates](#updates)
+
+## Windows
+
+Use a trusted Windows 11 x64 PC. Each Windows user has separate settings. Run one media session per PC because the ports are shared.
+
+1. Install [Docker Desktop](https://docs.docker.com/desktop/setup/install/windows-install/) in its default all-users location. Enable the WSL 2 backend and switch to Linux containers. Start Docker Desktop.
+2. Install [Plex Media Server](https://www.plex.tv/media-server-downloads/) on this PC. Open [local Plex Web](http://127.0.0.1:32400/web/) to check it.
+3. Install Git, the [.NET 10 x64 SDK](https://dotnet.microsoft.com/download/dotnet/10.0), [Rust with MSVC](https://rustup.rs/), Visual Studio Build Tools with Desktop development with C++ and the [WebView2 Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). Use a standard x64 PowerShell window. Keep script and system security policies enabled.
+
+Tell your agent **Clone https://github.com/fyodoriv/beer-volcano and run .\setup.ps1 on my Windows PC.**
+
+Or open PowerShell in the trusted source folder and run `.\setup.ps1`. The script checks Docker, builds and tests the app, adds **Beer Volcano** to Start and opens setup. The build can briefly show test windows. A local build has no publisher signature. Use only trusted, verified source.
+
+Choose a connection and both languages. Leave the services off until you are ready. Open **Settings** on the toolbar or use the tray icon. Open **Media folders** and add **Movies** and **TV Shows** to Plex. The default location is the **Beer Volcano** folder in Videos. Use **Downloads** in the toolbar to hide or reopen the panel. Closing the window keeps the tray and checks running. Stop the apps before choosing **Quit menu**.
+
+For updates, stop the services, quit the tray app and rerun setup from the new [verified source](#verify-your-first-download). The installed program lives in `%LOCALAPPDATA%\Beer Volcano\App`. Keep the sibling **Data** folder and Videos folder. Removing them can erase settings, the queue and media.
+
+CI tests Windows startup and the controls without credentials. A separate Linux x64 runner exercises isolated Docker setup. Verify Docker Desktop on your PC before relying on transfers. Beer Volcano checks the download network independently of the PC’s VPN.
 
 ## Tell your agent
 

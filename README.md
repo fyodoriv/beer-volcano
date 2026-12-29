@@ -4,13 +4,13 @@
 
 # Beer Volcano
 
-Request a movie or TV season on your Mac, then watch it in Plex. Require a separate NordVPN connection or use your own network.
+Request a movie or TV season on Windows or Mac, then watch it in Plex. Require a separate NordVPN connection or use your own network.
 
-**Mac app · Source beta 0.7.0** · [Install](#install-on-your-mac) · [Troubleshooting](INSTALL.md#troubleshooting)
+**Source beta 0.8.0** · [Windows](#install-on-windows) · [Mac](#install-on-your-mac) · [Troubleshooting](INSTALL.md#troubleshooting)
 
 ## Features
 
-Choose the volcano icon in the menu bar, then **Open Plex**. The **Downloads** panel opens alongside Plex on first launch. Use the toolbar button or **Shift–Command–R** to hide or reopen it.
+Choose the volcano icon in the Windows system tray or Mac menu bar, then **Open Plex**. The **Downloads** panel opens alongside Plex on first launch. Use the toolbar button or **Shift–Command–R** on Mac to hide or reopen it.
 
 | Check the connection | Review a request | Follow the download |
 | --- | --- | --- |
@@ -33,6 +33,24 @@ Only request media you have permission to download and share. The app provides n
 - Check the license for the edition, music and subtitles. A season can include future episodes. Services may keep searching for releases and upgrades.
 - **Starting the apps can resume saved transfers.** Transfers can upload to others even with a zero seeding target.
 - Requests made through other services and existing automations skip the review panel. [Check them before starting](INSTALL.md#first-session).
+
+## Install on Windows
+
+Use Windows 11 x64 with Docker Desktop in Linux mode. Check the [Windows requirements](INSTALL.md#windows), including the build tools.
+
+Tell Claude Code or Codex one thing.
+
+```text
+Clone https://github.com/fyodoriv/beer-volcano and run .\setup.ps1 on my Windows PC.
+```
+
+Or run this in PowerShell.
+
+```powershell
+git clone https://github.com/fyodoriv/beer-volcano.git; if ($?) { Set-Location beer-volcano; .\setup.ps1 }
+```
+
+Setup builds the app, tests it, adds a Start menu shortcut and asks for the connection and languages. **Transfers stay off.** Open **Downloads** beside Plex for searches and progress. Use the tray for settings. [First session](INSTALL.md#first-session)
 
 ## Install on your Mac
 

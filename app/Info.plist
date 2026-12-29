@@ -6,8 +6,8 @@
 <key>CFBundleExecutable</key><string>BeerVolcano</string>
 <key>CFBundleIdentifier</key><string>dev.fyodoriv.BeerVolcano</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleVersion</key><string>7</string>
-<key>CFBundleShortVersionString</key><string>0.7.0</string>
+<key>CFBundleVersion</key><string>8</string>
+<key>CFBundleShortVersionString</key><string>0.8.0</string>
 <key>CFBundleIconFile</key><string>BeerVolcano.icns</string>
 <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
 <key>LSMultipleInstancesProhibited</key><true/>

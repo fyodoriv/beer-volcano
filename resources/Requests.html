@@ -78,7 +78,7 @@ button:disabled{cursor:default}
 <script>
 const $=s=>document.querySelector(s);
 const node=(tag,txt,cls)=>{let el=document.createElement(tag);if(txt!=null)el.textContent=txt;if(cls)el.className=cls;return el};
-const send=obj=>window.webkit.messageHandlers.requests.postMessage(obj);
+const send=obj=>window.chrome?.webview ? window.chrome.webview.postMessage(obj) : window.webkit.messageHandlers.requests.postMessage(obj);
 function showLanguages(audio,subs,detail){
  const label="Audio · "+audio+"\nSubtitles · "+subs;
  if($("#languages b").textContent!==label)$("#languages b").textContent=label;

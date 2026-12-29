@@ -37,6 +37,11 @@ pub trait Api: Sync {
 
 // Do not inherit terminal input or expose service errors, keys or replies in diagnostics.
 pub fn pipe(command: &mut Command, input: &[u8], seconds: u64) -> Result<Vec<u8>> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        command.creation_flags(0x08000000); // CREATE_NO_WINDOW for background Docker checks.
+    }
     let mut child = command
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())

@@ -1,11 +1,15 @@
 ---
 name: beer-volcano
-description: Set up Beer Volcano, check its VPN status, open Plex or guide a movie or TV request on a Mac. Use for setup and upgrades.
+description: Set up Beer Volcano, check its VPN status, open Plex or guide a movie or TV request on Mac or Windows. Use for setup and upgrades.
 ---
 
 Handle the computer steps. Give the user a short status and one next action. Keep credentials in the native dialog. Never request them in chat, shell arguments, files or logs. Never change the Mac VPN. An install, check or open request does not authorize starting or stopping transfers.
 
-## First use
+## Windows
+
+On Windows 11 x64 follow [Windows setup](../../INSTALL.md#windows). Run `.\setup.ps1` in the trusted checkout. Leave connection consent, credentials and language choices in the desktop dialogs. Open Beer Volcano from Start. Use the installed app under `$env:LOCALAPPDATA\Beer Volcano\App\BeerVolcano.exe` with `--action actions` to list controls, `--action status` for recent tray status or `--action languages` for the picker. If status is unavailable, check the tray. Never infer protection from the connection preference. Leave transfers off unless requested. Skip the Mac workflow.
+
+## First use on Mac
 
 Use the trusted project folder. Resolve this file and go up three directories to find it. Confirm that the folder contains `setup`, `scripts/bv` and INSTALL.md. If the skill was copied alone, use an existing trusted checkout. Follow [INSTALL.md](../../INSTALL.md) for prerequisites.
 

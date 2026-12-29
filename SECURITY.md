@@ -4,6 +4,8 @@ Report a suspected security problem through [private vulnerability reporting](ht
 
 ## Local data
 
+On Windows, protect `%LOCALAPPDATA%\Beer Volcano\Data` and your Videos library. The data folder contains unencrypted service credentials, local service databases and separate WebView2 profiles for Plex and app controls. Use a private account and local storage. Stop the services before quitting, signing out or updating.
+
 See [upgrade steps](INSTALL.md#upgrading-an-existing-installation) before moving an existing installation. The optional invitation editor runs in the local guide page. It sends no messages. Anyone with the exported text file can read it. Use public details only.
 
 - The app saves NordVPN service credentials in **unencrypted, owner-only files** under `~/Library/Application Support/Beer Volcano`. Protect that folder and its backups. Never share its contents.
@@ -22,10 +24,10 @@ In NordVPN mode, the dedicated VPN covers the five media services. Plex and Dock
 
 See [Build from source](INSTALL.md#build-from-source) for the current version. Once a verified source ZIP appears in [Releases](https://github.com/fyodoriv/beer-volcano/releases), [verify and install updates](INSTALL.md#updates) manually. Fixes target the default branch. Older builds have no separate maintenance stream. Keep macOS, Docker Desktop and Plex Media Server updated separately.
 
-Dependabot checks the service image manifest daily and checks GitHub Actions and Rust dependencies weekly. Review each proposed digest against its publisher and test offline before merging. These checks do not inventory every package inside an image. Check upstream advisories for [Gluetun](https://github.com/qdm12/gluetun/security) and [LinuxServer](https://www.linuxserver.io/) as well. Keep the checksum for the history scanner in sync with its official release.
+Dependabot checks the service image manifest daily and checks GitHub Actions and Rust and NuGet dependencies weekly. Review each proposed digest against its publisher and test offline before merging. These checks do not inventory every package inside an image. Check upstream advisories for [Gluetun](https://github.com/qdm12/gluetun/security) and [LinuxServer](https://www.linuxserver.io/) as well. Keep the checksum for the history scanner in sync with its official release.
 
 ## Release controls
 
-Pull requests run read-only checks. A push to main must pass history and source checks, the Apple silicon build and the service image checks before the publishing job can run. Only that job can write releases and request build provenance. GitHub locks published release assets. Fixes ship under a new tag.
+Pull requests run read-only checks. A push to main must pass history and source checks, the Apple silicon and Windows desktop builds, the isolated x64 service test and the service image checks before the publishing job can run. Only that job can write releases and request build provenance. GitHub locks published release assets. Fixes ship under a new tag.
 
 The full local test also runs services on an isolated Docker network without live credentials. Hosted builds check the generated configuration and image availability separately. If the LinuxServer registry is unavailable, CI can fetch the identical digest from its Docker Hub mirror. The app keeps the configured registry. Neither test establishes that a live provider is connected. If you require VPN protection, keep the built-in checks enabled or enforce protection independently.
