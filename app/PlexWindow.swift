@@ -277,7 +277,11 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
           response('queue',{error:'Offline'});
           sessionState('on','');
           if(!document.querySelector('#search').disabled||document.querySelector('#refresh').disabled)return 'failed verification controls';
-          if(document.querySelector('progress') || document.querySelector('#queue').innerText!=='Offline')return 'offline';
+          if(document.querySelector('progress'))return 'offline progress still visible';
+          // WebKit can include a paragraph break before the policy footer.
+          const offline=$('#queue > p');
+          if(!offline?.getClientRects().length)return 'offline message hidden';
+          if(offline.textContent!=='Offline'||$('#queue').textContent.trim()!=='Offline')return 'offline message mismatch';
           find('Demo');
           response('search',{protected:true,results:[{title:'Demo',year:1990,id:99,kind:'show',seasons:[1,2]}]});
           if(document.querySelectorAll('option').length!==2)return 'all seasons';
