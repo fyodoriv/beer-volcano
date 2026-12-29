@@ -6,11 +6,11 @@
 
 Request a movie or TV season on Windows or Mac, then watch it in Plex. Require a separate NordVPN connection or use your own network.
 
-**Source beta 0.8.0** · [Windows](#install-on-windows) · [Mac](#install-on-your-mac) · [Troubleshooting](INSTALL.md#troubleshooting)
+**Source beta 0.9.0** · [Windows](#install-on-windows) · [Mac](#install-on-your-mac) · [Troubleshooting](INSTALL.md#troubleshooting)
 
 ## Features
 
-Choose the volcano icon in the Windows system tray or Mac menu bar, then **Open Plex**. The **Downloads** panel opens alongside Plex on first launch. Use the toolbar button or **Shift–Command–R** on Mac to hide or reopen it.
+Choose the volcano icon in the Windows system tray or Mac menu bar, then **Open Plex**. The **Downloads** panel opens alongside Plex on first launch. On Mac, look for a monochrome volcano with a play symbol. Use **Downloads** in the Plex toolbar or press **Shift–Command–R** to hide or reopen the panel.
 
 | Check the connection | Review a request | Follow the download |
 | --- | --- | --- |

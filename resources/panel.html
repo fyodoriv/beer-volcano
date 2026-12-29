@@ -31,6 +31,47 @@ nav button:last-child:nth-child(odd){grid-column:1/-1}footer{border-top:1px soli
 footer button{border:0;font-weight:400;color:var(--muted);padding:7px 6px}
 [aria-busy=true] #main button:before{content:"";display:inline-block;border-radius:50%;width:13px;height:13px;border:2px solid currentColor;border-top-color:transparent;margin-right:8px;vertical-align:-2px;animation:spin 800ms linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
+
+/* AppKit popover. Use the same grouped controls in light, dark and increased contrast. */
+.mac{--paper:#f1f2f5;--surface:#fff;--hover:#e4e8f0;--ink:#17181b;--muted:#555961;--line:#d9dbe0;--accent:#005cc5;--on:#157443;--warn:#9b4800;--danger:#ba1a23;--button:#0064d6;--button-ink:white;--rim:#0000000d}
+@media(prefers-color-scheme:dark){
+ .mac{--paper:#242528;--surface:#353639;--hover:#44464b;--ink:#fcfcfd;--muted:#c5c7cd;--line:#505155;--accent:#8dc8ff;--on:#6be3a0;--warn:#ffbc74;--danger:#ff9693;--button:#0070e3;--rim:#ffffff10}
+}
+.mac body{font:14px/1.3 -apple-system,system-ui,sans-serif;padding:12px 13px 10px}
+.mac header{padding:0 5px 0 3px}
+.mac h1{font-size:18px;font-weight:650;gap:9px}
+.mac h1 img{border-radius:8px}
+.mac #state{font-weight:550;display:flex;align-items:center;gap:6px}
+.mac #state[data-status=blocked],.mac #state[data-status=error],.mac #state[data-status=partial],.mac body[data-own=true] #media-vpn{color:var(--warn)}
+.mac .vpn,.mac nav{background:var(--surface);border-radius:17px;box-shadow:inset 0 0 0 1px var(--rim),0 1px 3px #00000006}
+.mac .vpn{padding:8px 14px;margin-top:10px}
+.mac .vpn h2{color:var(--ink);font-weight:650;margin:0 0 4px}
+.mac .row{height:23px}
+.mac .vpn strong{font-weight:500}
+.mac .vpn strong:before{border:none;width:7px;height:7px;background:currentColor;opacity:.65}
+.mac .vpn strong[data-ok=true]:before{opacity:1}
+.mac #detail{font:14px/18px -apple-system,system-ui,sans-serif;margin:9px 6px 11px;min-height:0}
+.mac button{border:0;font-family:inherit;border-radius:13px;display:flex;gap:10px;align-items:center;justify-content:center;font-weight:500;transition:background .14s,transform .14s,filter .14s}
+.mac button:enabled:active{transform:scale(.98)}
+.mac #main button{font-size:15px;font-weight:600;color:var(--button-ink);background:var(--button);border-radius:24px;gap:7px;box-shadow:inset 0 1px 0 #ffffff36,0 1px 2px #00000010}
+.mac #main button[data-action=stop]{background:var(--danger);color:var(--paper)}
+.mac nav,.mac body.tools nav{display:block;padding:2px 4px;margin:10px 0 4px}
+.mac nav button{font-size:14px;width:100%;text-align:left;justify-content:flex-start;position:relative}
+.mac nav button svg{color:var(--accent);flex-shrink:0}
+.mac nav button[data-action=stop] svg{color:var(--danger)}
+.mac nav button:not(:last-child):before{content:"";position:absolute;height:1px;left:40px;bottom:0;right:10px;background:var(--line)}
+.mac nav button:after{content:"";width:6px;height:6px;border:solid var(--muted);border-width:1.6px 1.6px 0 0;transform:rotate(45deg);opacity:.72;margin:0 6px 0 auto}
+.mac nav button:is([data-action=start],[data-action=stop]):after{content:none}
+.mac body.tools nav button{justify-content:flex-start}
+.mac body.tools nav button:before{left:10px}
+.mac nav button:hover,.mac footer button:hover{background:var(--hover)}
+.mac footer{border:0;padding:0 3px;gap:0}
+.mac footer button{padding:4px 7px;gap:5px;font-weight:500}
+.mac footer button svg{width:16px;height:16px}
+.mac button:focus-visible{outline-offset:-2px}
+.mac #main button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+@media(prefers-contrast:more){.mac .vpn,.mac nav{outline:1px solid var(--muted)}.mac #detail{color:var(--ink)}}
+@media(prefers-reduced-motion:reduce){.mac button:enabled:active{transform:none}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head>
 <body><header><h1><img alt="" width="30" height="30" src="../art/BeerVolcano.png">Settings</h1><span id="state" role="status">Checking</span></header>
@@ -46,12 +87,32 @@ footer button{border:0;font-weight:400;color:var(--muted);padding:7px 6px}
 <footer aria-label="Utilities"></footer>
 <script>
 const q=s=>document.querySelector(s);
+const mac=!!window.webkit?.messageHandlers?.plex;
+if(mac)document.documentElement.classList.add('mac');
+const symbols={
+ plex:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M10 8.5l5.5 3.5-5.5 3.5z',
+ start:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M10 8.5l5.5 3.5-5.5 3.5z',
+ stop:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M9 9h6v6H9z',
+ setup:'M3 7h4m5 0h9M3 17h10m5 0h3M12 7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M18 17a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0',
+ tools:'M3 12h.2m8.8 0h.2m8.8 0h.2',
+ library:'M2.5 7a2 2 0 0 1 2-2H9l2.5 2.5h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2z M3 10.5h18',
+ languages:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M3.5 9h17m-17 6h17 M12 3C7 7 7 17 12 21C17 17 17 7 12 3',
+ help:'M21.5 12a9.5 9.5 0 1 1-19 0 9.5 9.5 0 1 1 19 0 M9.5 9a2.6 2.6 0 1 1 4 2.3Q12 12 12 14m0 3v.1',
+ status:'M19 8a8 8 0 1 0 .7 6 M19 3v5h-5',
+ quit:'M12 2v9M7 5a8.5 8.5 0 1 0 10 0'
+};
+function symbol(action){
+ const ns="http://www.w3.org/2000/svg",svg=document.createElementNS(ns,"svg"),path=document.createElementNS(ns,"path");
+ for(const [k,v] of Object.entries({width:20,height:20,viewBox:"0 0 24 24",fill:"none",stroke:"currentColor","stroke-width":action==="tools"?3.6:1.8,"stroke-linejoin":"round","stroke-linecap":"round","aria-hidden":true}))svg.setAttribute(k,v);
+ path.setAttribute("d",symbols[action]);svg.append(path);return svg
+}
 function send(action){
  if(window.chrome?.webview)window.chrome.webview.postMessage(action);
  else window.webkit.messageHandlers.plex.postMessage(action)
 }
 function button(parent,label,action,disabled=false){
  const b=document.createElement("button");b.textContent=label;b.dataset.action=action;b.disabled=disabled;
+ if(mac && symbols[action] && !disabled && !(action==="tools" && parent==="#main"))b.prepend(symbol(action));
  b.onclick=()=>{if(!b.disabled)send(action)};
  if(!matchMedia("(prefers-reduced-motion:reduce)").matches){
    for(const ev of ["pointerenter","pointerleave","pointerdown","pointerup","focus","blur"]){
@@ -72,9 +133,9 @@ function render(data){
  q("#mac-row").hidden=own||data.platform==="windows";
  document.body.dataset.own=String(own);
  const media=own?"Not checked":busy?"Checking…":({setup:"Not set up",on:"Protected",off:"Stopped",blocked:"Blocked",busy:"Checking…"}[state]||"Unverified");
- const mac=data.macVPN||"Unknown";
+ const deviceVPN=data.macVPN||"Unknown";
  updateVPN("#media-vpn",media,media==="Protected");
- updateVPN("#mac-vpn",mac,mac==="Connected");
+ updateVPN("#mac-vpn",deviceVPN,deviceVPN==="Connected");
  const titles={setup:"Welcome",on:"Running",off:"Stopped",blocked:"Blocked",unavailable:"Docker off",error:"Check status",partial:"Check connection",busy:"Working"};
  document.body.dataset.state=state;
  const tools=data.tools&&state==="on"&&!busy;
@@ -113,7 +174,7 @@ function render(data){
  if(!tools)button("nav",actions.languages,"languages");
  button("footer",actions.help,"help",!!busy);
  button("footer",actions.status,"status",!!busy);
- if(["setup","off","unavailable","blocked"].includes(state))button("footer","Quit menu","quit",!!busy);
+ if(["setup","off","unavailable","blocked"].includes(state))button("footer",mac?"Quit":"Quit menu","quit",!!busy);
  if(previous)document.querySelector('[data-action="'+previous+'"]')?.focus({preventScroll:true});
  return Math.ceil(document.querySelector("footer").getBoundingClientRect().bottom+10)
 }

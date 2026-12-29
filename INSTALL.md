@@ -1,6 +1,6 @@
 # Install or update Beer Volcano
 
-This guide covers **Beer Volcano 0.8.0**. Open **Downloads** in the app window to review requests. This replaces the title-page button in 0.4.0. Check the version in [app/Info.plist](app/Info.plist) if your controls look different.
+This guide covers **Beer Volcano 0.9.0**. Open **Downloads** in the app window to review requests. On Mac, the volcano in the menu bar follows the system appearance. In the Plex window, the toolbar has Back, Forward, Reload, a shortcut to your web browser and **Downloads**. Check the version in [app/Info.plist](app/Info.plist) if your controls look different.
 
 [Windows](#windows) · [Mac](#build-from-source) · [First session](#first-session) · [Languages](#languages) · [Troubleshooting](#troubleshooting) · [Updates](#updates)
 
@@ -115,7 +115,7 @@ Change either choice in the volcano menu under **Languages** or in **Downloads �
 
 - **Audio** helps rank releases for new movies and new shows within the quality settings. Your choice ranks ahead of English. Other audio can still appear if the release lacks accurate language information or neither language is available. Existing shows keep their original profile.
 - **Subtitles** asks for English and your chosen language, including for titles using the managed profile. Add authorized providers in **Advanced tools → Subtitles**. Setup enables embedded subtitles. Availability varies. If the app cannot apply a change, check Bazarr and save again. Custom profiles need manual configuration.
-- **Playback** stays under your control in Plex. Choose tracks in the player for the current video. For account defaults, use **Open Plex account settings** and [Audio & Subtitle Settings](https://support.plex.tv/articles/204985278-account-audio-subtitle-language-settings/). Saving in Beer Volcano leaves your Plex account unchanged.
+- **Playback** stays under your control in Plex. Choose tracks in the player for the current video. For account defaults, use **Plex playback settings** and [Audio & Subtitle Settings](https://support.plex.tv/articles/204985278-account-audio-subtitle-language-settings/). Saving in Beer Volcano leaves your Plex account unchanged.
 
 ## Troubleshooting
 

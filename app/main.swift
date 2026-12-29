@@ -5,7 +5,7 @@ import WebKit
 // Leaving the run loop free keeps the connection guard active while the user decides.
 final class LanguagePicker:NSObject {
     static let notification=Notification.Name("dev.fyodoriv.BeerVolcano.showLanguages")
-    let window=NSPanel(contentRect:NSRect(x:0,y:0,width:420,height:432),styleMask:[.titled,.closable],backing:.buffered,defer:false)
+    let window=NSPanel(contentRect:NSRect(x:0,y:0,width:436,height:404),styleMask:[.titled,.closable],backing:.buffered,defer:false)
     let audio=NSPopUpButton(), subtitles=NSPopUpButton()
     let message=NSTextField(wrappingLabelWithString:"")
     let heading=NSTextField(labelWithString:"")
@@ -15,47 +15,67 @@ final class LanguagePicker:NSObject {
     override init(){
         super.init()
         window.title="Beer Volcano"
+        window.titleVisibility = .hidden
         window.isReleasedWhenClosed=false
         window.hidesOnDeactivate=false
         let content=window.contentView!
         func add(_ view:NSView,_ x:Int,_ top:Int,_ width:Int,_ height:Int) {
-            view.frame=NSRect(x:x,y:432-top-height,width:width,height:height)
+            view.frame=NSRect(x:x,y:404-top-height,width:width,height:height)
             content.addSubview(view)
         }
-        func label(_ text:String,_ top:Int,_ height:Int,bold:Bool=false){
-            let text=NSTextField(wrappingLabelWithString:text)
-            text.font = .systemFont(ofSize:bold ? 15:14,weight:bold ? .semibold:.regular)
-            text.textColor=bold ? .labelColor:.secondaryLabelColor
-            add(text,22,top,376,height)
+        func label(_ value:String,_ x:Int,_ top:Int,_ width:Int,_ height:Int,strong:Bool=false) {
+            let text=NSTextField(wrappingLabelWithString:value)
+            text.font = .systemFont(ofSize:14,weight:strong ? .semibold:.regular)
+            text.textColor=strong ? .labelColor:.secondaryLabelColor
+            add(text,x,top,width,height)
         }
-        heading.font = .systemFont(ofSize:23,weight:.bold)
-        add(heading,22,14,376,32)
-        for (box,name,top) in [(audio,"Preferred audio",58),(subtitles,"Preferred subtitles",150)]{
-            label(name,top,21,bold:true)
+        heading.font = .systemFont(ofSize:22,weight:.bold)
+        add(heading,24,7,390,32)
+        let group=NSBox()
+        group.boxType = .custom
+        group.cornerRadius=16
+        group.borderColor = .separatorColor
+        group.fillColor = .controlBackgroundColor
+        add(group,22,52,392,114)
+        let line=NSBox()
+        line.boxType = .separator
+        add(line,66,109,335,1)
+        for (box,title,symbol,top) in [(audio,"Audio","speaker.wave.2",59),(subtitles,"Subtitles","captions.bubble",115)] {
+            let image=NSImageView()
+            image.image=NSImage(systemSymbolName:symbol,accessibilityDescription:nil)
+            image.contentTintColor = .controlAccentColor
+            add(image,35,top+10,23,23)
+            label(title,66,top+12,100,22,strong:true)
             box.addItems(withTitles:codes.map{Languages.names[$0]!})
-            box.setAccessibilityLabel(name)
+            box.setAccessibilityLabel("Preferred "+title.lowercased())
             box.controlSize = .large
-            box.font = .systemFont(ofSize:16)
-            add(box,20,top+21,380,44)
+            box.font = .systemFont(ofSize:14)
+            add(box,182,top,218,44)
         }
-        label("New requests prefer this audio, then English.",120,23)
-        label("English subtitles are always requested too.",212,23)
-        label("To choose tracks for playback, use Plex’s Audio & Subtitle Settings or the player controls.",246,42)
-        let link=NSButton(title:"Open Plex account settings ↗",target:self,action:#selector(openPlex))
+        label("New titles favor your audio language, then English. Subtitle searches always include English.",24,176,388,42)
+        let link=NSButton(title:"Plex playback settings",target:self,action:#selector(openPlex))
+        link.image=NSImage(systemSymbolName:"arrow.up.right",accessibilityDescription:nil)
+        link.imagePosition = .imageTrailing
         link.bezelStyle = .rounded
         link.controlSize = .large
-        add(link,18,287,275,44)
-        message.font = .systemFont(ofSize:13,weight:.medium)
+        link.toolTip="Open Plex account settings in your browser"
+        add(link,20,221,225,44)
+        message.font = .systemFont(ofSize:14)
         message.textColor = .secondaryLabelColor
-        add(message,22,333,376,40)
+        add(message,24,276,388,44)
+        let divider=NSBox()
+        divider.boxType = .separator
+        add(divider,22,326,392,1)
         let cancel=NSButton(title:"Cancel",target:self,action:#selector(cancelChanges))
         cancel.keyEquivalent="\u{1b}"
         save.keyEquivalent="\r"
+        save.bezelColor = .controlAccentColor
         save.target=self
         save.action = #selector(commitChanges)
         for button in [cancel,save] {button.controlSize = .large;button.bezelStyle = .rounded}
-        add(cancel,101,375,108,44)
-        add(save,212,375,190,44)
+        add(cancel,127,343,106,44)
+        add(save,238,343,180,44)
+        window.defaultButtonCell=save.cell as? NSButtonCell
         window.initialFirstResponder=audio
         window.center()
     }
@@ -109,11 +129,38 @@ final class PlexMenu: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
     let testing = CommandLine.arguments.contains("--check-ui")
     let backgroundLaunch = CommandLine.arguments.contains("--menu-only")
     var showOnLaunch = true
-    // The menu keeps its own small copy so the app and setup dialog stay full size.
+    // The status item is an alpha mask. AppKit tints it for each menu bar and selection.
     lazy var menuIcon: NSImage? = {
-        guard let path = Bundle.main.path(forResource:"BeerVolcano",ofType:"icns"),
-              let icon = NSImage(contentsOfFile:path) else { return nil }
-        icon.size = NSSize(width:18,height:18)
+        let icon=NSImage(size:NSSize(width:18,height:18),flipped:false) { _ in
+            NSColor.black.setFill()
+            let cone=NSBezierPath()
+            cone.move(to:NSPoint(x:1.45,y:1.75))
+            cone.curve(to:NSPoint(x:0.8,y:3.2),controlPoint1:NSPoint(x:0.5,y:1.75),controlPoint2:NSPoint(x:0.25,y:2.6))
+            cone.curve(to:NSPoint(x:6,y:11),controlPoint1:NSPoint(x:3.1,y:5.8),controlPoint2:NSPoint(x:4.4,y:8))
+            cone.curve(to:NSPoint(x:7.35,y:11.8),controlPoint1:NSPoint(x:6.3,y:11.6),controlPoint2:NSPoint(x:6.7,y:11.8))
+            cone.line(to:NSPoint(x:10.65,y:11.8))
+            cone.curve(to:NSPoint(x:12,y:11),controlPoint1:NSPoint(x:11.3,y:11.8),controlPoint2:NSPoint(x:11.7,y:11.6))
+            cone.curve(to:NSPoint(x:17.2,y:3.2),controlPoint1:NSPoint(x:13.6,y:8),controlPoint2:NSPoint(x:14.9,y:5.8))
+            cone.curve(to:NSPoint(x:16.55,y:1.75),controlPoint1:NSPoint(x:17.75,y:2.6),controlPoint2:NSPoint(x:17.5,y:1.75))
+            cone.close()
+            cone.windingRule = .evenOdd
+            cone.move(to:NSPoint(x:7.3,y:3.65))
+            cone.line(to:NSPoint(x:11.9,y:6.25))
+            cone.line(to:NSPoint(x:7.3,y:8.85))
+            cone.close()
+            cone.fill()
+            let spray=NSBezierPath()
+            spray.lineWidth=1.65
+            spray.lineCapStyle = .round
+            for (x,y,dx,dy) in [(9.0,14.0,0.0,2.0),(5.5,13.4,-1.5,1.4),(12.5,13.4,1.5,1.4)] {
+                spray.move(to:NSPoint(x:x,y:y))
+                spray.relativeLine(to:NSPoint(x:dx,y:dy))
+            }
+            NSColor.black.setStroke()
+            spray.stroke()
+            return true
+        }
+        icon.isTemplate=true
         icon.accessibilityDescription = "Beer Volcano"
         return icon
     }()
@@ -193,8 +240,9 @@ final class PlexMenu: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
         var configured=false
         panel.performClose(nil)
         let alert=NSAlert()
-        alert.messageText="Download connection"
-        alert.informativeText="Require NordVPN to block downloads if verification fails. Enter service credentials from Nord Account → Manual setup. These are stored unencrypted in private files.\n\nFor another VPN or network, leave the fields empty and choose Use my own network. Saving leaves transfers off."
+        alert.icon=NSImage(systemSymbolName:"lock.shield.fill",accessibilityDescription:"Connection security")
+        alert.messageText="Choose a download connection"
+        alert.informativeText="NordVPN blocks transfers if verification fails. Find your service credentials in Nord Account under Manual setup. They’re saved unencrypted in private files.\n\nFor another network, leave both fields blank. Saving keeps transfers off."
         let user=NSSecureTextField(), password=NSSecureTextField()
         let userTitle=NSTextField(labelWithString:"Service username")
         let passwordTitle=NSTextField(labelWithString:"Service password")
@@ -211,6 +259,7 @@ final class PlexMenu: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
         for field in [user,password] {
             field.widthAnchor.constraint(equalToConstant:310).isActive=true
             field.heightAnchor.constraint(equalToConstant:44).isActive=true
+            field.bezelStyle = .roundedBezel
             field.font = .systemFont(ofSize:15)
         }
         alert.accessoryView=fields
@@ -284,12 +333,12 @@ final class PlexMenu: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .nonPersistent()
         config.userContentController.add(self, name:"plex")
-        web = WKWebView(frame:NSRect(x:0,y:0,width:332,height:256),configuration:config)
+        web = WKWebView(frame:NSRect(x:0,y:0,width:356,height:256),configuration:config)
         web.navigationDelegate = self
         let vc=NSViewController()
         vc.view=web
         panel.contentViewController=vc
-        panel.contentSize=NSSize(width:332,height:256)
+        panel.contentSize=NSSize(width:356,height:256)
         panel.behavior = .transient
         let url=Bundle.main.url(forResource:"panel",withExtension:"html")!
         web.loadFileURL(url,allowingReadAccessTo:url.deletingLastPathComponent())
@@ -332,7 +381,7 @@ final class PlexMenu: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
         var result:Languages?
         editor.onSave={result=$0}
         editor.load(Languages(),setup:true,detail:"Saved choices apply when the media apps start.")
-        guard editor.heading.stringValue=="Choose your languages", editor.audio.title=="English",
+        guard editor.window.defaultButtonCell === editor.save.cell, editor.heading.stringValue=="Choose your languages", editor.audio.title=="English",
               editor.subtitles.title=="English" else {print("Setup language defaults");exit(3)}
         editor.audio.selectItem(withTitle:"French")
         editor.subtitles.selectItem(withTitle:"Ukrainian")
@@ -348,8 +397,9 @@ final class PlexMenu: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
         guard guardPending else { print("Guard dropped during status refresh"); exit(7) }
         handling=false
         guardPending=false
-        guard let icon = menuIcon, icon.isValid, !icon.isTemplate,
+        guard let icon = menuIcon, icon.isValid, icon.isTemplate,
               icon.size == NSSize(width:18,height:18) else {exit(6)}
+        print("PASS adaptive template status icon at 18 points")
         let sample=NSButton(title:"Beer Volcano",target:nil,action:nil)
         configureIcon(sample)
         guard sample.title.isEmpty, sample.imagePosition == .imageOnly,
@@ -358,6 +408,7 @@ final class PlexMenu: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
         let script="""
         (() => {
           const actions=\(json), seen=new Set();
+          if(!document.documentElement.classList.contains('mac'))return 'missing Mac menu';
           for(const state of ["setup","off","on","partial","blocked","unavailable","error"]){
             const message="Downloads use a separate VPN. Your Mac connection stays independent.";
             const size=render({actions,state,message,macVPN:"Disconnected"});
@@ -372,7 +423,7 @@ final class PlexMenu: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
               if((mac.dataset.ok==="true")!==(macVPN==="Connected"))return false;
             }
             const buttons=Array.from(document.querySelectorAll('button'));
-            if(size>510||document.body.scrollWidth>332||buttons.some(b=>b.offsetHeight<44||parseFloat(getComputedStyle(b).fontSize)<14))return state+" height="+size+" width="+document.body.scrollWidth;
+            if(size>510||document.body.scrollWidth>356||buttons.some(b=>b.offsetHeight<44||parseFloat(getComputedStyle(b).fontSize)<14))return state+" height="+size+" width="+document.body.scrollWidth;
             if(['off','blocked'].includes(state)&&!document.querySelector('#detail').textContent.includes('uploads'))return 'missing transfer warning';
             if(state==='blocked'&&!document.querySelector('nav [data-action=start]'))return 'missing retry';
             const want=["setup","blocked"].includes(state)?"setup":["on","partial","error"].includes(state)?"stop":"start";
@@ -381,7 +432,7 @@ final class PlexMenu: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
             if(state==="on"){
               const height=render({actions,state,message,tools:true,macVPN:"Disconnected"});
               const services=Array.from(document.querySelectorAll("nav button"));
-              if(services.length!==5||height>510||document.body.scrollWidth>332||services.some(b=>b.offsetHeight<44))return "tools layout";
+              if(services.length!==5||height>510||document.body.scrollWidth>356||services.some(b=>b.offsetHeight<44))return "tools layout";
               for(const b of services){seen.add(b.dataset.action);b.click()}
               q("#main button").click();
               document.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape"}));
@@ -506,7 +557,7 @@ final class PlexMenu: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
         let data:[String:Any]=["actions":actions,"state":state,"message":message,"busy":working,"macVPN":macVPN,"tools":showingTools,"connection":connection]
         guard let output=try? JSONSerialization.data(withJSONObject:data),let json=String(data:output,encoding:.utf8) else{return}
         web.evaluateJavaScript("render(\(json))"){ result,_ in
-            if let h=result as? NSNumber {self.panel.contentSize=NSSize(width:332,height:h.doubleValue)}
+            if let h=result as? NSNumber {self.panel.contentSize=NSSize(width:356,height:h.doubleValue)}
         }
     }
 }

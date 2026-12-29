@@ -47,6 +47,48 @@ dialog small{font-weight:600;color:var(--gold)}
 #queue>p{border-top:1px solid var(--edge);padding:14px 0}
 #focus article p{margin-top:6px}
 button:disabled{cursor:default}
+/* Only the app-owned Mac sidebar uses these controls. Plex has a separate web view. */
+.mac{--paper:#f1f2f5;--card:white;--text:#1c1c1e;--muted:#545862;--edge:#dcdde2;--gold:#005fc8;--green:#11683d;--fill:#e3e5eb;--tint:#0066d7;--warning:#914800;--rim:#00000009}
+@media(prefers-color-scheme:dark){
+ .mac{--paper:#232427;--card:#343538;--text:#fcfcfd;--muted:#c5c7cd;--edge:#505155;--gold:#8dc8ff;--green:#6be3a0;--fill:#424347;--tint:#006bd9;--warning:#ffbc74;--rim:#ffffff10}
+}
+.mac body{padding:10px 15px 18px;font-family:-apple-system,system-ui,sans-serif}
+.mac header{margin:0 0 8px 3px}
+.mac header span{display:none}
+.mac #close{background:var(--fill);border-radius:50%;font-size:23px;line-height:1;font-weight:400}
+.mac button,.mac select,.mac input{border:none;background:var(--fill);border-radius:24px;transition:background .15s,filter .15s,transform .15s}
+.mac button:enabled:active{transform:scale(.98)}
+.mac button:enabled:hover,.mac select:enabled:hover{filter:brightness(.92)}
+.mac button:focus-visible,.mac input:focus-visible,.mac select:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.mac button{font-weight:550}
+.mac .primary,.mac #session:is([data-action=start],[data-action=setup]){background:var(--tint);color:white;box-shadow:inset 0 1px 0 #ffffff30,0 1px 2px #0001}
+.mac #connection,.mac #languages,.mac article{background:var(--card);border:1px solid var(--rim);border-radius:17px;padding:12px 14px}
+.mac #connection{padding:7px 8px 7px 14px;margin:0 0 9px}
+.mac #connection:has(+ #networkWarning[hidden]){border-radius:17px 17px 0 0;border-bottom-color:var(--edge);margin:0}
+.mac #networkWarning[hidden]+#languages{border-radius:0 0 17px 17px;border-top:none}
+.mac #session{padding:8px 13px}
+.mac #languages{margin-bottom:6px;padding-block:10px}
+.mac #languages b{font-weight:500}
+.mac #networkWarning,.mac #languageDetail[data-warning=true],.mac #alerts{color:var(--warning)}
+.mac #languageDetail,.mac #networkWarning{font-size:14px;margin-inline:4px}
+.mac #tools label{margin:17px 0 8px 3px}
+.mac #term{background:var(--card);padding-inline:15px;border:1px solid #858890}
+.mac #term::placeholder{color:var(--muted)}
+.mac #search{padding-inline:18px}
+.mac #queueHeader{margin:12px 0 0 3px}
+.mac #refresh{font-size:14px}
+.mac #queue article{margin:3px 0 9px}
+.mac #count:not(:empty){border:none;background:var(--fill);border-radius:20px}
+.mac progress::-webkit-progress-value{background:var(--tint)}
+.mac #focus article b,.mac #queue article b{color:var(--gold)}
+.mac #policy{margin:17px 4px 0}
+.mac select{appearance:auto}
+.mac dialog{background:var(--card);border-radius:24px;padding:20px;border:1px solid var(--rim);box-shadow:0 16px 48px #0003}
+.mac dialog::backdrop{background:#0006;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+.mac dialog button+button{margin-top:12px}
+@media(prefers-color-scheme:dark){.mac button:enabled:hover,.mac select:enabled:hover{filter:brightness(1.14)}}
+@media(prefers-contrast:more){.mac{--rim:var(--muted)}.mac button,.mac input,.mac select{box-shadow:inset 0 0 0 1px currentColor}}
+@media(prefers-reduced-motion:reduce){.mac button:enabled:active{transform:none}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head>
 <body>
@@ -76,6 +118,7 @@ button:disabled{cursor:default}
 <p id="policy"><strong>Authorized media only</strong>Use sources that allow downloading and sharing. Transfers can upload to others.</p>
 </main>
 <script>
+if(window.webkit?.messageHandlers?.requests)document.documentElement.classList.add('mac');
 const $=s=>document.querySelector(s);
 const node=(tag,txt,cls)=>{let el=document.createElement(tag);if(txt!=null)el.textContent=txt;if(cls)el.className=cls;return el};
 const send=obj=>window.chrome?.webview ? window.chrome.webview.postMessage(obj) : window.webkit.messageHandlers.requests.postMessage(obj);

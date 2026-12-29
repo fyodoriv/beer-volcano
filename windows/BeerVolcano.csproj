@@ -8,7 +8,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
-    <Version>0.8.0</Version>
+    <Version>0.9.0</Version>
     <Product>Beer Volcano</Product>
     <ApplicationIcon Condition="Exists('obj/BeerVolcano.ico')">obj/BeerVolcano.ico</ApplicationIcon>
   </PropertyGroup>

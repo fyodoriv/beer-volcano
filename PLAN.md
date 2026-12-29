@@ -2,10 +2,11 @@
 
 ## Current status · December 29, 2026
 
-**Beer Volcano 0.8.0 is available as a [source beta](https://github.com/fyodoriv/beer-volcano/releases/latest).** Build the app on Windows 11 x64 or an Apple silicon Mac. The code and documentation use the [Apache License 2.0](LICENSE).
+**Beer Volcano 0.9.0 is available as a [source beta](https://github.com/fyodoriv/beer-volcano/releases/latest).** Build the app on Windows 11 x64 or an Apple silicon Mac. The code and documentation use the [Apache License 2.0](LICENSE).
 
 ### What works today
 
+- **Mac.** A monochrome volcano marks the menu bar. The native Plex toolbar keeps navigation and Downloads in one row. Settings show download protection and the Mac connection separately in NordVPN mode.
 - **Windows.** The [Windows setup](INSTALL.md#windows) installs a tray app with the same Downloads panel and Rust request checks.
 - **Connection choice.** Require NordVPN or explicitly manage routing outside Beer Volcano. The [setup guide](INSTALL.md#choose-a-connection) explains both modes.
 
@@ -330,3 +331,7 @@ Result — Rendered and inspected the 20 cinema concepts and 10 Close-up variati
 **Pivot** — Hold the release for any failed control or judge. Keep Plex content and Windows layout separate from Mac presentation.
 
 **Anchor** — [Apple’s toolbar guidance](https://developer.apple.com/documentation/technologyoverviews/adopting-liquid-glass), [the menu bar](https://developer.apple.com/design/human-interface-guidelines/the-menu-bar) and the [packaged tests](scripts/check.sh).
+
+**Review** — Three judges passed the revised light and dark captures. After the first review, we strengthened the search field outline, aligned the service shortcuts and assigned the system accent to the default Save button. The review used local examples with no live accounts.
+
+**Keyboard check** — With WebKit focused, the window accepted Shift–Command–R but left Downloads open. Routing that shortcut through the Plex window restored both hide and show in the same test. Other key combinations follow the standard responder chain.

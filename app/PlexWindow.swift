@@ -1,8 +1,23 @@
 import Cocoa
 import WebKit
 
+// WebKit can consume key equivalents before the toolbar sees them.
+// Reserve only the Downloads shortcut in the window that owns the sidebar.
+private final class PlexHostWindow:NSWindow {
+    override func performKeyEquivalent(with event:NSEvent)->Bool {
+        let flags=event.modifierFlags.intersection([.command,.shift,.control,.option,.function])
+        if event.type == .keyDown, flags == [.command,.shift],
+           event.charactersIgnoringModifiers?.lowercased()=="r",
+           let controller=delegate as? PlexWindow, controller.panelWidth != nil {
+            if !event.isARepeat {controller.toggleSide()}
+            return true
+        }
+        return super.performKeyEquivalent(with:event)
+    }
+}
+
 // One window per menu process. The remote Plex page has no handler on the local panel.
-final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigationDelegate, NSWindowDelegate {
+final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigationDelegate, NSWindowDelegate, NSToolbarDelegate {
     typealias Payload = [String:Any]
     var check:()->Connection?
     let settings:URL
@@ -50,9 +65,54 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
         if browser.url==nil {browser.load(URLRequest(url:URL(string:"http://127.0.0.1:32400/web/")!))}
         if panelWidth.constant>0 {refresh()}
     }
+    // AppKit owns navigation placement, material, keyboard focus and overflow.
+    private typealias ItemID = NSToolbarItem.Identifier
+    private let navigation:[(String,String,String,Selector)] = [
+        ("back","Back","chevron.left",#selector(backPage)),
+        ("forward","Forward","chevron.right",#selector(forwardPage)),
+        ("reload","Reload","arrow.clockwise",#selector(reloadPage)),
+        ("external","Open in Browser","safari",#selector(openRegularPlex))
+    ]
+    func toolbarDefaultItemIdentifiers(_ toolbar:NSToolbar)->[NSToolbarItem.Identifier] {
+        [ItemID("back"),ItemID("forward"),ItemID("reload"),.flexibleSpace,ItemID("external"),.space,ItemID("downloads")]
+    }
+    func toolbarAllowedItemIdentifiers(_ toolbar:NSToolbar)->[NSToolbarItem.Identifier] {
+        toolbarDefaultItemIdentifiers(toolbar)
+    }
+    func toolbar(_ toolbar:NSToolbar,itemForItemIdentifier id:NSToolbarItem.Identifier,
+                 willBeInsertedIntoToolbar flag:Bool)->NSToolbarItem? {
+        let item=NSToolbarItem(itemIdentifier:id)
+        if id.rawValue=="downloads" {
+            downloads.setButtonType(.momentaryPushIn)
+            downloads.bezelStyle = .texturedRounded
+            downloads.imagePosition = .imageLeading
+            let foreground=NSColor(name:nil){ appearance in
+                appearance.bestMatch(from:[.aqua,.darkAqua]) == .darkAqua ? .white:.black
+            }
+            downloads.attributedTitle=NSAttributedString(string:"Downloads",attributes:[.foregroundColor:foreground,.font:NSFont.systemFont(ofSize:13,weight:.medium)])
+            downloads.toolTip="Show or hide downloads (⇧⌘R)"
+            downloads.keyEquivalent="r"
+            downloads.keyEquivalentModifierMask=[.command,.shift]
+            downloads.sizeToFit()
+            item.view=downloads
+            item.label="Downloads"
+            item.visibilityPriority = .high
+        } else {
+            guard let (_,label,symbol,action)=navigation.first(where:{$0.0==id.rawValue}) else {return nil}
+            item.label=label
+            item.toolTip=label
+            item.image=NSImage(systemSymbolName:symbol,accessibilityDescription:label)?.withSymbolConfiguration(.init(paletteColors:[.labelColor]))
+            item.target=self
+            item.action=action
+            item.isBordered=true
+            item.isNavigational=["back","forward","reload"].contains(id.rawValue)
+        }
+        return item
+    }
     func makeWindow() {
-        window=NSWindow(contentRect:NSRect(x:0,y:0,width:1180,height:760),styleMask:[.titled,.closable,.resizable,.miniaturizable],backing:.buffered,defer:false)
-        window.title="Beer Volcano  ·  Plex"
+        window=PlexHostWindow(contentRect:NSRect(x:0,y:0,width:1180,height:760),styleMask:[.titled,.closable,.resizable,.miniaturizable],backing:.buffered,defer:false)
+        window.title="Plex"
+        window.toolbarStyle = .unified
         window.isReleasedWhenClosed=false
         window.minSize=NSSize(width:760,height:480)
         window.delegate=self
@@ -67,37 +127,26 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
         side.configuration.userContentController.add(self,name:"requests")
         side.navigationDelegate=self
         let container=window.contentView!
-        let strip=NSStackView()
-        strip.orientation = .horizontal
-        strip.spacing=10
-        let back=NSButton(title:"‹  Back",target:self,action:#selector(backPage))
-        let reload=NSButton(title:"Reload",target:self,action:#selector(reloadPage))
-        let regular=NSButton(title:"Open in Browser",target:self,action:#selector(openRegularPlex))
-        let toggle=downloads
-        toggle.setButtonType(.toggle)
-        toggle.image=NSImage(systemSymbolName:"arrow.down.circle",accessibilityDescription:nil)
-        toggle.imagePosition = .imageLeading
-        toggle.toolTip="Show or hide downloads (⇧⌘R)"
-        toggle.keyEquivalent="r"
-        toggle.keyEquivalentModifierMask=[.command,.shift]
-        let space=NSView()
-        space.setContentHuggingPriority(.defaultLow,for:.horizontal)
-        for item in [back,reload,regular,space,toggle] as [NSView] {strip.addArrangedSubview(item)}
-        for button in [back,reload,regular,toggle] {button.font = .systemFont(ofSize:15,weight:.medium); button.bezelStyle = .regularSquare;button.heightAnchor.constraint(equalToConstant:44).isActive=true;button.widthAnchor.constraint(greaterThanOrEqualToConstant:94).isActive=true}
-        for v in [strip,browser,side] as [NSView] {v.translatesAutoresizingMaskIntoConstraints=false;container.addSubview(v)}
+        let toolbar=NSToolbar(identifier:"BeerVolcano.Plex")
+        toolbar.delegate=self
+        toolbar.displayMode = .iconOnly
+        toolbar.allowsUserCustomization=false
+        window.toolbar=toolbar
+        for v in [browser,side] {v.translatesAutoresizingMaskIntoConstraints=false;container.addSubview(v)}
         panelWidth=side.widthAnchor.constraint(equalToConstant:0)
         NSLayoutConstraint.activate([
-            strip.topAnchor.constraint(equalTo:container.topAnchor,constant:4),strip.leftAnchor.constraint(equalTo:container.leftAnchor,constant:10),
-            strip.rightAnchor.constraint(equalTo:container.rightAnchor,constant:-10),strip.heightAnchor.constraint(equalToConstant:44),
-            browser.leftAnchor.constraint(equalTo:container.leftAnchor),browser.topAnchor.constraint(equalTo:strip.bottomAnchor,constant:4),
+            browser.leftAnchor.constraint(equalTo:container.leftAnchor),browser.topAnchor.constraint(equalTo:container.topAnchor),
             browser.bottomAnchor.constraint(equalTo:container.bottomAnchor),browser.rightAnchor.constraint(equalTo:side.leftAnchor),
             side.topAnchor.constraint(equalTo:browser.topAnchor),side.bottomAnchor.constraint(equalTo:container.bottomAnchor),
             side.rightAnchor.constraint(equalTo:container.rightAnchor),panelWidth])
         setPanel(true)
         if testing {
-            guard downloads.state == .on && panelWidth.constant == 346 else {exit(4)}
+            guard toolbar.items.compactMap({$0.action}).count>=4,
+                  toolbar.items.last?.view===downloads,downloads.keyEquivalent=="r" else {exit(4)}
+            print("PASS native Plex toolbar, navigation and Downloads shortcut")
+            guard downloads.image != nil && downloads.accessibilityValue() as? String == "Shown" && panelWidth.constant == 346 else {exit(4)}
             toggleSide()
-            guard downloads.state == .off && panelWidth.constant == 0 else {exit(4)}
+            guard downloads.accessibilityValue() as? String == "Hidden" && panelWidth.constant == 0 else {exit(4)}
             toggleSide()
             container.layoutSubtreeIfNeeded()
             browser.navigationDelegate=self
@@ -112,12 +161,15 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
     }
     @objc func openRegularPlex(){ NSWorkspace.shared.open(URL(string:"http://127.0.0.1:32400/web/")!) }
     @objc func backPage(){browser.goBack()}
+    @objc func forwardPage(){browser.goForward()}
     @objc func reloadPage(){browser.reload()}
     @objc func toggleSide(){setPanel(panelWidth.constant==0)}
     func setPanel(_ open:Bool) {
         panelWidth.constant=open ? 346:0
-        downloads.state=open ? .on:.off
-        downloads.contentTintColor=open ? .controlAccentColor:nil
+        downloads.image=NSImage(systemSymbolName:open ? "sidebar.right" : "arrow.down.circle",accessibilityDescription:nil)?
+            .withSymbolConfiguration(.init(paletteColors:[open ? .controlAccentColor : .labelColor]))
+        downloads.sizeToFit()
+        downloads.setAccessibilityValue(open ? "Shown":"Hidden")
         window.contentView?.layoutSubtreeIfNeeded()
         if open {refresh()} else {poll?.invalidate();poll=nil;if loaded {side.evaluateJavaScript("dismiss()")}}
     }
@@ -148,6 +200,14 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
         if webView===browser && testing {
             guard browser.configuration.userContentController.userScripts.isEmpty else {exit(5)}
             print("PASS Plex browser has no injected scripts")
+            guard window.makeFirstResponder(browser),
+                  let shortcut=NSEvent.keyEvent(with:.keyDown,location:.zero,modifierFlags:[.command,.shift],
+                      timestamp:ProcessInfo.processInfo.systemUptime,windowNumber:window.windowNumber,
+                      context:nil,characters:"R",charactersIgnoringModifiers:"R",isARepeat:false,keyCode:15),
+                  window.performKeyEquivalent(with:shortcut),panelWidth.constant==0,
+                  window.performKeyEquivalent(with:shortcut),panelWidth.constant==346
+                else {print("FAIL Downloads shortcut with WebKit focused");exit(4)}
+            print("PASS Downloads shortcut with WebKit focused")
             loadSidebar()
             return
         }
@@ -259,6 +319,9 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
           $('#languages').click();
           sessionState('on','','self-managed');
           response('queue',{protected:false,selfManaged:true,count:0,rows:[]});
+          if(!document.documentElement.classList.contains('mac')||
+             ['#close','#session','#languages','#term','#search','#refresh'].some(id=>$(id).offsetHeight<44)||
+             document.body.scrollWidth>346)return 'Mac sidebar controls';
           if($('#status').dataset.verified!=='false'||$('#networkWarning').hidden||$('#search').disabled)return 'self-managed availability';
           sessionState('on','','nordvpn');
           response('queue',{protected:false,selfManaged:true,count:0,rows:[]});
