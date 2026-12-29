@@ -318,3 +318,15 @@ Result — Rendered and inspected the 20 cinema concepts and 10 Close-up variati
 **Pivot** — Hold release for one failed build, leaked setting, bypassed permission or required network check. Do not claim live Windows Docker Desktop or provider verification based on separate runner tests.
 
 **Anchor** — [Session lifecycle](app/Session.swift), [request rules](src/requests.rs) and [Docker Desktop for Windows](https://docs.docker.com/desktop/setup/install/windows-install/).
+
+### macOS design · December 29, 2026
+
+**Hypothesis** — A template glyph can match the menu bar at 18 points. Grouping native toolbar actions and showing the two network states together keeps settings and Downloads easy to reach.
+
+**Measurement** — Run `heavy-run --browser bash scripts/check.sh`. Compare isolated light and dark captures before and after. Have three independent judges review clarity, visual quality and usability.
+
+**Success** — Three passes. No clipped controls or false protection indicators. All existing actions available, 44-point minimum HTML controls, one click from the menu to Plex. The menu image uses template rendering while the Finder artwork stays unchanged.
+
+**Pivot** — Hold the release for any failed control or judge. Keep Plex content and Windows layout separate from Mac presentation.
+
+**Anchor** — [Apple’s toolbar guidance](https://developer.apple.com/documentation/technologyoverviews/adopting-liquid-glass), [the menu bar](https://developer.apple.com/design/human-interface-guidelines/the-menu-bar) and the [packaged tests](scripts/check.sh).
