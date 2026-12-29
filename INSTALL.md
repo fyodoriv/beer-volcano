@@ -30,7 +30,7 @@ git clone https://github.com/fyodoriv/beer-volcano.git; if ($?) { Set-Location b
 
 ### What setup does
 
-**Before you start**, run Docker Desktop and install Plex Media Server on this computer. Check the [Mac](#build-from-source) or [Windows](#windows) requirements. Decide on your [VPN setup](#choose-a-connection) first. The built-in VPN needs a NordVPN subscription.
+**Before you start**, run Docker Desktop and install Plex Media Server on this computer. Check the [Mac](#build-from-source) or [Windows](#windows) requirements. Decide on your [VPN setup](#choose-a-connection) first.
 
 1. Both routes download the source into `beer-volcano`. Mac runs `./setup`, which [checks your Mac](scripts/doctor.sh). Windows runs `.\setup.ps1`, which builds and tests the app.
 2. Mac setup installs Beer Volcano in `~/Applications` or reuses a compatible copy. Windows setup installs it for your user and adds it to Start. Keep the cloned folder for the [agent skill](skills/beer-volcano/SKILL.md).
@@ -49,7 +49,7 @@ Use a trusted Apple silicon Mac with macOS 13 or later. Choose a version of each
 1. Install Xcode Command Line Tools with `xcode-select --install` if needed. They include Git. Install [stable Rust and Cargo](https://rustup.rs/) for source builds. The first build downloads locked crates. The installed app needs no Rust tools.
 2. Put [Docker Desktop](https://docs.docker.com/desktop/setup/install/mac-install/) in Applications. Open it and wait for the local engine to start.
 3. Install [Plex Media Server](https://www.plex.tv/media-server-downloads/) on this Mac. Check that [local Plex Web](http://127.0.0.1:32400/web/) opens.
-4. For **Require NordVPN** only, have a NordVPN subscription and [manual setup service credentials](https://support.nordvpn.com/hc/en-us/articles/19685514639633-How-to-find-your-service-credentials-for-manual-NordVPN-setup). Keep them out of chat and Terminal.
+4. For the built-in VPN, have a subscription and [manual setup service credentials](https://support.nordvpn.com/hc/en-us/articles/19685514639633-How-to-find-your-service-credentials-for-manual-NordVPN-setup). Keep them out of chat and Terminal.
 
 The build checks use fictional data. Local builds use ad hoc signing and have no Apple notarization. Keep macOS security protections enabled.
 
@@ -85,16 +85,16 @@ Choose this first. There are two ways to connect:
 
 | Connection | What Beer Volcano does | What you do |
 | --- | --- | --- |
-| **Require NordVPN** (default) | Checks the connection. A failed check blocks startup or stops the media apps. | Have a NordVPN subscription. It is the only supported provider now. |
-| **Use my own network instead** | Nothing. No provider checks and no kill switch. | Protect your connection yourself. |
+| **Built-in VPN** (default) | Checks the connection. A failed check blocks startup or stops the media apps. | Use a NordVPN subscription. It is the only built-in provider today. |
+| **Your own VPN or network** | No provider checks or kill switch. | Protect your connection yourself. |
 
-**Set up on Mac.** Select **Choose connection**. For the built-in VPN, enter both NordVPN service credentials and choose **Require NordVPN**. For your own network, leave the fields empty, choose **Use my own network…** and confirm the warning.
+**Set up on Mac.** Select **Choose VPN**. For the built-in VPN, enter your service username and password and choose **Use NordVPN**. For your own network, leave the fields empty, choose **Use VPN outside Beer Volcano…** and confirm the warning.
 
-**Set up on Windows.** Select **Choose connection**. For the built-in VPN, enter both NordVPN service credentials and choose **Save connection**. For your own network, leave the fields empty, check **Use my own network instead**, choose **Save connection** and confirm the warning.
+**Set up on Windows.** Select **Choose VPN**. For the built-in VPN, enter your service username and password and choose **Save connection**. For your own network, leave the fields empty, select **VPN outside Beer Volcano**, choose **Save connection** and confirm the warning.
 
 With your own network, check that your VPN or network covers [Docker Desktop traffic](https://docs.docker.com/desktop/features/networking/) before you start.
 
-**Switch later.** Choose **Stop media apps** and wait for **Stopped**. Open **Connection settings**, choose the other connection and confirm. Saving never starts transfers. Your queue and media stay. Saved NordVPN credentials stay in their private files, but your own network mode does not use them.
+**Switch later.** Choose **Stop media apps** and wait for **Stopped**. Open **Connection settings**, choose the other connection and confirm. Saving never starts transfers. Your queue and media stay. Saved VPN credentials stay in their private files, but your own network mode does not use them.
 
 **Recover the built-in VPN.** If you see **Blocked**, leave the apps stopped. Check Docker Desktop and your internet. Open **Connection settings** and enter your service credentials again. Then choose **Start media apps**. Beer Volcano never changes modes for you.
 
@@ -114,7 +114,7 @@ Stop the media apps first. Then open **Download and library folders** and choose
 - The library folder holds **Movies** and **TV Shows** for Plex.
 - By default, both are in the **Beer Volcano** folder in Movies on Mac or Videos on Windows.
 
-Beer Volcano does not move existing files. After a change, point your Plex libraries at the new **Movies** and **TV Shows** folders.
+Beer Volcano leaves existing files in place. Finish or remove pending downloads before changing the download folder. To change a library that already contains media, first copy **Movies** and **TV Shows** into the new folder. Keep the originals until you have checked both copies. Update the folder paths in Plex and scan your libraries.
 
 ### Start and check the connection
 
@@ -137,11 +137,11 @@ To end the session, choose **Stop media apps**. Wait for **Stopped**, then choos
 
 Open a movie or show in Plex inside Beer Volcano. **Downloads** follows it. This works only with your local Plex Web in the Beer Volcano window, not your browser or other Plex apps.
 
-Beer Volcano reads the title, year and season shown on the page, once for each title. It does not change the page. The automatic lookup asks only the media managers on your computer. Choose **Find** to search outside, then review and confirm as usual. Check the year. If the title is wrong or missing, type it yourself.
+While transfers are on and Downloads is visible, Beer Volcano checks the visible title, year and season once a second. It leaves the Plex page unchanged. The automatic lookup asks only the media managers on your computer. Choose **Find** or **Find download** to search outside, then review and confirm as usual. Check the year. If the title is wrong or missing, type it yourself.
 
 ### Pause resume or delete
 
-These controls appear for transfers that Beer Volcano can verify.
+These controls appear for transfers that Beer Volcano can match to one movie or season. If multiple episodes share one download, the controls affect the whole pack.
 
 - **Pause** stops the transfer and keeps its files.
 - **Resume** continues it.
@@ -155,7 +155,7 @@ These controls appear for transfers that Beer Volcano can verify.
 
 After import and a library scan, choose **Watch in Plex**. It opens Plex results for the title. Choose your library copy, then **Play**.
 
-**Choose where Plex opens** in Settings: Beer Volcano (default) or your browser. **Open Plex in Beer Volcano** opens the built-in window either way. The toolbar’s browser icon opens Plex Web in your default browser.
+In Settings, select **Choose where Plex opens**. Pick Beer Volcano (the default) or your browser. **Open Plex in Beer Volcano** opens the built-in window either way. The toolbar’s browser icon opens Plex Web in your default browser.
 
 For full screen, use Plex’s control or the toolbar’s **Full screen** button. You can also press **Control–Command–F** on Mac or **F11** on Windows.
 

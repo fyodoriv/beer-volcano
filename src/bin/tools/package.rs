@@ -150,6 +150,7 @@ pub fn package() -> Result<()> {
         "Resources/Guide.html",
         "Resources/images.json",
         "Resources/Requests.html",
+        "Resources/PlexTitle.js",
     ];
     ensure!(
         files == expected.iter().map(|n| contents.join(n)).collect(),
@@ -163,7 +164,7 @@ pub fn package() -> Result<()> {
                 serde_json::from_slice::<Value>(&fs::read(path)?)? == pins()?,
                 "service images"
             )
-        } else if matches!(name, "Guide.html" | "panel.html" | "Requests.html") {
+        } else if matches!(name, "Guide.html" | "panel.html" | "Requests.html" | "PlexTitle.js") {
             let mut text = fs::read_to_string(path)?;
             if matches!(name, "Guide.html" | "panel.html") {
                 let captures = badge.captures(&text).context("badge")?;

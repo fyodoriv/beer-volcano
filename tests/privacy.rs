@@ -8,7 +8,7 @@ fn public_inventory() -> Result<()> {
     let allowed="
 .github/workflows/ci.yml .github/dependabot.yml .gitignore AGENTS.md Agentfile.yaml CONTRIBUTING.md INSTALL.md PLAN.md README.md
 Cargo.toml Cargo.lock app/Info.plist app/PlexWindow.swift app/Session.swift app/main.swift art/BeerVolcano.png
-commands/beer-volcano.md resources/Guide.html resources/Requests.html resources/Dockerfile resources/panel.html LICENSE NOTICE.md SECURITY.md scripts/update.sh docs/proof/metrics.json docs/screenshots/session.png docs/screenshots/review.png docs/screenshots/activity.png tests/delivery.rs src/bin/tools/update.rs
+commands/beer-volcano.md resources/Guide.html resources/Requests.html resources/PlexTitle.js resources/Dockerfile resources/panel.html LICENSE NOTICE.md SECURITY.md scripts/update.sh docs/proof/metrics.json docs/screenshots/session.png docs/screenshots/review.png docs/screenshots/activity.png tests/delivery.rs src/bin/tools/update.rs
 scripts/build.sh scripts/bv scripts/check.sh scripts/core.sh scripts/doctor.sh scripts/history.sh scripts/offline.sh scripts/setup.sh
 setup.ps1 windows/BeerVolcano.csproj windows/packages.lock.json windows/Dialogs.cs windows/Program.cs windows/Session.cs windows/check.ps1 windows/tests/Checks.csproj windows/tests/Program.cs
 setup skills/beer-volcano/SKILL.md src/bin/bv-core.rs src/bin/bv-tools.rs src/bin/tools/agent.rs src/bin/tools/package.rs
@@ -101,8 +101,8 @@ fn identity_and_pins() -> Result<()> {
     }
     for page in ["INSTALL.md", "resources/Guide.html"] {
         let text = fs::read_to_string(page)?;
-        assert!(text.contains("Require NordVPN"));
-        assert!(text.contains("Use my own network instead") && text.contains("Save connection"));
+        assert!(text.contains("Use NordVPN") && text.contains("Use VPN outside Beer Volcano"));
+        assert!(text.contains("VPN outside Beer Volcano") && text.contains("Save connection"));
     }
     assert!(fs::read_to_string("skills/beer-volcano/SKILL.md")?.contains("~/Applications"));
     for page in ["AGENTS.md", "skills/beer-volcano/SKILL.md"] {

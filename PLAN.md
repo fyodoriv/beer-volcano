@@ -24,13 +24,13 @@ These ship when both desktops pass the checks in the latest experiment, **Follow
 
 - [Separate download and library folders](INSTALL.md#download-and-library-folders).
 - [A choice of where Plex opens](INSTALL.md#watch-in-plex), and **Watch in Plex** for imported titles.
-- [Downloads that follows the open Plex title](INSTALL.md#follow-a-title).
+- [A Downloads panel that follows the open Plex title](INSTALL.md#follow-a-title).
 - [Pause, Resume and Delete download](INSTALL.md#pause-resume-or-delete).
-- A menu icon with a subtle eruption.
+- A subtle eruption behind the Mac menu icon and ten Windows icon sizes.
 
 ## Vision and design
 
-Anyone can go from a title to watching it, on Mac or Windows. Mac comes first. Windows is an equal, not a reduced copy.
+People can go from a title to playback on Mac and Windows. Both apps offer the same features with controls that feel familiar on each platform.
 
 - **Mac** follows the [Apple Human Interface Guidelines](https://developer.apple.com/design/human-interface-guidelines/).
 - **Windows** follows [native Windows conventions](https://learn.microsoft.com/windows/apps/design/).

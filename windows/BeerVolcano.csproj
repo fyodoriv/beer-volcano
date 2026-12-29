@@ -15,7 +15,7 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4443.33" />
     <Compile Remove="tests/**/*.cs" />
-    <Content Include="../resources/Requests.html;../resources/panel.html;../resources/Guide.html" Link="ui/resources/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../resources/PlexTitle.js;../resources/Requests.html;../resources/panel.html;../resources/Guide.html" Link="ui/resources/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="../art/BeerVolcano.png" Link="ui/art/BeerVolcano.png" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="../resources/Dockerfile;../LICENSE;../NOTICE.md" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

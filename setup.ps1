@@ -33,10 +33,39 @@ New-Item -ItemType Directory -Path 'windows\obj' -Force | Out-Null
 # Reuse the one artwork source and the same language catalog as the Mac picker.
 Add-Type -AssemblyName System.Drawing
 $source = [Drawing.Bitmap]::FromFile((Resolve-Path 'art\BeerVolcano.png').Path)
-$bitmap = [Drawing.Bitmap]::new($source,128,128)
-$icon = [Drawing.Icon]::FromHandle($bitmap.GetHicon())
-$stream = [IO.File]::Create((Join-Path $PSScriptRoot 'windows\obj\BeerVolcano.ico'))
-try { $icon.Save($stream) } finally { $stream.Dispose(); $bitmap.Dispose(); $source.Dispose() }
+# Include native sizes for the tray, taskbar, shortcuts and high-DPI displays.
+$sizes = @(16,20,24,32,40,48,64,96,128,256)
+$iconPath = Join-Path $PSScriptRoot 'windows\obj\BeerVolcano.ico'
+$writer = [IO.BinaryWriter]::new([IO.File]::Create($iconPath))
+try {
+    $writer.Write([uint16]0)
+    $writer.Write([uint16]1)
+    $writer.Write([uint16]$sizes.Length)
+    $offset = 6 + 16 * $sizes.Length
+    foreach ($size in $sizes) {
+        $bitmap = [Drawing.Bitmap]::new($size,$size)
+        $canvas = [Drawing.Graphics]::FromImage($bitmap)
+        $png = [IO.MemoryStream]::new()
+        try {
+            $canvas.InterpolationMode = [Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+            $canvas.PixelOffsetMode = [Drawing.Drawing2D.PixelOffsetMode]::HighQuality
+            $canvas.DrawImage($source,0,0,$size,$size)
+            $bitmap.Save($png,[Drawing.Imaging.ImageFormat]::Png)
+            $writer.Write([byte]($size % 256))
+            $writer.Write([byte]($size % 256))
+            $writer.Write([uint16]0)
+            $writer.Write([uint16]1)
+            $writer.Write([uint16]32)
+            $writer.Write([uint32]$png.Length)
+            $writer.Write([uint32]$offset)
+            $entry = $writer.BaseStream.Position
+            $writer.BaseStream.Position = $offset
+            $writer.Write($png.ToArray())
+            $offset += $png.Length
+            $writer.BaseStream.Position = $entry
+        } finally { $png.Dispose(); $canvas.Dispose(); $bitmap.Dispose() }
+    }
+} finally { $writer.Dispose(); $source.Dispose() }
 $catalog = @{}
 $text = Get-Content -LiteralPath 'app\Session.swift' -Raw
 $block = [regex]::Match($text, 'static let names=\[([^\]]+)\]').Groups[1].Value
@@ -53,7 +82,7 @@ dotnet restore $project --locked-mode
 if ($LASTEXITCODE) { throw 'Could not restore the locked WebView2 SDK.' }
 dotnet publish $project --no-restore -c Release -o $stage
 if ($LASTEXITCODE) { throw 'Windows build failed.' }
-foreach ($file in 'WebView2Loader.dll','BeerVolcano.exe','bv-core.exe','Dockerfile','ui\resources\Requests.html','ui\resources\Guide.html','ui\art\BeerVolcano.png','LICENSE','NOTICE.md') {
+foreach ($file in 'WebView2Loader.dll','BeerVolcano.exe','bv-core.exe','Dockerfile','ui\resources\PlexTitle.js','ui\resources\Requests.html','ui\resources\Guide.html','ui\art\BeerVolcano.png','LICENSE','NOTICE.md') {
     if (-not (Test-Path (Join-Path $stage $file))) { throw "Missing $file" }
 }
 $proof = Join-Path $stage 'proof'
