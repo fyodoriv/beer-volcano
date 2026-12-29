@@ -37,7 +37,7 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
     }()
     lazy var side=WKWebView(frame:.zero)
     var panelWidth:NSLayoutConstraint!
-    private var panelBeforeFullScreen=false
+    private var preferredPanelOpen=false
     private lazy var downloads = NSButton(title:"Downloads",target:self,action:#selector(toggleSide))
     var loaded=false
     var poll:Timer?
@@ -192,6 +192,12 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
         toggleSide()
         delegate?.windowWillExitFullScreen?(note)
         guard panelWidth.constant==346 else {print("FAIL lost Downloads change in full screen");exit(4)}
+        delegate?.windowWillEnterFullScreen?(note)
+        toggleSide()
+        setPanel(false) // Close button and Escape both use the panel's close action.
+        delegate?.windowWillExitFullScreen?(note)
+        guard panelWidth.constant==0 else {print("FAIL closed Downloads reopened after full screen");exit(4)}
+        setPanel(true)
         print("PASS Plex player and native full screen, sidebar hidden and restored")
     }
     private func checkBrowserItem(_ toolbar:NSToolbar) {
@@ -230,20 +236,19 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
     // The default browser may change while the window is open.
     func windowDidBecomeKey(_ note:Notification){updateBrowserItem()}
     @objc func toggleFullScreen(){window.toggleFullScreen(nil)}
-    func windowWillEnterFullScreen(_ note:Notification){panelBeforeFullScreen=panelWidth.constant>0;setPanel(false)}
-    func windowWillExitFullScreen(_ note:Notification){setPanel(panelBeforeFullScreen)}
-    func windowDidFailToEnterFullScreen(_ window:NSWindow){setPanel(panelBeforeFullScreen)}
+    func windowWillEnterFullScreen(_ note:Notification){setPanel(false,remember:false)}
+    func windowWillExitFullScreen(_ note:Notification){setPanel(preferredPanelOpen)}
+    func windowDidFailToEnterFullScreen(_ window:NSWindow){setPanel(preferredPanelOpen)}
     func window(_ window:NSWindow,willUseFullScreenPresentationOptions options:NSApplication.PresentationOptions)->NSApplication.PresentationOptions {
         [.fullScreen,.autoHideMenuBar,.autoHideDock,.autoHideToolbar]
     }
     @objc func backPage(){browser.goBack()}
     @objc func forwardPage(){browser.goForward()}
     @objc func reloadPage(){browser.reload()}
-    @objc func toggleSide(){
-        setPanel(panelWidth.constant==0)
-        panelBeforeFullScreen=panelWidth.constant>0
-    }
-    func setPanel(_ open:Bool) {
+    @objc func toggleSide(){setPanel(panelWidth.constant==0)}
+    func setPanel(_ open:Bool,remember:Bool=true) {
+        // Only the automatic hide on entry is temporary.
+        if remember {preferredPanelOpen=open}
         panelWidth.constant=open ? 346:0
         downloads.image=NSImage(systemSymbolName:open ? "sidebar.right" : "arrow.down.circle",accessibilityDescription:nil)?
             .withSymbolConfiguration(.init(paletteColors:[open ? .controlAccentColor : .labelColor]))
