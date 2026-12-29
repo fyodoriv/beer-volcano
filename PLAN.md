@@ -1,6 +1,28 @@
-# Beer Volcano · 2026-12-26
+# Beer Volcano project plan
 
-## Public source beta
+## Current status · December 28, 2026
+
+**Beer Volcano 0.5.0 is available as a [source beta](https://github.com/fyodoriv/beer-volcano/releases/latest).** Build the app on an Apple silicon Mac. The next decision is how people may reuse the code and documentation.
+
+### What works today
+
+- **Setup.** [One command](INSTALL.md#or-run-this-in-terminal) checks the Mac and installs or reuses the app. Starting the media services is a separate step.
+- **Requests.** Choose **Open Plex** from the menu bar, then **Downloads** in the window’s toolbar. Review one movie or season and confirm permission before sending the request. Plex pages stay unchanged. Playback starts after import and a library scan.
+- **Releases.** Each push to `main` runs source and history checks, an Apple silicon build and service image checks. When all three pass, GitHub publishes a source ZIP with a checksum and build attestation. [Verifying an update](INSTALL.md#verify-an-update) leaves the installed app alone.
+
+### Next steps
+
+1. **Decide reuse rights.** Choose whether people may distribute modified versions, sell them or keep changes private. Define how the terms cover the code, documentation and artwork. The [current notice](NOTICE.md) still applies.
+2. **Publish the chosen terms.** Add `LICENSE`, align the README, Cargo metadata and notice, and identify third-party terms separately. Check that the source ZIP and locally built app contain identical copies of both legal files.
+3. **Verify the release.** Download the published ZIP, verify its origin and checksum, and compare both files with the released commit. Check how GitHub displays the license.
+
+**Later.** A downloadable Mac app depends on Developer ID signing and notarization. Automatic installation remains a separate decision.
+
+## Experiment history
+
+The entries below preserve the original goals and results. Earlier prototypes include ideas that the public beta replaced.
+
+## 2026-12-26 · Public source beta
 
 **Hypothesis** — A separate source tree with one recognizable name makes it possible to build the player on a clean Mac without any developer account data.
 
@@ -21,6 +43,8 @@ The source tree includes only the app, its own artwork, documentation, packaging
 The Apple silicon build passed offline initialization with empty libraries, ten icon sizes, both menu states, request controls and the extracted ZIP test. Source and package privacy checks passed. The published branch can be checked with `git ls-remote https://github.com/fyodoriv/beer-volcano.git refs/heads/main`.
 
 ## 2026-12-27 • Download on a Mac Plex title page
+
+**Superseded in 0.5.0.** The public app uses the [request panel](INSTALL.md#request-a-movie-or-season) instead of adding a button to Plex pages.
 
 Hypothesis — One deliberate click on an unambiguous movie can submit it in the Mac Plex window and keep its progress visible. The previous selector missed some primary title layouts and the old UI required a second search confirmation for every title.
 
@@ -215,6 +239,8 @@ Result — Rendered and inspected the 20 cinema concepts and 10 Close-up variati
 
 **Anchor** — The owner requested features before installation, the naming story last and three independent reviews. The [first session](INSTALL.md#first-session) defines the behavior to explain.
 
+**Result** — Three independent AI reviewers scored the published guide at least 9/10 for both readability and practical guidance. The revision explains which Downloads control opens the request panel and when a request is sent.
+
 ## 2026-12-28 · Publish the reviewed source
 
 **Hypothesis** — Using the default branch for setup and keeping the new digest format compatible with release checks will let readers build the reviewed edition after branch cleanup.
@@ -227,6 +253,8 @@ Result — Rendered and inspected the 20 cinema concepts and 10 Close-up variati
 
 **Anchor** — [Dependency update](https://github.com/fyodoriv/beer-volcano/pull/9) and [release workflow](.github/workflows/ci.yml). The updated digest type lacks direct hexadecimal formatting.
 
+**Result** — All 19 Rust tests and the isolated Mac checks passed. We verified the checksum and build attestation for [build 35](https://github.com/fyodoriv/beer-volcano/releases/tag/v0.5.0-build.35) and [build 37](https://github.com/fyodoriv/beer-volcano/releases/tag/v0.5.0-build.37). All 51 files in each ZIP matched its release commit. Only the Radarr image reference changed between these builds.
+
 ## 2026-12-28 · Make reuse terms available offline
 
 **Hypothesis** — People who receive the source ZIP or build the Mac app can find the same license and notice without visiting GitHub.
@@ -238,3 +266,5 @@ Result — Rendered and inspected the 20 cinema concepts and 10 Close-up variati
 **Pivot** — Stop on one missing or changed file, one inconsistent declaration or one failed packaging check.
 
 **Anchor** — The [existing notice](NOTICE.md) explains third-party terms. The [package check](src/bin/tools/package.rs) controls the files the app includes.
+
+**Local test only** — An isolated build used a placeholder license that granted no rights. Both files matched in the source ZIP and the extracted app. The package check rejected a changed license. The license choice, final text and release verification are still pending.
