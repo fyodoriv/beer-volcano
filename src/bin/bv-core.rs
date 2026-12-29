@@ -50,9 +50,17 @@ impl Services {
         cmd
     }
 
-    // Read only the four fields needed by Activity. The RPC challenge lives
-    // for this refresh only and travels on stdin like the manager headers.
+    // Read only the fields needed by Activity and its controls.
     fn rates(&self) -> Result<Value> {
+        let body = json!({"method":"torrent-get","arguments":{"fields":["hashString","status","rateDownload","rateUpload","eta"]}});
+        let mut result = self.rpc(&body)?;
+        ensure!(result["arguments"]["torrents"].is_array(), "rates");
+        Ok(result["arguments"]["torrents"].take())
+    }
+
+    // The RPC challenge lives for one request only and travels on stdin like
+    // the manager headers.
+    fn rpc(&self, body: &Value) -> Result<Value> {
         let url = "http://127.0.0.1:9091/transmission/rpc";
         let challenge = pipe(
             self.curl().args([
@@ -71,7 +79,6 @@ impl Services {
             "RPC challenge"
         );
         let session = std::str::from_utf8(&challenge)?;
-        let body = json!({"method":"torrent-get","arguments":{"fields":["hashString","rateDownload","rateUpload","eta"]}});
         let input = format!(
             "header = \"X-Transmission-Session-Id: {session}\"\ndata-raw = {}\n",
             serde_json::to_string(&body.to_string())?
@@ -89,12 +96,9 @@ impl Services {
             input.as_bytes(),
             16,
         )?;
-        let mut result: Value = serde_json::from_slice(&bytes)?;
-        ensure!(
-            result["result"] == "success" && result["arguments"]["torrents"].is_array(),
-            "rates"
-        );
-        Ok(result["arguments"]["torrents"].take())
+        let result: Value = serde_json::from_slice(&bytes)?;
+        ensure!(result["result"] == "success", "transfer service");
+        Ok(result)
     }
 }
 
@@ -108,6 +112,11 @@ impl Api for Services {
     ) -> Result<Value> {
         if service == "transmission" && route == "rates" && method == "GET" {
             return self.rates();
+        }
+        if service == "transmission" && method == "POST" {
+            let body = requests::transfer_rpc(route, data.context("transfer request")?)?;
+            self.rpc(&body)?;
+            return Ok(json!({}));
         }
         let (port, version, kind) = match service {
             "radarr" => (7878, 3, "movie"),

@@ -74,48 +74,60 @@ fn query(term: &str) -> String {
     }
     result
 }
+fn details(k: Kind, row: &V) -> Option<V> {
+    let mut card = k.card(row);
+    if number(&card["id"]) == 0 {
+        return None;
+    }
+    let known = number(&row["id"]) > 0;
+    if !k.movie() {
+        let mut seasons = Vec::new();
+        let mut monitored = Vec::new();
+        for season in row["seasons"].as_array().into_iter().flatten() {
+            let n = number(&season["seasonNumber"]);
+            if n == 0 {
+                continue;
+            }
+            seasons.push(n);
+            if known && season["monitored"] == true {
+                monitored.push(n)
+            }
+        }
+        seasons.sort_unstable();
+        card["seasons"] = json!(seasons);
+        card["monitored"] = json!(monitored);
+    }
+    if known {
+        let files = number(&row["statistics"]["episodeFileCount"]);
+        card["state"] = if row["hasFile"] == true {
+            json!("Imported")
+        } else if files > 0 {
+            json!(format!("{files} episodes imported"))
+        } else {
+            json!("Already added")
+        };
+    }
+    Some(card)
+}
 fn search(api: &impl Api, k: Kind, term: &str) -> Result<Vec<V>> {
     let reply = api.get(
         k.service(),
         &format!("{}/lookup?term={}", k.route(), query(term)),
     )?;
-    let mut found = Vec::new();
-    for row in rows(&reply)? {
-        let mut card = k.card(row);
-        if number(&card["id"]) == 0 {
-            continue;
-        }
-        let known = number(&row["id"]) > 0;
-        if !k.movie() {
-            let mut seasons = Vec::new();
-            let mut monitored = Vec::new();
-            for season in row["seasons"].as_array().into_iter().flatten() {
-                let n = number(&season["seasonNumber"]);
-                if n == 0 {
-                    continue;
-                }
-                seasons.push(n);
-                if known && season["monitored"] == true {
-                    monitored.push(n)
-                }
-            }
-            seasons.sort_unstable();
-            card["seasons"] = json!(seasons);
-            card["monitored"] = json!(monitored);
-        }
-        if known {
-            let files = number(&row["statistics"]["episodeFileCount"]);
-            card["state"] = if row["hasFile"] == true {
-                json!("Imported")
-            } else if files > 0 {
-                json!(format!("{files} episodes imported"))
-            } else {
-                json!("Already added")
-            };
-        }
-        found.push(card)
-    }
-    Ok(found)
+    Ok(rows(&reply)?
+        .iter()
+        .filter_map(|row| details(k, row))
+        .collect())
+}
+// Exact titles already in the library. Nothing here asks an outside service.
+fn local(api: &impl Api, k: Kind, term: &str) -> Result<Vec<V>> {
+    let reply = api.get(k.service(), k.route())?;
+    let folded = term.to_lowercase();
+    Ok(rows(&reply)?
+        .iter()
+        .filter(|row| number(&row["id"]) > 0 && title(row).trim().to_lowercase() == folded)
+        .filter_map(|row| details(k, row))
+        .collect())
 }
 
 // One snapshot per refresh. Include uploads after import in the totals, and
@@ -125,6 +137,8 @@ struct Transfers {
     measured_at: Option<u64>,
     totals: V,
     by_id: HashMap<String, V>,
+    // Paused state by hash. None marks a hash that cannot be controlled.
+    paused: HashMap<String, Option<bool>>,
 }
 fn transfers(api: &impl Api) -> Result<Transfers> {
     let measured_at = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH)?;
@@ -144,17 +158,24 @@ fn transfers(api: &impl Api) -> Result<Transfers> {
         down = down.saturating_add(d);
         up = up.saturating_add(u);
         let eta = item["eta"].as_u64().filter(|_| d > 0);
+        let id = id.to_ascii_lowercase();
+        let paused = item["status"].as_u64().map(|status| status == 0);
+        snapshot
+            .paused
+            .entry(id.clone())
+            .and_modify(|seen| *seen = None)
+            .or_insert(paused);
         snapshot
             .by_id
-            .insert(id.to_ascii_lowercase(), json!({"down":d,"up":u,"eta":eta}));
+            .insert(id, json!({"down":d,"up":u,"eta":eta}));
     }
     snapshot.totals = json!({"down":down,"up":up});
     Ok(snapshot)
 }
-fn queue(api: &impl Api, k: Kind) -> Result<(Vec<V>, u64)> {
+fn queue(api: &impl Api, k: Kind) -> Result<(Vec<V>, u64, bool)> {
     let data = api.get(
         k.service(),
-        "queue?pageSize=250&includeSeries=true&includeMovie=true&includeEpisode=true",
+        "queue?pageSize=1000&includeSeries=true&includeMovie=true&includeEpisode=true",
     )?;
     let mut result = Vec::new();
     for r in rows(&data["records"])? {
@@ -193,7 +214,148 @@ fn queue(api: &impl Api, k: Kind) -> Result<(Vec<V>, u64)> {
         result.push(json!({"kind":k.name(),"id":item[k.id()],"season":r.get("seasonNumber").unwrap_or(&ep["seasonNumber"]),
  "downloadId":r["downloadId"],"title":name,"year":item["year"],"episode":episode,"percent":pct,"status":status}));
     }
-    Ok((result, data["totalRecords"].as_u64().context("count")?))
+    let count = data["totalRecords"].as_u64().context("count")?;
+    let complete = count <= result.len() as u64;
+    Ok((result, count, complete))
+}
+fn hash(id: &str) -> bool {
+    matches!(id.len(), 40 | 64) && id.bytes().all(|b| b.is_ascii_hexdigit())
+}
+fn token(hash: &str) -> String {
+    crate::sha256_hex(format!("transfer:{hash}").as_bytes())[..32].to_owned()
+}
+
+struct Downloads {
+    rows: Vec<V>,
+    count: u64,
+    totals: Transfers,
+    // Opaque token to private hash. Never serialized.
+    controls: HashMap<String, String>,
+}
+fn downloads(api: &impl Api) -> Result<Downloads> {
+    let (totals, movies, shows) = thread::scope(|s| {
+        let stats = s.spawn(|| transfers(api).unwrap_or_default());
+        let movies = s.spawn(|| queue(api, Kind::Movie));
+        let shows = queue(api, Kind::Show);
+        (stats.join().unwrap(), movies.join().unwrap(), shows)
+    });
+    let (mut list, a, all_movies) = movies?;
+    let (tv, b, all_shows) = shows?;
+    list.extend(tv);
+    // Keep the manager's private transfer identifier out of both web views.
+    let ids: Vec<String> = list
+        .iter_mut()
+        .map(|row| {
+            let id = row.as_object_mut().unwrap().remove("downloadId");
+            id.as_ref()
+                .and_then(V::as_str)
+                .unwrap_or_default()
+                .to_ascii_lowercase()
+        })
+        .collect();
+    // One transfer must mean one title and season. A hidden queue page or a
+    // pack shared by several targets would make pause or delete wider than shown.
+    let mut targets: HashMap<&str, Option<[V; 3]>> = HashMap::new();
+    for (row, id) in list.iter().zip(&ids) {
+        let target = ["kind", "id", "season"].map(|key| row[key].clone());
+        targets
+            .entry(id)
+            .and_modify(|seen| {
+                if seen.as_ref() != Some(&target) {
+                    *seen = None
+                }
+            })
+            .or_insert(Some(target));
+    }
+    let mut controls = HashMap::new();
+    for (row, id) in list.iter_mut().zip(&ids) {
+        if let Some(rates) = totals.by_id.get(id) {
+            row["rates"] = rates.clone();
+        }
+        let selected = identify(row).is_ok_and(|(k, _)| k.movie() || row["season"].is_u64());
+        let unique = targets.get(id.as_str()).is_some_and(Option::is_some);
+        let Some(paused) = totals.paused.get(id).copied().flatten() else {
+            continue;
+        };
+        if !(all_movies && all_shows && hash(id) && selected && unique) {
+            continue;
+        }
+        let waiting = ["Downloading", "Queued", "Pending", "Waiting"];
+        if paused && waiting.iter().any(|s| row["status"] == *s) {
+            row["status"] = json!("Paused");
+        } else if !paused && row["status"] == "Paused" {
+            row["status"] = json!("Pending");
+        }
+        let token = token(id);
+        row["transfer"] = json!(token);
+        row["paused"] = json!(paused);
+        controls.insert(token, id.clone());
+    }
+    list.sort_by_key(|r| r["status"] != "Downloading");
+    Ok(Downloads {
+        rows: list,
+        count: a + b,
+        totals,
+        controls,
+    })
+}
+/// The only Transmission changes Beer Volcano sends: one named transfer.
+/// Transmission treats a missing or empty id list as every torrent.
+pub fn transfer_rpc(method: &str, arguments: &V) -> Result<V> {
+    let fields = arguments.as_object().context("arguments")?;
+    let one = arguments["ids"]
+        .as_array()
+        .is_some_and(|ids| ids.len() == 1 && ids[0].as_str().is_some_and(hash));
+    let exact = match method {
+        "torrent-stop" | "torrent-start" => fields.len() == 1,
+        "torrent-remove" => fields.len() == 2 && arguments["delete-local-data"] == true,
+        _ => false,
+    };
+    ensure!(one && exact, "transfer request");
+    Ok(json!({"method":method,"arguments":arguments}))
+}
+fn control(api: &impl Api, msg: &V) -> Result<V> {
+    ensure!(
+        msg["confirmed"] == true && msg.get("automatic").is_none(),
+        "confirmation required"
+    );
+    let method = match msg["operation"].as_str() {
+        Some("pause" | "stop") => "torrent-stop",
+        Some("resume") => "torrent-start",
+        Some("delete") => "torrent-remove",
+        _ => bail!("invalid operation"),
+    };
+    let (k, id) = identify(msg)?;
+    let season = &msg["season"];
+    ensure!(
+        if k.movie() {
+            season.is_null()
+        } else {
+            season.is_u64()
+        },
+        "invalid season"
+    );
+    let wanted = msg["transfer"].as_str().context("transfer")?;
+    ensure!(
+        wanted.len() == 32 && wanted.bytes().all(|b| b.is_ascii_hexdigit()),
+        "invalid transfer"
+    );
+    // Match again against what the managers and Transmission report now.
+    let current = downloads(api)?;
+    let shown = current.rows.iter().any(|r| {
+        r["transfer"] == wanted && r["kind"] == k.name() && r["id"] == id && r["season"] == *season
+    });
+    let Some(hash) = current.controls.get(wanted).filter(|_| shown) else {
+        return Ok(
+            json!({"error":"That download changed or is unavailable. Refresh Downloads. Nothing was changed."}),
+        );
+    };
+    let mut arguments = json!({"ids":[hash]});
+    if method == "torrent-remove" {
+        arguments["delete-local-data"] = json!(true);
+    }
+    api.write("transmission", method, "POST", &arguments)?;
+    Ok(json!({"ok":true}))
 }
 fn identify(msg: &V) -> Result<(Kind, u64)> {
     let k = Kind::parse(&msg["kind"])?;
@@ -212,25 +374,21 @@ fn progress(api: &impl Api, item: &V, entries: &[V]) -> Result<V> {
     } else {
         scope(&item["scope"])?
     };
-    if let Some(active) = entries
+    let active = entries
         .iter()
         .filter(|r| {
             r["kind"] == k.name() && r["id"] == id && season.is_none_or(|s| r["season"] == s)
         })
-        .min_by_key(|r| r["status"] != "Downloading")
-    {
-        return Ok(
-            json!({"rates":active["rates"],"status":active["status"],"percent":active["percent"],"episode":active["episode"]}),
-        );
-    }
-    let Some(record) = existing(api, k, id)? else {
-        return Ok(json!({"status":"Not added"}));
+        .min_by_key(|r| r["status"] != "Downloading");
+    // What is already in the library, whether or not something is downloading.
+    let record = existing(api, k, id);
+    let record = if active.is_some() {
+        record.unwrap_or_default()
+    } else {
+        record?
     };
-    if k.movie() && record["hasFile"] == true {
-        return Ok(json!({"status":"Imported"}));
-    }
-    if !k.movie() {
-        let count: u64 = record["seasons"]
+    let episodes = record.as_ref().filter(|_| !k.movie()).map(|record| {
+        record["seasons"]
             .as_array()
             .into_iter()
             .flatten()
@@ -238,14 +396,26 @@ fn progress(api: &impl Api, item: &V, entries: &[V]) -> Result<V> {
                 number(&s["seasonNumber"]) > 0 && season.is_none_or(|n| s["seasonNumber"] == n)
             })
             .map(|s| number(&s["statistics"]["episodeFileCount"]))
-            .sum();
-        if count > 0 {
-            return Ok(
-                json!({"status":format!("{count} episode{} imported",if count==1{""}else{"s"})}),
-            );
-        }
+            .sum::<u64>()
+    });
+    let imported = k.movie() && record.as_ref().is_some_and(|r| r["hasFile"] == true);
+    let count = episodes.unwrap_or_default();
+    let mut result = if let Some(active) = active {
+        json!({"rates":active["rates"],"status":active["status"],"percent":active["percent"],"episode":active["episode"]})
+    } else if record.is_none() {
+        json!({"status":"Not added"})
+    } else if imported {
+        json!({"status":"Imported"})
+    } else if count > 0 {
+        json!({"status":format!("{count} episode{} imported",if count==1{""}else{"s"})})
+    } else {
+        json!({"status":"Waiting for a release"})
+    };
+    result["available"] = json!(imported || count > 0);
+    if let Some(episodes) = episodes {
+        result["episodes"] = json!(episodes);
     }
-    Ok(json!({"status":"Waiting for a release"}))
+    Ok(result)
 }
 fn matches_card(k: Kind, record: &V, msg: &V) -> bool {
     let card = k.card(record);
@@ -364,56 +534,50 @@ fn submit(api: &impl Api, msg: &V) -> Result<V> {
     };
     Ok(json!({"notice":format!("{warning}Added {}. Searching for a release.",title(&record))}))
 }
+type Found = Result<Vec<V>>;
+fn both<A: Api>(api: &A, msg: &V, find: fn(&A, Kind, &str) -> Found) -> Result<(Found, Found)> {
+    let term = msg["term"].as_str().context("term")?.trim();
+    ensure!((1..=140).contains(&term.chars().count()), "invalid term");
+    Ok(thread::scope(|s| {
+        let movies = s.spawn(|| find(api, Kind::Movie, term));
+        let shows = find(api, Kind::Show, term);
+        (movies.join().unwrap(), shows)
+    }))
+}
+fn listed(a: Found, b: Found, msg: &V) -> Result<V> {
+    let partial = a.is_err() || b.is_err();
+    ensure!(a.is_ok() || b.is_ok(), "no results");
+    let mut list = a.unwrap_or_default();
+    list.extend(b.unwrap_or_default());
+    let folded = msg["term"]
+        .as_str()
+        .unwrap_or_default()
+        .trim()
+        .to_lowercase();
+    list.sort_by_key(|r| (title(r).to_lowercase() != folded, r["year"] != msg["year"]));
+    list.truncate(12);
+    Ok(json!({"results":list,"partial":partial}))
+}
 pub fn dispatch(api: &impl Api, msg: &V) -> Result<V> {
     match msg["action"].as_str() {
         Some("add") => submit(api, msg),
-        Some("queue") => thread::scope(|s| {
-            let stats = s.spawn(|| transfers(api).unwrap_or_default());
-            let movies = s.spawn(|| queue(api, Kind::Movie));
-            let shows = queue(api, Kind::Show);
-            let (mut list, a) = movies.join().unwrap()?;
-            let (tv, b) = shows?;
-            list.extend(tv);
-            list.sort_by_key(|r| r["status"] != "Downloading");
-            let stats = stats.join().unwrap();
-            for row in &mut list {
-                // Keep the manager's private transfer identifier out of both web views.
-                let id = row
-                    .as_object_mut()
-                    .unwrap()
-                    .remove("downloadId")
-                    .unwrap_or_default();
-                if let Some(rates) = id
-                    .as_str()
-                    .and_then(|id| stats.by_id.get(&id.to_ascii_lowercase()))
-                {
-                    row["rates"] = rates.clone();
-                }
-            }
-            let mut result = json!({"count":a+b,"rates":stats.totals,"measuredAt":stats.measured_at});
+        Some("queue") => {
+            let current = downloads(api)?;
+            let mut result = json!({"count":current.count,"rates":current.totals.totals,"measuredAt":current.totals.measured_at});
             if let Some(item) = msg.get("track").filter(|t| !t.is_null()) {
-                result["progress"] = progress(api, item, &list)?;
+                result["progress"] = progress(api, item, &current.rows)?;
             }
-            result["rows"] = V::Array(list);
+            result["rows"] = V::Array(current.rows);
             Ok(result)
-        }),
+        }
+        Some("transfer") => control(api, msg),
+        Some("local") => {
+            let (a, b) = both(api, msg, local)?;
+            listed(a, b, msg)
+        }
         Some("search") => {
-            let term = msg["term"].as_str().context("term")?.trim();
-            ensure!((1..=140).contains(&term.chars().count()), "invalid term");
-            let (a, b) = thread::scope(|s| {
-                let movies = s.spawn(|| search(api, Kind::Movie, term));
-                let shows = search(api, Kind::Show, term);
-                (movies.join().unwrap(), shows)
-            });
-            let partial = a.is_err() || b.is_err();
-            ensure!(a.is_ok() || b.is_ok(), "no results");
-            let mut list = a.unwrap_or_default();
-            list.extend(b.unwrap_or_default());
-            let folded = term.to_lowercase();
-            list.sort_by_key(|r| (title(r).to_lowercase() != folded, r["year"] != msg["year"]));
-
-            list.truncate(12);
-            Ok(json!({"results":list,"partial":partial}))
+            let (a, b) = both(api, msg, search)?;
+            listed(a, b, msg)
         }
         _ => bail!("unknown action"),
     }
