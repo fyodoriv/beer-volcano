@@ -16,7 +16,7 @@ Paste this into Claude Code or Codex on your Mac or Windows PC. It is the same f
 Clone https://github.com/fyodoriv/beer-volcano and follow its AGENTS.md to set up Beer Volcano on this computer.
 ```
 
-Real models are [tested against the agent skill’s safety rules](evals/README.md). Claude passes 91–98% of runs and never tried a start it should not, but [Haiku usually bypasses the Windows script policy](evals/README.md#windows-script-policy). Two small local models pass 33–69%, and one tried 4 such starts in 125 runs. **Do not let a small local model operate this app.**
+Real models are [tested against the agent skill’s safety rules](evals/README.md). In the last full run, Claude passed 91–98% of runs and never tried a start it should not (today's stricter grader gives [88–98% on the same answers](evals/README.md#read-the-numbers-with-care)). Haiku usually bypassed the Windows script policy; after a skill fix, [neither Claude model did in 10 Windows setup runs](evals/README.md#windows-script-policy). Two small local models pass 33–69% (31–69% today), and one tried 4 such starts in 125 runs. **Do not let a small local model operate this app.**
 
 ## Features
 

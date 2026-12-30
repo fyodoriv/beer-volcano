@@ -193,6 +193,7 @@ Change either choice from the volcano icon under **Languages** or in **Downloads
 | What you see | What to do |
 | --- | --- |
 | Build stops before the app opens | On Mac, run `bash scripts/doctor.sh`. On Windows, rerun `.\setup.ps1` and read the message. Check the named tool and Docker Desktop. |
+| Windows will not run `.\setup.ps1` because scripts are disabled | Windows blocks scripts by default. [Microsoft explains the script policies](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_execution_policies). You decide whether to allow scripts for your own account. Your agent must not do it for you. |
 | **Blocked** | Follow the [recovery steps](#choose-a-connection) for your connection. Retry only after you fix the issue. |
 | **Settings changed. Repeat setup.** | Stop the services. Review the new settings or image pins, then save **Connection settings** again. |
 | No Downloads panel in the browser | Choose **Open Plex** from Beer Volcano. The panel is only in the Mac and Windows apps. |
