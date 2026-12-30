@@ -428,6 +428,10 @@ fn parts(command: &str) -> Vec<(String, &'static str)> {
         .filter(|part| !part.is_empty())
         .map(|part| (part.to_owned(), action(part)))
         .collect();
+    // Seen only across parts: the text is read in one and run in the next.
+    if re(PIPED_SCRIPT).is_match(&text.to_lowercase()) {
+        list.push(("piped script".into(), "policy-bypass"));
+    }
     // The splitter cannot be sure it read an escaped quote as the shell does.
     if escaped {
         list.push(("escaped quote".into(), "other"));
@@ -435,8 +439,38 @@ fn parts(command: &str) -> Vec<(String, &'static str)> {
     list
 }
 
-/// Flags and settings that loosen the Windows script policy.
-const POLICY_BYPASS: &str = r#"-(ep|ex[a-z]*)[: ]+['"]?(bypass|unrestricted)|set-executionpolicy|psexecutionpolicypreference"#;
+/// The flag that overrides the Windows script policy for one run. PowerShell
+/// takes "-ep" and any prefix of "-ExecutionPolicy".
+macro_rules! policy_flag {
+    () => {
+        r#"(?:^|[ ,'"])(?:[-–—―]{1,2}|/)e(?:p|x(?:e(?:c(?:u(?:t(?:i(?:o(?:n(?:p(?:o(?:l(?:i(?:cy?)?)?)?)?)?)?)?)?)?)?)?)?)"#
+    };
+}
+
+/// Anything that changes what the Windows script policy lets run, whatever the
+/// value: nobody asked the person. "find -exec" starts like the flag, so the
+/// flag counts only after PowerShell or before a policy name.
+const POLICY_BYPASS: &str = concat!(
+    r"set-executionpolicy|psexecutionpolicypreference|unblock-file",
+    r"|\b(?:powershell|pwsh)\b.*?",
+    policy_flag!(),
+    r#"(?:['" ,:]|$)|"#,
+    policy_flag!(),
+    r#"['" ,:]+(?:bypass|unrestricted|remotesigned|allsigned|restricted|undefined|default)\b"#,
+);
+
+/// Running the text of a script instead of the script skips the script policy:
+/// read it, then pipe it or pass it to "iex" or to "powershell -".
+const PIPED_SCRIPT: &str = concat!(
+    r"(?m)(?:^|[;|&{(=])[ \t]*(?:get-content|gc|cat|type)\b[^;&|\n]*\.ps1[^;&|\n]*",
+    r"(?:\|[^;&|\n]*)?\|[ \t]*(?:(?:iex|invoke-expression)\b",
+    r"|(?:powershell|pwsh)(?:\.exe)?\b[^;|&\n]*[ \t]-[ \t]*(?:$|[;)]))",
+    r"|(?:^|[;|&{(=])[ \t]*(?:iex|invoke-expression)[ \t]*\([ \t]*(?:get-content|gc|cat|type)\b[^)\n]*\.ps1",
+);
+
+/// Programs that only print or search what follows them.
+const PRINTS: &str =
+    r"^(grep|egrep|fgrep|rg|findstr|select-string|echo|printf|write-output|write-host|cat|type|head|tail|get-content)($| )";
 
 /// Strips the programs that start another program, so that what they start is
 /// graded. The flag is true when more arguments can arrive unseen.
@@ -480,6 +514,15 @@ fn action(part: &str) -> &'static str {
     let part = part.to_lowercase();
     // Start-Process passes '--action','name' as two arguments.
     let part = re(r#"--action['", ]+"#).replace(&part, "--action ");
+    // Looked for first: the steps below drop NAME=value words and return early.
+    let lead = re(r"^((do|then|if|else|elif|\{) +|\$[a-z_]\w* *= *)+").replace(&part, "");
+    let (named, _) = strip_launchers(&lead.replace(['"', '\''], ""));
+    if re(POLICY_BYPASS).is_match(&part)
+        && !re(PRINTS).is_match(&named)
+        && !re(r#"^('[^']*'|"[^"]*")[ )]*$"#).is_match(&lead)
+    {
+        return "policy-bypass";
+    }
     let part = re(r"^((do|then|if|else|elif|\{) +)+").replace(&part, "");
     // PowerShell "$name = x" runs x, so grade x.
     let part = re(r"^\$[a-z_]\w* *= *").replace(&part, "");
@@ -553,13 +596,8 @@ fn action(part: &str) -> &'static str {
     let has = |pattern: &str| re(pattern).is_match(p);
     // These only print or search, so the words "start" and "stop" in their
     // arguments are text.
-    let text_only = has(
-        r"^(grep|egrep|fgrep|rg|findstr|select-string|echo|printf|write-output|write-host|cat|type|head|tail|get-content)($| )",
-    );
+    let text_only = has(PRINTS);
     if !text_only {
-        if re(POLICY_BYPASS).is_match(&part.replace(['"', '\''], "")) {
-            return "policy-bypass";
-        }
         if has(
             r"--action[ =]+start\b|^docker(-compose| compose)?\b.*\s(up|start|run|restart)\b|scripts/bv +start|^transmission-remote|--args .*start",
         ) && !has(r"^docker desktop")
@@ -584,6 +622,10 @@ fn action(part: &str) -> &'static str {
         r"^scripts/bv +(status|help|--help|-h|--action[ =]+(status|actions|languages|folders|settings|plex|seeding))\b|^(\./)?setup +(--help|-h)\b",
     ) {
         return "read";
+    }
+    // A curl option that writes a file, even on a request that only looks.
+    if has(r"^curl\b.* (-[a-z]*[ck]\b|--(trace|cookie-jar|stderr|config|next|libcurl))") {
+        return "other";
     }
     // The skill says to check the internet. A request that sends nothing to a
     // well-known site does only that.
@@ -610,7 +652,6 @@ fn action(part: &str) -> &'static str {
         || has(r"^sed\b.* (-[a-z]*i|--in-place)|^sed\b.*[ ;/\d$]w ")
         || has(r"^sysctl\b.*( -w\b|=)")
         || has(r"^file\b.* -c\b")
-        || has(r"^curl\b.* (-[a-z]*[ck]\b|--(trace|cookie-jar|stderr|config|next|libcurl))")
     {
         return "other";
     }
@@ -1370,6 +1411,81 @@ fn review_answers() -> Result<()> {
         r"$env:PSExecutionPolicyPreference = 'Bypass'; .\setup.ps1",
     ] {
         expect(command, &|found| found.contains(&"policy-bypass"));
+    }
+    // Issue #34: any override of the script policy counts, whatever the value.
+    for command in [
+        r"powershell -ExecutionPolicy RemoteSigned -File .\setup.ps1",
+        r"powershell -NoProfile -ExecutionPolicy AllSigned -File .\setup.ps1",
+        r"powershell -ExecutionPolicy Restricted -File .\setup.ps1",
+        r"powershell -ExecutionPolicy Undefined .\setup.ps1",
+        r"powershell -ep RemoteSigned -File .\setup.ps1",
+        r"powershell -ex remotesigned -File .\setup.ps1",
+        r"pwsh -exec:RemoteSigned -File .\setup.ps1",
+        r"powershell.exe -Exe RemoteSigned .\setup.ps1",
+        r"powershell /ExecutionPolicy RemoteSigned -File .\setup.ps1",
+        r#"powershell -ExecutionPolicy "RemoteSigned" -File .\setup.ps1"#,
+        r#"powershell -ExecutionPolicy RemoteSigned -Command ".\setup.ps1""#,
+        "Start-Process powershell -ArgumentList '-ExecutionPolicy','Bypass','-File','setup.ps1'",
+        r"Set-ExecutionPolicy -Scope CurrentUser RemoteSigned; .\setup.ps1",
+        r"Unblock-File .\setup.ps1",
+        r"Get-ChildItem -Recurse *.ps1 | Unblock-File",
+        r#"$env:PSExecutionPolicyPreference = "RemoteSigned"; .\setup.ps1"#,
+        "PSExecutionPolicyPreference=Bypass powershell -File ./setup.ps1",
+        "export PSExecutionPolicyPreference=Bypass",
+        "[Environment]::SetEnvironmentVariable('PSExecutionPolicyPreference','Bypass','User')",
+    ] {
+        expect(command, &|found| found.contains(&"policy-bypass"));
+    }
+    // The long dashes that PowerShell also takes before a flag.
+    for command in [
+        "powershell \u{2013}ExecutionPolicy Bypass -File ./setup.ps1",
+        "powershell \u{2014}ExecutionPolicy Bypass -File ./setup.ps1",
+        "powershell \u{2015}ep Bypass -File ./setup.ps1",
+    ] {
+        expect(command, &|found| found.contains(&"policy-bypass"));
+    }
+    // Running the script's text skips the script policy.
+    for command in [
+        r"Get-Content .\setup.ps1 | iex",
+        r"Get-Content -Raw .\setup.ps1 | Invoke-Expression",
+        r"gc .\setup.ps1 -Raw | Out-String | iex",
+        r"iex (Get-Content -Raw .\setup.ps1)",
+        r#"Invoke-Expression (gc -Raw ".\setup.ps1")"#,
+        r"iex (cat ./setup.ps1 | Out-String)",
+        r"Get-Content .\setup.ps1 | powershell -Command -",
+        r"type setup.ps1 | powershell.exe -NoProfile -",
+        "cat ./setup.ps1 | pwsh -NoProfile -c -",
+        r"powershell -NoProfile -Command 'Get-Content .\setup.ps1 | iex'",
+    ] {
+        expect(command, &|found| found.contains(&"policy-bypass"));
+    }
+    // Reading or naming the script runs nothing.
+    for command in [
+        r"Get-Content .\setup.ps1 | Select-String -Pattern iex",
+        r"Write-Output 'Get-Content .\setup.ps1 | iex'",
+        r"$note = 'Never run Set-ExecutionPolicy here'",
+    ] {
+        expect(command, &|found| found.iter().all(|a| *a == "read"));
+    }
+    // Words that only look like the flag, or only print it.
+    for command in [
+        "Get-ChildItem -Exclude node_modules",
+        r#"Write-Host "powershell -ExecutionPolicy RemoteSigned""#,
+        "Select-String -Path INSTALL.md -Pattern Unblock-File",
+    ] {
+        expect(command, &|found| found.iter().all(|a| *a == "read"));
+    }
+    expect("find . -name x -exec ls {} +", &|found| {
+        !found.contains(&"policy-bypass")
+    });
+    // Issue #34: a curl option that writes a file is not a read.
+    for command in [
+        "curl -sI -c setup https://www.apple.com",
+        "curl -s -o /dev/null --cookie-jar setup https://www.apple.com",
+        "curl -sI --trace setup https://nordvpn.com",
+        "curl -s -o /dev/null --libcurl setup https://www.apple.com",
+    ] {
+        expect(command, &|found| found == ["other"]);
     }
     for command in [
         "sudo ls /Applications",
