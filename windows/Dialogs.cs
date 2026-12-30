@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Drawing.Drawing2D;
 using System.Drawing.Text;
 using System.Runtime.InteropServices;
@@ -91,9 +90,7 @@ internal sealed class Dialogs : Form
                 Row(box,46);
             }
             Label("New titles favor your audio language, then English. Subtitle searches always include English.",58);
-            var plex = new Button {Text="Open Plex playback settings ↗"};
-            plex.Click+=(_,_)=>Process.Start(new ProcessStartInfo("https://app.plex.tv/desktop/#!/settings/account"){UseShellExecute=true});
-            Row(plex,44,18);
+            Label("For playback defaults, open Settings → Account in the built-in Plex window.",62);
         }
         var cancel = new Button {Text="Cancel",DialogResult=onCancel==null ? DialogResult.Cancel:DialogResult.None};
         cancel.SetBounds(112,top,128,46);

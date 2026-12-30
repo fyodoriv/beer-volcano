@@ -99,6 +99,7 @@ internal sealed class Desktop : Form
     Preferences? synced;
     bool closing, quitting, tools, dialog, loaded;
     readonly HashSet<string> received = [];
+    readonly List<JsonObject> testAdds = [];
     static string Json(object value) => JsonSerializer.Serialize(value);
     static void Open(string path) => Process.Start(new ProcessStartInfo(path){UseShellExecute=true});
 
@@ -382,7 +383,11 @@ internal sealed class Desktop : Form
             var data=JsonNode.Parse(e.WebMessageAsJson);
             if(test)
             {
-                if(view==side && data is JsonObject obj && (string?)obj["action"] is {} verb) received.Add(verb);
+                if(view==side && data is JsonObject obj && (string?)obj["action"] is {} verb)
+                {
+                    received.Add(verb);
+                    if(verb=="add") testAdds.Add(obj);
+                }
                 return;
             }
             // Return to the WebView2 message pump before opening a modal settings dialog.
@@ -839,7 +844,36 @@ internal sealed class Desktop : Form
         side.Visible=false;
         if(await Script(side,"!$('#remove').open && !removing")!="true") throw new InvalidDataException("Hidden delete dialog");
         side.Visible=true;
-        await Script(side,"followTitle(null);sessionState('off','')");
+        if(await Script(side,"""
+            (()=>{
+              keepFiles();
+              picker({title:'Five Seasons'});
+              response('local',{selfManaged:true,results:[]});
+              $('#focus button').click();
+              response('search',{selfManaged:true,results:[{title:'Five Seasons',kind:'show',year:1990,id:575,seasons:[1,2,3,4,5]}]});
+              const fifth=document.querySelectorAll('#results .request')[4];
+              if(!fifth?.getClientRects().length)return false;
+              fifth.click();
+              if(reviewing?.scope!=='season:5'||!reviewing.missingOnly||pending)return false;
+              dismiss();
+              $('#results .series').click();
+              $('#cancel').click();
+              approveReview();
+              if(pending||reviewing)return false;
+              $('#results .series').click();
+              approveReview();approveReview();
+              if(!pending)return false;
+              return true
+            })()
+            """)!="true")throw new InvalidDataException("Later season or show consent");
+        await Task.Delay(300);
+        if(testAdds.Count!=1 || (int?)testAdds[0]["id"]!=575 || (string?)testAdds[0]["kind"]!="show" ||
+           (string?)testAdds[0]["scope"]!="series" || (bool?)testAdds[0]["rightsConfirmed"]!=true ||
+           (bool?)testAdds[0]["missingOnly"]!=true || (bool?)testAdds[0]["extend"]!=false || testAdds[0].ContainsKey("episodeNumbers"))
+            throw new InvalidDataException("Whole-show submission");
+        Console.WriteLine("PASS Season 5 review after a local miss in two actions");
+        Console.WriteLine("PASS whole-show consent, no send on cancel and one confirmed series request");
+        await Script(side,"sessionState('off','');response('add',{});picker(null)");
         Console.WriteLine("PASS local TV title, season, playback, transfer controls and deletion review");
     }
 

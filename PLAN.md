@@ -42,6 +42,20 @@ Pivot — Hold release on one scope or consent error, one incorrect protection c
 
 Anchor — [Request and watch with little effort](VISION.md) and [the permission check](INSTALL.md#request-a-movie-or-season).
 
+### Offline proof for each story
+
+Compare the season picker at `ee47a00` with the current desktop checks. The [Mac picker tests](app/PlexWindow.swift) and [Windows title tests](windows/Program.cs) use fictional titles. Both record messages from the local panel. The [request tests](tests/requests.rs) check what reaches each service.
+
+| Story | Earlier behavior | Check on this revision |
+| --- | --- | --- |
+| Movie | Review a title | Cancel or click with a script. No request leaves the picker. Check duplicates with `movie_duplicate_and_profile`. |
+| Season or show | Season 5 needed Find, expand and review. No entire show action. | Find and review Season 5 directly. Cancel the entire show, then confirm it twice. Both hosts must receive exactly one confirmed series request. |
+| Episodes | Season only | Select 1 and 3. In `episode_requests_search_only_the_confirmed_scope`, expect IDs 21 and 23. The whole show adds only 11 from the other season. |
+| Manage | No library list or priority | Check episode status and remaining bytes. Change priority and test stale controls with `wrong_stale_or_unconfirmed_controls_write_nothing`. |
+| Settings | Separate dialogs | Open settings from Downloads. Check the settings window on Mac and `CheckSettingsSurfaces` on Windows. No start on save. |
+| Protection | VPN alone in Downloads | Check the VPN and seeding lines together. Changing the saved mode must invalidate the previous check. |
+| Playback | Optional external player | Check the built-in toolbar and full screen. Languages describes playback defaults in Plex without opening a browser. |
+
 ## Current status · December 30, 2026
 
 **Beer Volcano 0.9.0 is available as a [source beta](https://github.com/fyodoriv/beer-volcano/releases/latest).** Build the app on an Apple silicon Mac or Windows 11 x64. The code and documentation use the [Apache License 2.0](LICENSE).

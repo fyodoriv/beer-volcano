@@ -47,6 +47,7 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
     let worker=DispatchQueue(label:"dev.fyodoriv.beervolcano.requests")
     let testing=CommandLine.arguments.contains("--check-requests")
     var testMessages=[String]()
+    var testSeries=[Payload]()
     var inFlight=false
     var control:((String)->Void)?
     var languageDetail=""
@@ -454,7 +455,11 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
                 return
             }
         }
-        if testing {testMessages.append(action);return}
+        if testing {
+            testMessages.append(action)
+            if action=="add",body["scope"] as? String=="series" {testSeries.append(body)}
+            return
+        }
         if action=="reload" {reloadPage();return}
         if action=="watch" {
             guard currentState=="on",currentWork.isEmpty,window.isVisible,panelWidth.constant>0,
@@ -788,6 +793,24 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
           if($('#focus .episodeStatus'))return 'episode preview over submission';
           pin(selection,pack,[{...pack,episodeNumber:1}]);
           if(!$('#focus .row').textContent.includes('E1 · Downloading')||$('#focus .row').textContent.includes('E4'))return 'transfer scope';
+          summary='Downloading · 42%';expireRates();
+          if(titleSummary(page))return 'expired toolbar';
+          picker({title:'Five Seasons'});
+          response('local',{protected:true,results:[]});
+          $('#focus button').click();
+          response('search',{protected:true,results:[{title:'Five Seasons',kind:'show',year:1990,id:575,seasons:[1,2,3,4,5]}]});
+          const fifth=document.querySelectorAll('#results .request')[4];
+          if(!fifth?.getClientRects().length)return 'later season or show consent';
+          fifth.click();
+          if(reviewing?.scope!=='season:5'||!reviewing.missingOnly||pending)return 'later season or show consent';
+          dismiss();
+          $('#results .series').click();
+          $('#cancel').click();
+          approveReview();
+          if(pending||reviewing)return 'later season or show consent';
+          $('#results .series').click();
+          approveReview();approveReview();
+          if(!pending)return 'later season or show consent';
           sessionState('off','');
           if(titleSummary(page)||$('#episodes').open||libraryItems)return 'stale status';
           return !$('#actionError').textContent;
@@ -795,7 +818,13 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
         """
         side.evaluateJavaScript(script){value,err in
             DispatchQueue.main.asyncAfter(deadline:.now()+0.3){
-                guard value as? Bool==true,self.testMessages==["languages","setup","start","start","stop","search","add","queue","search","search","add","queue","local","queue","local","search","add","local","search","add","local","transfer","local","queue","local","search","search","settings","library","queue","episodes","queue","transfer","queue","local","queue","episodes"] else {print("FAIL request panel",value ?? "nil",self.testMessages,err?.localizedDescription ?? "");exit(4)}
+                guard value as? Bool==true,self.testMessages==["languages","setup","start","start","stop","search","add","queue","search","search","add","queue","local","queue","local","search","add","local","search","add","local","transfer","local","queue","local","search","search","settings","library","queue","episodes","queue","transfer","queue","local","queue","episodes","local","search","add"] else {print("FAIL request panel",value ?? "nil",self.testMessages,err?.localizedDescription ?? "");exit(4)}
+                guard self.testSeries.count==1,let request=self.testSeries.first,
+                      request["id"] as? Int==575,request["kind"] as? String=="show",
+                      request["missingOnly"] as? Bool==true,request["episodeNumbers"]==nil,
+                      request["extend"] as? Bool==false else {print("FAIL whole-show submission");exit(4)}
+                print("PASS Season 5 review after a local miss in two actions")
+                print("PASS whole-show consent, no send on cancel and one confirmed series request")
                 print("PASS Plex episode status, library selection, entire show, episodes 1 and 3, shared pack and priority")
                 print("PASS Season 2 review within two actions after a local miss")
                 print("PASS complete season, one tap to review missing episodes, refresh and manual search")

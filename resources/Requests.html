@@ -639,7 +639,7 @@ function seasonList(card,item,inventory,rows=[],selected,expanded=false){
  if(numbers.length>3){
   const label='Show '+(numbers.length-3)+' more season'+(numbers.length===4?'':'s');
   more.append(node('summary',label));
-  more.open=expanded;
+  more.open=expanded||!item.state;
   more.ontoggle=()=>more.firstChild.textContent=more.open?'Show fewer seasons':label
  }
  numbers.forEach((n,index)=>{
@@ -837,7 +837,7 @@ function showResults(results){
 // Expire the panel's measurements after two missed refreshes, including during reviews.
 let ratesTimer;
 function expireRates(){
- clearTimeout(ratesTimer);last=null;
+ clearTimeout(ratesTimer);last=null;summary='';
  transfers=transfers.map(row=>({...row,rates:null}));
  showRates($('#rates'),null);
  for(const row of document.querySelectorAll('#queue .rates,#focus .rates,#choices .rates'))row.remove();

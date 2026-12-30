@@ -186,7 +186,7 @@ Change either choice from the volcano icon under **Languages** or in **Downloads
 
 - **Audio** helps rank releases for new movies and new shows within the quality settings. Your choice ranks ahead of English. Other audio can still appear if the release lacks accurate language information or neither language is available. Existing shows keep their original profile.
 - **Subtitles** asks for English and your chosen language, including for titles using the managed profile. Add authorized providers in **Advanced tools → Subtitles**. Setup enables embedded subtitles. Availability varies. If the app cannot apply a change, check Bazarr and save again. Custom profiles need manual configuration.
-- **Playback** stays under your control in Plex. Choose tracks in the player for the current video. For account defaults, choose **Plex playback settings** on Mac or **Open Plex playback settings** on Windows. See [Audio & Subtitle Settings](https://support.plex.tv/articles/204985278-account-audio-subtitle-language-settings/). Saving in Beer Volcano leaves your Plex account unchanged.
+- **Playback** stays under your control in Plex. Choose tracks in the player for the current video. For account defaults, open **Settings → Account** in the built-in Plex window. See [Audio & Subtitle Settings](https://support.plex.tv/articles/204985278-account-audio-subtitle-language-settings/). Saving in Beer Volcano leaves your Plex account unchanged.
 
 ## Troubleshooting
 

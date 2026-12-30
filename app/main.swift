@@ -48,13 +48,7 @@ final class LanguagePicker:NSObject {
             add(box,182,top,218,44)
         }
         label("New titles favor your audio language, then English. Subtitle searches always include English.",24,176,388,42)
-        let link=NSButton(title:"Plex playback settings",target:self,action:#selector(openPlex))
-        link.image=NSImage(systemSymbolName:"arrow.up.right",accessibilityDescription:nil)
-        link.imagePosition = .imageTrailing
-        link.bezelStyle = .rounded
-        link.controlSize = .large
-        link.toolTip="Open Plex account settings in your browser"
-        add(link,20,221,225,44)
+        label("For playback defaults, open Settings → Account in the built-in Plex window.",24,221,388,44)
         message.font = .systemFont(ofSize:14)
         message.textColor = .secondaryLabelColor
         add(message,24,276,388,44)
@@ -78,7 +72,6 @@ final class LanguagePicker:NSObject {
         message.stringValue=detail
     }
     @objc func cancelChanges(){onClose?()}
-    @objc func openPlex(){NSWorkspace.shared.open(URL(string:"https://app.plex.tv/desktop/#!/settings/account")!)}
     @objc func commitChanges(){
         let prefs=Languages(audio:codes[audio.indexOfSelectedItem],subtitles:codes[subtitles.indexOfSelectedItem])
         do {try onSave?(prefs)}
