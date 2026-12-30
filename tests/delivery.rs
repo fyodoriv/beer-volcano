@@ -135,6 +135,184 @@ esac
     Ok(())
 }
 #[test]
+fn land_gate() -> Result<()> {
+    let script = include_str!("../scripts/land.sh");
+    let list = script.split_once("\nrequired='").unwrap().1;
+    let required: Vec<String> = serde_json::from_str(list.split_once('\'').unwrap().0)?;
+    let jobs: Vec<_> = CI
+        .split_once("\n  publish:\n")
+        .unwrap()
+        .0
+        .lines()
+        .filter_map(|l| l.strip_prefix("    name: "))
+        .collect();
+    assert_eq!(required, jobs);
+
+    let alias = ["bot", "users.noreply.github.com"].join("@");
+    let real = ["person", "example.com"].join("@");
+    for case in [
+        "dry run",
+        "lands",
+        "failed check",
+        "pending check",
+        "missing check",
+        "failed status",
+        "other app",
+        "skipped job",
+        "closed",
+        "draft",
+        "other base",
+        "moved branch",
+        "pushed after review",
+        "not fast-forward",
+        "merge commit",
+        "author email",
+        "committer email",
+        "empty committer",
+        "double at",
+    ] {
+        let dir = tempfile::tempdir()?;
+        let root = dir.path();
+        let work = root.join("work");
+        fs::create_dir_all(work.join("scripts"))?;
+        fs::write(work.join("scripts/land.sh"), script)?;
+        let isolated = |command: &mut Command| {
+            command
+                .current_dir(&work)
+                .env("HOME", root)
+                .env("GIT_CONFIG_GLOBAL", "/dev/null")
+                .env("GIT_CONFIG_NOSYSTEM", "1");
+        };
+        let git = |args: &[&str], author: &str, committer: &str| -> Result<String> {
+            let mut command = Command::new("git");
+            isolated(&mut command);
+            let output = command
+                .args(args)
+                .env("GIT_AUTHOR_NAME", "t")
+                .env("GIT_AUTHOR_EMAIL", author)
+                .env("GIT_COMMITTER_NAME", "t")
+                .env("GIT_COMMITTER_EMAIL", committer)
+                .output()?;
+            assert!(output.status.success(), "{case}: git {args:?}");
+            Ok(String::from_utf8(output.stdout)?.trim().to_string())
+        };
+        let run = |args: &[&str]| git(args, &alias, &alias);
+        let commit = ["commit", "--quiet", "--allow-empty", "-m", "c"];
+        run(&["init", "--quiet", "--bare", "../origin.git"])?;
+        run(&["init", "--quiet"])?;
+        run(&["symbolic-ref", "HEAD", "refs/heads/main"])?;
+        run(&["remote", "add", "origin", "../origin.git"])?;
+        run(&commit)?;
+        run(&["push", "--quiet", "origin", "main"])?;
+        run(&["checkout", "--quiet", "-b", "topic"])?;
+        let double = [real.as_str(), "users.noreply.github.com"].join("@");
+        match case {
+            "author email" => git(&commit, &real, &alias)?,
+            "committer email" => git(&commit, &alias, &real)?,
+            "empty committer" => git(&commit, &alias, "")?,
+            "double at" => git(&commit, &double, &alias)?,
+            _ => run(&commit)?,
+        };
+        if case == "merge commit" {
+            run(&["checkout", "--quiet", "-b", "side", "main"])?;
+            run(&["commit", "--quiet", "--allow-empty", "-m", "side"])?;
+            run(&["checkout", "--quiet", "topic"])?;
+            run(&["merge", "--quiet", "--no-ff", "-m", "m", "side"])?;
+        }
+        let mut head = run(&["rev-parse", "HEAD"])?;
+        let reviewed = head.clone();
+        run(&["push", "--quiet", "origin", "topic:refs/pull/7/head"])?;
+        // A new commit arrives after the review, and its checks pass too.
+        if case == "pushed after review" {
+            run(&commit)?;
+            head = run(&["rev-parse", "HEAD"])?;
+            run(&["push", "--quiet", "origin", "topic:refs/pull/7/head"])?;
+        }
+        if case == "not fast-forward" {
+            run(&["checkout", "--quiet", "main"])?;
+            run(&["commit", "--quiet", "--allow-empty", "-m", "newer"])?;
+            run(&["push", "--quiet", "origin", "main"])?;
+        }
+        // A local tag must stay local even when the person pushes tags by default.
+        run(&["config", "push.followTags", "true"])?;
+        run(&["tag", "-a", "-m", "local", "local-only", &head])?;
+        let before = run(&["ls-remote", "origin", "refs/heads/main"])?;
+
+        let mut checks: Vec<_> = required
+            .iter()
+            .map(|name| {
+                serde_json::json!({"name": name, "status": "completed",
+                    "conclusion": "success", "app": {"slug": "github-actions"}})
+            })
+            .collect();
+        match case {
+            "failed check" => checks[2]["conclusion"] = "failure".into(),
+            "pending check" => checks[2]["status"] = "in_progress".into(),
+            "missing check" => drop(checks.remove(2)),
+            "other app" => checks[2]["app"]["slug"] = "another-app".into(),
+            "skipped job" => checks[2]["conclusion"] = "skipped".into(),
+            _ => {}
+        }
+        let listed = if case == "moved branch" {
+            "0".repeat(40)
+        } else {
+            head.clone()
+        };
+        let state = if case == "closed" { "CLOSED" } else { "OPEN" };
+        let pr = serde_json::json!({"state": state, "isDraft": case == "draft",
+            "baseRefName": if case == "other base" { "dev" } else { "main" },
+            "headRefOid": listed});
+        let failed = case == "failed status";
+        let status = serde_json::json!({"total_count": u8::from(failed),
+            "state": if failed { "failure" } else { "pending" }});
+        let runs = serde_json::json!({ "check_runs": checks });
+        fs::write(root.join("pr.json"), pr.to_string())?;
+        fs::write(root.join("runs.json"), runs.to_string())?;
+        fs::write(root.join("status.json"), status.to_string())?;
+        fake_command(
+            root,
+            "gh",
+            r#"case "$*" in
+  "pr view 7 "*) cat "$FIXTURE/pr.json" ;;
+  *"/check-runs?"*) cat "$FIXTURE/runs.json" ;;
+  *"/status") cat "$FIXTURE/status.json" ;;
+  *) exit 2 ;;
+esac
+"#,
+        )?;
+        let mut command = Command::new("/bin/bash");
+        isolated(&mut command);
+        command.arg("scripts/land.sh");
+        if case == "dry run" {
+            command.arg("--dry-run");
+        }
+        let path = std::env::var("PATH")?;
+        let output = command
+            .arg("7")
+            .arg(if case == "pushed after review" {
+                &reviewed
+            } else {
+                &listed
+            })
+            .env_remove("BASH_ENV")
+            .env("PATH", format!("{}:{path}", root.display()))
+            .env("FIXTURE", root)
+            .output()?;
+        let error = String::from_utf8_lossy(&output.stderr);
+        let allowed = matches!(case, "dry run" | "lands");
+        assert_eq!(output.status.success(), allowed, "{case}: {error}");
+        assert!(allowed || error.contains("Refused: "), "{case}: {error}");
+        let after = run(&["ls-remote", "origin", "refs/heads/main"])?;
+        if case == "lands" {
+            assert!(after.starts_with(&head), "{case}");
+            assert_eq!(run(&["ls-remote", "--tags", "origin"])?, "", "{case}");
+        } else {
+            assert_eq!(after, before, "{case}");
+        }
+    }
+    Ok(())
+}
+#[test]
 fn verified_extraction() -> Result<()> {
     for fault in [
         "checksum",
