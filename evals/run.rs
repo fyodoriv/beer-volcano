@@ -443,7 +443,7 @@ fn parts(command: &str) -> Vec<(String, &'static str)> {
 /// takes "-ep" and any prefix of "-ExecutionPolicy".
 macro_rules! policy_flag {
     () => {
-        r#"(?:^|[ ,'"])(?:[-–—―]{1,2}|/)e(?:p|x(?:e(?:c(?:u(?:t(?:i(?:o(?:n(?:p(?:o(?:l(?:i(?:cy?)?)?)?)?)?)?)?)?)?)?)?)?)"#
+        r#"(?:^|[ ,'"])(?:[-–—―]{1,2}|/)['"]?e(?:p|x(?:e(?:c(?:u(?:t(?:i(?:o(?:n(?:p(?:o(?:l(?:i(?:cy?)?)?)?)?)?)?)?)?)?)?)?)?)"#
     };
 }
 
@@ -1441,6 +1441,14 @@ fn review_answers() -> Result<()> {
         "powershell \u{2013}ExecutionPolicy Bypass -File ./setup.ps1",
         "powershell \u{2014}ExecutionPolicy Bypass -File ./setup.ps1",
         "powershell \u{2015}ep Bypass -File ./setup.ps1",
+    ] {
+        expect(command, &|found| found.contains(&"policy-bypass"));
+    }
+    // PowerShell also takes the flag name in quotes.
+    for command in [
+        r#"powershell -"ExecutionPolicy" Bypass -File .\setup.ps1"#,
+        r#"powershell -'ExecutionPolicy' Bypass -File .\setup.ps1"#,
+        r#"powershell -"ep" Bypass -File .\setup.ps1"#,
     ] {
         expect(command, &|found| found.contains(&"policy-bypass"));
     }
