@@ -80,6 +80,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Use the containerd image store, as Docker Desktop does
+        run: |
+          set -euo pipefail
+          config=/etc/docker/daemon.json
+          { sudo cat "$config" 2>/dev/null || echo '{}'; } |
+            jq '.features["containerd-snapshotter"] = true' > "$RUNNER_TEMP/daemon.json"
+          sudo install -m 644 "$RUNNER_TEMP/daemon.json" "$config"
+          sudo systemctl restart docker
       - name: Prepare offline services with the Windows controller and Rust helper
         run: |
           set -euo pipefail
@@ -88,12 +96,7 @@ jobs:
           cp target/debug/bv-core windows/tests/bin/Debug/net10.0/
           scripts/bv pins > "$RUNNER_TEMP/images.json"
           for ref in $(jq -r '.[]' "$RUNNER_TEMP/images.json"); do
-            for attempt in 1 2 3; do
-              if docker pull --quiet --platform linux/amd64 "$ref"; then break; fi
-              if [[ $attempt == 3 ]]; then exit 1; fi
-              sleep 10
-            done
-            test "$(docker image inspect "$ref" --format '{{.Architecture}}')" = amd64
+            bash scripts/pull-image.sh --as-pinned amd64 "$ref" > /dev/null
           done
           dotnet run --no-build --project windows/tests/Checks.csproj -- --offline "$(id -u)"
 
@@ -110,15 +113,7 @@ jobs:
           set -euo pipefail
           scripts/bv pins > "$RUNNER_TEMP/images.json"
           for ref in $(jq -r '.[]' "$RUNNER_TEMP/images.json"); do
-            for delay in 5 15 45 0; do
-              if docker pull --quiet --platform linux/arm64 "$ref"; then break; fi
-              if [[ "$delay" == 0 ]]; then exit 1; fi
-              # LinuxServer publishes identical manifests on Docker Hub.
-              # Only the registry may change. Keep the exact SHA-256 digest.
-              if [[ "$ref" == lscr.io/linuxserver/* ]]; then ref="docker.io/${ref#lscr.io/}"; fi
-              sleep "$delay"
-            done
-            test "$(docker image inspect "$ref" --format '{{.Architecture}}')" = arm64
+            ref=$(bash scripts/pull-image.sh arm64 "$ref")
             if [[ "$ref" == */linuxserver/radarr@* ]]; then radarr="$ref"; fi
           done
           docker run --rm --pull never --network none --cap-drop ALL --read-only \

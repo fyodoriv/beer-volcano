@@ -64,40 +64,73 @@ fn pin_validation() -> Result<()> {
     }
     Ok(())
 }
+fn fake_command(dir: &std::path::Path, name: &str, body: &str) -> Result<()> {
+    fs::write(dir.join(name), format!("#!/bin/bash\n{body}"))?;
+    fs::set_permissions(dir.join(name), fs::Permissions::from_mode(0o700))?;
+    Ok(())
+}
 #[test]
 fn image_retry() -> Result<()> {
-    let code = CI
-        .split_once("\n  services:\n")
-        .unwrap()
-        .1
-        .split_once("for ref in ")
-        .unwrap()
-        .1
-        .split_once("; do\n")
-        .unwrap()
-        .1
-        .split_once("\n          done")
-        .unwrap()
-        .0;
-    let fixture = r#"set -euo pipefail
-ref=lscr.io/linuxserver/bazarr@sha256:fixture
-attempts=0
-sleep() { true; }
-docker() {
- if [[ $1 == pull ]]; then
-  attempts=$((attempts+1))
-  if [[ $limit == -1 && "$*" != *docker.io/linuxserver/bazarr@sha256:fixture ]]; then return 1; fi
-  if ((attempts <= limit)); then return 1; fi
- elif [[ $1 == image ]]; then echo arm64
- else return 1; fi
-}
-"#;
-    for n in [0, 2, 10, -1] {
-        let result = Command::new("bash")
-            .args(["-c", &format!("{fixture}{code}")])
-            .env("limit", n.to_string())
+    assert_eq!(CI.matches("scripts/pull-image.sh").count(), 2);
+    assert!(!CI.contains("docker pull"));
+    let digest = "@sha256:fixture";
+    let lscr = format!("lscr.io/linuxserver/bazarr{digest}");
+    let hub = format!("docker.io/linuxserver/bazarr{digest}");
+    let other = format!("qmcgaw/gluetun{digest}");
+    // case, image, failed pulls, architecture, pinned name found, success, pulls
+    for (case, image, busy, arch, found, ok, pulls) in [
+        ("first try", &lscr, 0, "arm64", "yes", true, 1),
+        ("busy then ok", &lscr, 2, "arm64", "yes", true, 3),
+        ("busy always", &lscr, 9, "arm64", "yes", false, 4),
+        ("wrong architecture", &lscr, 0, "amd64", "yes", false, 1),
+        ("no fallback", &other, 1, "arm64", "yes", true, 2),
+        ("pinned name lost", &lscr, 1, "arm64", "no", false, 2),
+    ] {
+        let dir = tempfile::tempdir()?;
+        let root = dir.path();
+        fake_command(
+            root,
+            "docker",
+            r#"echo "$*" >> "$LOG"
+case "$1 $2" in
+  "pull "*) (( $(grep -c '^pull ' "$LOG") > BUSY )) ;;
+  "image inspect") if [[ $4 == --format ]]; then echo "$ARCH"; else test "$FOUND" = yes; fi ;;
+  "tag "*) ;;
+  *) exit 2 ;;
+esac
+"#,
+        )?;
+        fake_command(root, "sleep", "echo \"sleep $1\" >> \"$LOG\"\n")?;
+        let output = Command::new("/bin/bash")
+            .args(["scripts/pull-image.sh", "--as-pinned", "arm64", image])
+            .env_remove("BASH_ENV")
+            .env("PATH", format!("{}:/usr/bin:/bin", root.display()))
+            .env("LOG", root.join("log"))
+            .env("BUSY", busy.to_string())
+            .env("ARCH", arch)
+            .env("FOUND", found)
             .output()?;
-        assert_eq!(result.status.success(), n != 10);
+        assert_eq!(output.status.success(), ok, "{case}");
+        let log = fs::read_to_string(root.join("log"))?;
+        let pulled: Vec<_> = log
+            .lines()
+            .filter(|l| l.starts_with("pull "))
+            .map(|l| l.rsplit(' ').next().unwrap())
+            .collect();
+        assert_eq!(pulled.len(), pulls, "{case}");
+        // Only the registry may change, and only for LinuxServer images.
+        assert_eq!(pulled[0], image.as_str(), "{case}");
+        let retry = if *image == lscr { &hub } else { image };
+        assert!(pulled[1..].iter().all(|p| p == retry), "{case}");
+        let waits: Vec<_> = log
+            .lines()
+            .filter_map(|l| l.strip_prefix("sleep "))
+            .collect();
+        assert_eq!(waits, ["5", "15", "45"][..pulls - 1], "{case}");
+        if ok {
+            let printed = String::from_utf8(output.stdout)?;
+            assert_eq!(Some(&printed.trim()), pulled.last(), "{case}");
+        }
     }
     Ok(())
 }
