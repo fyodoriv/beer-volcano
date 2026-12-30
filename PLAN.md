@@ -382,3 +382,15 @@ Result — Rendered and inspected the 20 cinema concepts and 10 Close-up variati
 **Pivot** — Keep all connection checks. Stop on a failed safety check, a lost setting or no performance gain. Ask people to choose when a title is uncertain.
 
 **Anchor** — At 4edc542 the [panel](resources/Requests.html) requires a second search. The [Mac](app/Session.swift) and [Windows](windows/Session.cs) sessions use fixed folders. Follow the [Apple Human Interface Guidelines](https://developer.apple.com/design/human-interface-guidelines/) and [Windows design guidance](https://learn.microsoft.com/windows/apps/design/).
+
+### Follow-up · Request feedback and recovery
+
+**Hypothesis** — Keeping the submitted title until its reply arrives prevents lost confirmations and errors when people switch titles. Clear stale dialogs when Downloads closes. Explain how to restore disconnected folders without changing them.
+
+**Measurement** — Run `heavy-run --browser bash scripts/check.sh` on Mac and `./windows/check.ps1` on Windows. Change titles before both success and failure replies, hide a pending confirmation and try to start with a missing folder.
+
+**Success** — Both replies name the submitted title. Zero old confirmations after closing the panel, lost files or starts with missing folders.
+
+**Pivot** — Hold delivery for any missing reply, stale confirmation or unsafe start. Keep the old folders required.
+
+**Anchor** — At daa3f00 the [panel](resources/Requests.html) returns early for a new title, and folder checks can suggest an unavailable action.
