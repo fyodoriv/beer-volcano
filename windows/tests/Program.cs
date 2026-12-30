@@ -242,7 +242,8 @@ try
     box.Start(); box.Stop();
     Directory.Move(other,other+" unplugged");
     commands.Clear();
-    Refuses(box.Start,"disconnected folder");
+    try { box.Start(); throw new Exception("Started with a disconnected folder"); }
+    catch (InvalidDataException error) { Check(error.Message.Contains("Reconnect"),"Missing drive needs recovery instructions"); }
     Check(!commands.Any(c=>c.Contains("up")) && !Directory.Exists(other),"no phantom folder");
     Directory.Move(other+" unplugged",other);
     File.WriteAllText(box.At("folders.json"),"{");

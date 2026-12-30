@@ -277,7 +277,9 @@ func checkFolders() throws {
     precondition(app.invoke("start")["state"]=="on" && app.invoke("stop")["state"]=="off")
     try files.moveItem(at:other,to:home.appendingPathComponent("unplugged"))
     engine.calls=[]
-    precondition(app.invoke("start")["state"]=="error" && engine.count("up")==0 && !files.fileExists(atPath:other.path))
+    let disconnected=app.invoke("start")
+    precondition(disconnected["state"]=="error" && engine.count("up")==0 && !files.fileExists(atPath:other.path))
+    guard disconnected["message"]?.contains("Reconnect")==true else {throw Failure("Missing drive needs recovery instructions.")}
     try files.moveItem(at:home.appendingPathComponent("unplugged"),to:other)
     try app.write(Data("{".utf8),"folders.json")
     precondition(app.invoke("start")["state"]=="error" && engine.count("up")==0)

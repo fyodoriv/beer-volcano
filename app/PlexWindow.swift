@@ -610,14 +610,23 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
           followTitle({title:'Next title'});
           response('add',{protected:true,error:'Check the previous request.'});
           response('local',{protected:true,results:[]});
-          if(!$('#actionError').textContent.includes('previous request'))return 'missing error after navigating';
+          if(!$('#actionError').textContent.includes('previous request')||!$('#actionError').textContent.includes('Earlier title'))return 'missing error after navigating';
           $('#actionError button').click();
+          if($('#actionError').textContent)return 'dismiss error';
+          find('Original movie');
+          response('search',{protected:true,results:[{title:'Original movie',year:2024,id:54,kind:'movie'}]});
+          $('#results button').click();approveReview();
+          followTitle({title:'Other movie'});
+          response('add',{protected:true,notice:'Request accepted.'});
+          response('local',{protected:true,results:[]});
+          if(!$('#actionError').textContent.includes('Original movie')||!$('#actionError').textContent.includes('accepted'))return 'missing confirmation after navigating';
+          sessionState('off','');
           return !$('#actionError').textContent;
         })()
         """
         side.evaluateJavaScript(script){value,err in
             DispatchQueue.main.asyncAfter(deadline:.now()+0.3){
-                guard value as? Bool==true,self.testMessages==["languages","setup","start","start","stop","search","add","queue","search","search","add","queue","local","queue","local","search","add","local"] else {print("FAIL request panel",value ?? "nil",self.testMessages,err?.localizedDescription ?? "");exit(4)}
+                guard value as? Bool==true,self.testMessages==["languages","setup","start","start","stop","search","add","queue","search","search","add","queue","local","queue","local","search","add","local","search","add","local"] else {print("FAIL request panel",value ?? "nil",self.testMessages,err?.localizedDescription ?? "");exit(4)}
                 print("PASS title tracking, season status, playback, pause, resume, deletion review and stale replies")
                 print("PASS delayed expired sample stays unavailable")
                 print("PASS fresh identical sample restores rates and ETA")

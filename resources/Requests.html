@@ -162,6 +162,8 @@ $("#languages").onclick=()=>send({action:"languages"});
 let pending=false, fetching=false, nextSearch, last, tracked=null, currentState='off', currentWork='';
 // A pending choice belongs only to this open review dialog.
 let reviewing=null;
+// One submitted change at a time in this Downloads panel. Forget it on reply or session end.
+let submitted=null;
 function dismiss(){
  reviewing=null;
  if($('#review').open)$('#review').close()
@@ -182,7 +184,7 @@ $('#approve').onclick=event=>{if(event.isTrusted)approveReview()};
 function approveReview(){
  if(!reviewing||!$('#review').open||pending||fetching||currentState!=='on'||currentWork)return;
  $('#actionError').replaceChildren();
- tracked=reviewing;dismiss();
+ submitted=tracked=reviewing;dismiss();
  busy(true);$('#alerts').textContent='';
  pin(tracked,{status:'Adding…'});
  send({...tracked,action:'add',rightsConfirmed:true})
@@ -255,6 +257,7 @@ function changeTransfer(item,operation){
  if(!item.transfer||reviewing||pending||fetching||verificationFailed||currentState!=='on'||currentWork)return;
  busy(true);
  $('#actionError').replaceChildren();
+ submitted=item;
  const label=({pause:'Pausing…',resume:'Resuming…',delete:'Deleting download…'})[operation];
  $('#alerts').textContent=label;
  for(const group of document.querySelectorAll('.actions'))if(group.dataset.transfer===item.transfer){
@@ -345,6 +348,9 @@ function syncControls(){
 }
 function sessionState(state,working,connection='nordvpn'){
  const changed=selfManaged!==(connection==='self-managed');
+ if(changed||state!=='on'){
+  submitted=null;$('#actionError').replaceChildren()
+ }
  if(changed){dismiss();keepFiles();visibleTitle=null;queuedTitle=null;following=false;tracked=null;$('#focus').replaceChildren()}
  selfManaged=connection==='self-managed';
  $('#networkWarning').hidden=!selfManaged;
@@ -484,11 +490,14 @@ function renderQueue(data){
 }
 function response(action,data){
  // A submitted change belongs to its original title, even after navigation.
- if(data.error&&(action==='transfer'||action==='add')){
-  const box=$('#actionError');
-  const what=action==='add'?'Request':'Transfer';
-  box.replaceChildren(node('p',what+' · '+data.error),command('Dismiss','dismiss',()=>box.replaceChildren()));
-  box.scrollIntoView({block:'nearest'})
+ if(action==='transfer'||action==='add'){
+  const sent=submitted;submitted=null;
+  const message=data.error||(action==='add'&&sent!==tracked&&data.notice);
+  if(sent&&message){
+   const box=$('#actionError');
+   box.replaceChildren(node('p',sent.title+' · '+message),command('Dismiss','dismiss',()=>box.replaceChildren()));
+   box.scrollIntoView({block:'nearest'})
+  }
  }
  if(action==='queue'){fetching=false;$('#refresh').disabled=false;$('#refresh').textContent='Refresh'}
  else busy(false);
@@ -514,7 +523,8 @@ function response(action,data){
  if(data.error){
   if(action==='transfer'){
    last=null;$('#alerts').textContent='';
-   for(const group of document.querySelectorAll('.actions'))group.remove();
+   for(const group of document.querySelectorAll('.actions[aria-busy]'))group.remove();
+   if(!verificationFailed)activity();
    return
   }
   if(action==='queue'){clearTimeout(ratesTimer);if(tracked)pin(tracked,{status:'Status unavailable'});last=null;$('#queue').replaceChildren(node('p',data.error));$('#rates').replaceChildren();$('#count').textContent=''}

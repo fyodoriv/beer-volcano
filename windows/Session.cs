@@ -276,8 +276,9 @@ internal sealed class Session
     {
         if (!CustomFolders) return;
         var chosen = Saved();
+        Require(IsFolder(chosen.Downloads) && IsFolder(chosen.Library) && Inside(chosen).All(IsFolder),
+            "Reconnect your drive or restore the media folders at their original paths.");
         ValidateFolders(chosen);
-        Require(Inside(chosen).All(IsFolder), "Reconnect your media folders or choose them again.");
     }
     void WriteSpecs(string mode)
     {

@@ -175,11 +175,12 @@ struct Session {
     private func checkFolders()throws {
         guard customFolders else {return}
         let chosen=try folders()
-        try validate(downloads:chosen.downloads,library:chosen.library)
-        for url in [chosen.downloads.appendingPathComponent("complete"),chosen.downloads.appendingPathComponent("incomplete"),
+        for url in [chosen.downloads,chosen.library,
+                    chosen.downloads.appendingPathComponent("complete"),chosen.downloads.appendingPathComponent("incomplete"),
                     chosen.library.appendingPathComponent("Movies"),chosen.library.appendingPathComponent("TV Shows")] {
-            guard isFolder(url) else {throw Failure("Reconnect your media folders or choose them again.")}
+            guard isFolder(url) else {throw Failure("Reconnect your drive or restore the media folders at their original paths.")}
         }
+        try validate(downloads:chosen.downloads,library:chosen.library)
     }
     // Per-user opt-in. Write only while stopped, under the session lock.
     private let transferFile="config/transmission/settings.json"

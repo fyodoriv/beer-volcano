@@ -137,6 +137,9 @@ internal sealed class Desktop : Form
                 await Local(menu,"panel",env);
                 await Local(side,"Requests",env);
                 loaded=true;
+                side.VisibleChanged+=(_,_)=>{
+                    if(!quitting && !side.Visible) _=Script(side,"dismiss();keepFiles()");
+                };
                 if(test) { await CheckUI(); return; }
                 ShowTrayIcon();
                 SystemEvents.UserPreferenceChanged+=ThemeChanged;
@@ -248,9 +251,17 @@ internal sealed class Desktop : Form
         plex.CoreWebView2.Settings.IsWebMessageEnabled=false;
         if(!test)
         {
-            plex.CoreWebView2.NavigationStarting+=(_,_)=>_=Script(side,"plexState('Opening Plex…')");
-            plex.CoreWebView2.NavigationCompleted+=(sender,e)=>_=Script(side,e.IsSuccess
-                ? "plexState('')" : "plexState('Start Plex Media Server and retry.',true)");
+            // The latest navigation owns the loading message in this window.
+            ulong navigation=0;
+            plex.CoreWebView2.NavigationStarting+=(sender,e)=>{
+                navigation=e.NavigationId;
+                _=Script(side,"plexState('Opening Plex…')");
+            };
+            plex.CoreWebView2.NavigationCompleted+=(sender,e)=>{
+                if(e.NavigationId!=navigation)return;
+                _=Script(side,e.IsSuccess || e.WebErrorStatus==CoreWebView2WebErrorStatus.OperationCanceled
+                    ? "plexState('')" : "plexState('Start Plex Media Server and retry.',true)");
+            };
         }
         plex.CoreWebView2.Settings.AreHostObjectsAllowed=false;
         plex.CoreWebView2.ContainsFullScreenElementChanged+=(_,_)=>{
@@ -709,6 +720,10 @@ internal sealed class Desktop : Form
             """)!="true")throw new InvalidDataException("Title controls");
         using var stream=File.Create(Path.Combine(dir,"title.png"));
         await side.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,stream);
+        await Script(side,"$('#focus .remove').click()");
+        side.Visible=false;
+        if(await Script(side,"!$('#remove').open && !removing")!="true") throw new InvalidDataException("Hidden delete dialog");
+        side.Visible=true;
         await Script(side,"followTitle(null);sessionState('off','')");
         Console.WriteLine("PASS local TV title, season, playback, transfer controls and deletion review");
     }

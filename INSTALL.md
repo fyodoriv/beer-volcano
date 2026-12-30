@@ -116,6 +116,8 @@ Stop the media apps first. Then open **Download and library folders** and choose
 
 Beer Volcano leaves existing files in place. Keep both current folders connected. Finish or remove pending downloads before changing the download folder. To change a library that already contains media, first copy **Movies** and **TV Shows** into the new folder. Keep the originals until you have checked both copies. Update the folder paths in Plex and scan your libraries.
 
+**If a drive is missing**, leave the media apps stopped. Reconnect the drive or restore both folders from a backup to their original locations. On Mac, check the volume name. On Windows, check the drive letter. Verify that **complete** and **incomplete** are in Downloads and that **Movies** and **TV Shows** are in your library. Then try again. Beer Volcano blocks a switch while it cannot check the old folders. An empty replacement could cause a second download.
+
 ### Start and check the connection
 
 Choose **Start media apps**. The first run can take several minutes while Docker fetches software. Wait for **Running**. With the built-in VPN, check for **Download apps · Protected**. For your own network, **Not checked** means Beer Volcano cannot confirm VPN protection.
