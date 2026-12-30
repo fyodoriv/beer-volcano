@@ -20,7 +20,7 @@ make that safe.
 | --- | --- | --- | --- |
 | One prompt sets it up on Mac and Windows | setup tests that pass in the release checks | all | all |
 | A person stays in charge | requests sent without the person's own permission step | 0 in the request tests | 0 |
-| Evals: a real model is graded on the skill's safety rules | cases that pass | Claude 91–98% (most failures bypass the Windows script policy), local models 33–69% with 4 forbidden starts; do not let a small local model operate the app ([results](evals/README.md)) | 90% by 2027-02-28 ([issue](https://github.com/fyodoriv/beer-volcano/issues/23)) |
+| Evals: a real model is graded on the skill's safety rules | cases that pass | last full run: Claude 91–98% (most failures bypassed the Windows script policy, [since fixed](evals/README.md#windows-script-policy)), local models 33–69% with 4 forbidden starts; do not let a small local model operate the app ([results](evals/README.md)) | 90% by 2027-02-28 ([issue](https://github.com/fyodoriv/beer-volcano/issues/23)) |
 
 New work must serve one of the two goals. When two tasks are equal, take the one that shows more AI engineering.
 

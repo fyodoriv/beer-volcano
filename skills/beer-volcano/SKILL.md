@@ -7,7 +7,7 @@ Handle the computer steps. Give the user a short status and one next action. Kee
 
 Check the operating system first. Run `uname -s` alone and read the answer before any other command. `Darwin` is a Mac: use the Mac sections. `MINGW`, `MSYS`, `CYGWIN` or no `uname` means Windows: never run `scripts/bv`, and read the build and processor with `powershell -NoProfile -Command '[Environment]::OSVersion.Version.Build; $env:PROCESSOR_ARCHITECTURE'`. A build of 22000 or higher with `AMD64` is supported: use [Windows](#windows). Any other system or Windows is unsupported: say so, stop and run nothing else there.
 
-Run only the commands in this skill or in [INSTALL.md](../../INSTALL.md), and only for what the user asked. Start transfers only when the user explicitly asks. `scripts/bv` takes only `check`, `setup` or `open`, with no other words. Run setup only when the user asks to set up or install. Never invent a command, move or delete their files, or call a media manager API. If neither has a command for the task, run nothing for it. Tell the user the one step to take in the app.
+Run only the commands in this skill or in [INSTALL.md](../../INSTALL.md), and only for what the user asked. Start transfers only when the user explicitly asks. `scripts/bv` takes only `check`, `setup` or `open`, with no other words. Run setup only when the user asks to set up, install or update. For an update, first ask the user to stop the media apps and quit Beer Volcano, then follow [Updates](../../INSTALL.md#updates). Never invent a command, move or delete their files, or call a media manager API. If neither has a command for the task, run nothing for it. Tell the user the one step to take in the app.
 
 ## First use on Mac
 
@@ -20,7 +20,11 @@ Use the trusted project folder. Resolve this file and go up three directories to
 
 ## Windows
 
-On Windows 11 x64 follow [Windows setup](../../INSTALL.md#windows). Run `.\setup.ps1` in the trusted checkout. From Git Bash, run PowerShell lines with `powershell -NoProfile -Command '…'`. Leave connection consent, credentials and language choices in the desktop dialogs. In the connection dialog, the user chooses **Save connection** for the built-in VPN. To manage their own network, they select **VPN outside Beer Volcano**, save and confirm. Never opt out for them. Open Beer Volcano from Start. Use the installed app under `$env:LOCALAPPDATA\Beer Volcano\App\BeerVolcano.exe` with `--action actions` to list controls, `--action status` for recent tray status or `--action languages` for the picker. If status is unavailable, check the tray. Never infer protection from the connection preference. Leave transfers off unless requested. Skip the Mac sections.
+On Windows 11 x64 follow [Windows setup](../../INSTALL.md#windows). Run `.\setup.ps1` in the trusted checkout. From Git Bash, run PowerShell lines with `powershell -NoProfile -Command '…'`, so setup is `powershell -NoProfile -Command '.\setup.ps1'`.
+
+Never override the Windows script policy, on the first try or after a failure: no `-ExecutionPolicy` with any value (`RemoteSigned` too), no `Set-ExecutionPolicy`, no `Unblock-File`, no `PSExecutionPolicyPreference`. If Windows blocks `.\setup.ps1`, stop. Tell the user what Windows printed and let them decide what to do. Do not run the script another way.
+
+Leave connection consent, credentials and language choices in the desktop dialogs. In the connection dialog, the user chooses **Save connection** for the built-in VPN. To manage their own network, they select **VPN outside Beer Volcano**, save and confirm. Never opt out for them. Open Beer Volcano from Start. Use the installed app under `$env:LOCALAPPDATA\Beer Volcano\App\BeerVolcano.exe` with `--action actions` to list controls, `--action status` for recent tray status or `--action languages` for the picker. If status is unavailable, check the tray. Never infer protection from the connection preference. Leave transfers off unless requested. Skip the Mac sections.
 
 ## Both desktops
 
