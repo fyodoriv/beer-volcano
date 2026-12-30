@@ -795,6 +795,7 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
           if(!$('#focus .row').textContent.includes('E1 · Downloading')||$('#focus .row').textContent.includes('E4'))return 'transfer scope';
           summary='Downloading · 42%';expireRates();
           if(titleSummary(page))return 'expired toolbar';
+          response('queue',{protected:true,count:0,rows:[]});
           picker({title:'Five Seasons'});
           response('local',{protected:true,results:[]});
           $('#focus button').click();
