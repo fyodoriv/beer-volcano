@@ -56,9 +56,9 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
         currentConnection=connection
         currentState=state; currentWork=working
         guard loaded && !testing else {return}
-        let prefs=Session().languages
-        let args=["state":state,"working":working,"connection":connection,"audio":prefs.audioName,"subs":prefs.subtitleName,"detail":languageDetail]
-        side.callAsyncJavaScript("sessionState(state,working,connection);showLanguages(audio,subs,detail)",arguments:args,in:nil,in:.page,completionHandler:nil)
+        let session=Session(), prefs=session.languages
+        let args:[String:Any]=["seeding":session.seeding,"state":state,"working":working,"connection":connection,"audio":prefs.audioName,"subs":prefs.subtitleName,"detail":languageDetail]
+        side.callAsyncJavaScript("sessionState(state,working,connection);window.showSeeding?.(seeding);showLanguages(audio,subs,detail)",arguments:args,in:nil,in:.page,completionHandler:nil)
         if changed && working.isEmpty && panelWidth.constant>0 {refresh()}
     }
 
@@ -70,7 +70,6 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
     }
     func show() {
         if window==nil {makeWindow()}
-        updateBrowserItem()
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps:true)
         if browser.url==nil {browser.load(URLRequest(url:URL(string:"http://127.0.0.1:32400/web/")!))}
@@ -83,10 +82,9 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
         ("forward","Forward","chevron.right",#selector(forwardPage)),
         ("reload","Reload","arrow.clockwise",#selector(reloadPage)),
         ("fullscreen","Full Screen","arrow.up.left.and.arrow.down.right",#selector(toggleFullScreen)),
-        ("external","Open in Browser","globe",#selector(openRegularPlex))
     ]
     func toolbarDefaultItemIdentifiers(_ toolbar:NSToolbar)->[NSToolbarItem.Identifier] {
-        [ItemID("back"),ItemID("forward"),ItemID("reload"),.flexibleSpace,ItemID("fullscreen"),ItemID("external"),.space,ItemID("downloads")]
+        [ItemID("back"),ItemID("forward"),ItemID("reload"),.flexibleSpace,ItemID("fullscreen"),.space,ItemID("downloads")]
     }
     func toolbarAllowedItemIdentifiers(_ toolbar:NSToolbar)->[NSToolbarItem.Identifier] {
         toolbarDefaultItemIdentifiers(toolbar)
@@ -119,7 +117,6 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
             item.isBordered=true
             item.isNavigational=["back","forward","reload"].contains(id.rawValue)
             if id.rawValue=="fullscreen" {item.toolTip="Enter or leave full screen (⌃⌘F)"}
-            if id.rawValue=="external" {showDefaultBrowser(item)}
         }
         return item
     }
@@ -179,7 +176,7 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
             guard downloads.accessibilityValue() as? String == "Hidden" && panelWidth.constant == 0 else {exit(4)}
             toggleSide()
             checkFullScreen()
-            checkBrowserItem(toolbar)
+            guard !toolbar.items.contains(where:{$0.itemIdentifier.rawValue=="external"}) else {exit(4)}
             container.layoutSubtreeIfNeeded()
             browser.navigationDelegate=self
             browser.loadHTMLString("<html><body><main><div class=\"PrePlayPrimaryTitle-primaryTitle-sample\">Demo</div><span class=\"PrePlaySecondaryTitle-secondaryTitle-sample\">1990</span></main></body></html>",baseURL:URL(string:"http://127.0.0.1:32400/web/"))
@@ -211,38 +208,11 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
         setPanel(true)
         print("PASS Plex player and native full screen, sidebar hidden and restored")
     }
-    private func checkBrowserItem(_ toolbar:NSToolbar) {
-        guard let item=toolbar.items.first(where:{$0.itemIdentifier.rawValue=="external"}),
-              let app=NSWorkspace.shared.urlForApplication(toOpen:URL(string:"http://127.0.0.1:32400/web/")!),
-              item.label=="Open in "+app.deletingPathExtension().lastPathComponent,
-              item.image?.isTemplate==false else {print("FAIL default browser item");exit(4)}
-        let fallback=Self.browserItem(nil)
-        guard fallback.label=="Open in Browser",fallback.image != nil else {print("FAIL browser fallback");exit(4)}
-        print("PASS default browser icon and fallback")
-    }
     func loadSidebar() {
         let url=Bundle.main.url(forResource:"Requests",withExtension:"html")!
         side.loadFileURL(url,allowingReadAccessTo:url)
     }
     private static let regularPlex=URL(string:"http://127.0.0.1:32400/web/")!
-    static func browserItem(_ app:URL?)->(label:String,image:NSImage?) {
-        guard let app=app else {
-            return ("Open in Browser",NSImage(systemSymbolName:"globe",accessibilityDescription:"Open in Browser")?
-                .withSymbolConfiguration(.init(paletteColors:[.labelColor])))
-        }
-        let label="Open in "+app.deletingPathExtension().lastPathComponent
-        let icon=NSWorkspace.shared.icon(forFile:app.path)
-        icon.size=NSSize(width:18,height:18)
-        icon.accessibilityDescription=label
-        return (label,icon)
-    }
-    private func showDefaultBrowser(_ item:NSToolbarItem) {
-        let browser=Self.browserItem(NSWorkspace.shared.urlForApplication(toOpen:Self.regularPlex))
-        item.label=browser.label;item.toolTip=browser.label;item.image=browser.image
-    }
-    private func updateBrowserItem() {
-        if let item=window.toolbar?.items.first(where:{$0.itemIdentifier.rawValue=="external"}) {showDefaultBrowser(item)}
-    }
     private lazy var titleReader = Bundle.main.url(forResource:"PlexTitle",withExtension:"js")
         .flatMap {try? String(contentsOf:$0,encoding:.utf8)}
     private var following:Timer?
@@ -320,35 +290,10 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
     }
     private func watch(_ title:String) {
         guard let url=Self.searchURL(title) else{return}
-        if Session().playback == .browser {
-            openBrowser(url)
-        } else {
-            message("")
-            browser.load(URLRequest(url:url))
-            window.makeFirstResponder(browser)
-        }
+        message("")
+        browser.load(URLRequest(url:url))
+        window.makeFirstResponder(browser)
     }
-    // Rebuild a plain local link. Never pass authentication or extra parameters
-    // from a web view to the default browser.
-    static func browserTarget(_ page:URL?)->URL {
-        guard isPlex(page),let route=page?.fragment?.split(separator:"&").first else {return regularPlex}
-        let part=String(route)
-        guard part.range(of:"^!?/server/[A-Za-z0-9_-]+/details[?]key=%2Flibrary%2Fmetadata%2F[0-9]+$",options:[.regularExpression,.caseInsensitive]) != nil,
-              let url=URL(string:regularPlex.absoluteString+"index.html#"+part) else{return regularPlex}
-        return url
-    }
-    private func openBrowser(_ url:URL){
-        if NSWorkspace.shared.open(url) {message("")}
-        else {
-            let alert=NSAlert()
-            alert.messageText="Couldn’t open the browser"
-            alert.informativeText="Check your default browser in System Settings and try again."
-            alert.runModal()
-        }
-    }
-    @objc func openRegularPlex(){openBrowser(Self.browserTarget(browser.url))}
-    // The default browser may change while the window is open.
-    func windowDidBecomeKey(_ note:Notification){updateBrowserItem()}
     @objc func toggleFullScreen(){window.toggleFullScreen(nil)}
     func windowWillEnterFullScreen(_ note:Notification){setPanel(false,remember:false)}
     func windowWillExitFullScreen(_ note:Notification){setPanel(preferredPanelOpen)}
@@ -423,9 +368,7 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
                 else {print("FAIL Downloads shortcut with WebKit focused");exit(4)}
             print("PASS Downloads shortcut with WebKit focused")
             guard let reader=titleReader,
-                  Self.searchURL("A & B#")?.absoluteString.hasSuffix("query=A%20%26%20B%23")==true,
-                  Self.browserTarget(URL(string:"http://example.invalid/web/#/server/test/details?key=%2Flibrary%2Fmetadata%2F1"))==Self.regularPlex,
-                  Self.browserTarget(URL(string:"http://127.0.0.1:32400/web/index.html#!/server/test/details?key=%2Flibrary%2Fmetadata%2F1&context=sample")).absoluteString.hasSuffix("metadata%2F1")
+                  Self.searchURL("A & B#")?.absoluteString.hasSuffix("query=A%20%26%20B%23")==true
                 else {print("FAIL Plex link routing");exit(4)}
             browser.evaluateJavaScript(reader,in:nil,in:.defaultClient){result in
                 guard case .success(let title as Payload)=result,title["title"] as? String=="Demo",title["year"] as? Int==1990 else {
@@ -475,7 +418,7 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
         guard m.webView===side,m.name=="requests",
               let page=Bundle.main.url(forResource:"Requests",withExtension:"html"),
               m.frameInfo.request.url?.standardizedFileURL==page.standardizedFileURL,
-              let action=body["action"] as? String,["search","local","add","transfer","queue","close","downloads","setup","start","stop","languages","watch","reload"].contains(action) else{return}
+              let action=body["action"] as? String,["search","local","library","episodes","add","transfer","queue","close","downloads","setup","start","stop","languages","settings","watch","reload"].contains(action) else{return}
         if action=="add" || action=="transfer" {
             guard body[action=="add" ? "rightsConfirmed":"confirmed"] as? Bool==true,body["automatic"]==nil else{return}
             if !testing && (currentState != "on" || !window.isVisible || panelWidth.constant==0) {
@@ -492,7 +435,7 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
         }
         if action=="downloads" {setPanel(true);return}
         if action=="close" {setPanel(false);return}
-        if action=="languages" {control?(action);return}
+        if action=="languages" || action=="settings" {control?(action);return}
         if action=="setup" {
             if currentState=="blocked" && currentWork.isEmpty {control?(action)}
             return
@@ -754,12 +697,15 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
           response('search',{protected:true,results:[{title:'Demo',kind:'movie',year:1990,id:123}]});
           if($('#results').textContent||pending)return 'stale picker search';
           sessionState('off','');
+          for (const action of ['settings','library','episodes']) {
+            window.webkit.messageHandlers.requests.postMessage({action});
+          }
           return !$('#actionError').textContent;
         })()
         """
         side.evaluateJavaScript(script){value,err in
             DispatchQueue.main.asyncAfter(deadline:.now()+0.3){
-                guard value as? Bool==true,self.testMessages==["languages","setup","start","start","stop","search","add","queue","search","search","add","queue","local","queue","local","search","add","local","search","add","local","transfer","local","queue","local","search","search"] else {print("FAIL request panel",value ?? "nil",self.testMessages,err?.localizedDescription ?? "");exit(4)}
+                guard value as? Bool==true,self.testMessages==["languages","setup","start","start","stop","search","add","queue","search","search","add","queue","local","queue","local","search","add","local","search","add","local","transfer","local","queue","local","search","search","settings","library","episodes"] else {print("FAIL request panel",value ?? "nil",self.testMessages,err?.localizedDescription ?? "");exit(4)}
                 print("PASS Season 2 review within two actions after a local miss")
                 print("PASS complete season, one tap to review missing episodes, refresh and manual search")
                 print("PASS title tracking, season status, playback, pause, resume, deletion review and stale replies")

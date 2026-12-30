@@ -27,7 +27,7 @@ internal sealed class Dialogs : Form
     internal bool CredentialsEnabled => user.Enabled && password.Enabled;
     internal void UseOutside() => own.Checked=true;
 
-    internal Dialogs(bool connection, string mode, Preferences choices)
+    internal Dialogs(bool connection, string mode, Preferences choices, Action<Preferences>? onSave=null, Action? onCancel=null)
     {
         this.connection = connection;
         Text = "Beer Volcano";
@@ -95,13 +95,18 @@ internal sealed class Dialogs : Form
             plex.Click+=(_,_)=>Process.Start(new ProcessStartInfo("https://app.plex.tv/desktop/#!/settings/account"){UseShellExecute=true});
             Row(plex,44,18);
         }
-        var cancel = new Button {Text="Cancel",DialogResult=DialogResult.Cancel};
+        var cancel = new Button {Text="Cancel",DialogResult=onCancel==null ? DialogResult.Cancel:DialogResult.None};
         cancel.SetBounds(112,top,128,46);
         save.SetBounds(248,top,192,46);
         Controls.AddRange([cancel,save]);
         AcceptButton=save;
         CancelButton=cancel;
-        save.Click+=Save;
+        if(onSave==null) save.Click+=Save;
+        else
+        {
+            save.Click+=(_,_)=>onSave(Choice);
+            cancel.Click+=(_,_)=>onCancel?.Invoke();
+        }
         ClientSize = new Size(464,top+66);
     }
 
@@ -120,45 +125,6 @@ internal sealed class Dialogs : Form
     }
 }
 
-// Where "Open Plex" goes. Saved per Windows user.
-internal static class Playback
-{
-    internal const string App="app", Browser="browser";
-
-    internal static string Load(Session session)
-    {
-        try { return File.ReadAllText(session.At("playback"))==Browser ? Browser : App; }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return App; }
-    }
-
-    internal static void Save(Session session,string value)
-    {
-        if(value is not (App or Browser)) throw new ArgumentException("Playback");
-        Directory.CreateDirectory(session.At(""));
-        var temp=session.At(Guid.NewGuid().ToString("N"));
-        try { File.WriteAllText(temp,value); File.Move(temp,session.At("playback"),true); }
-        finally { File.Delete(temp); }
-    }
-
-    // Null means cancel.
-    internal static string? Ask(IWin32Window owner,string current)
-    {
-        var app=new TaskDialogCommandLinkButton("Open in Beer Volcano","The built-in Plex window.");
-        var browser=new TaskDialogCommandLinkButton("Open in browser","Your default browser.");
-        var page=new TaskDialogPage
-        {
-            Caption="Beer Volcano",
-            Heading="Where should Open Plex go?",
-            Text="Now: "+(current==Browser ? "your default browser." : "the Plex window in Beer Volcano.")+
-                " You can always open Plex in Beer Volcano.",
-            AllowCancel=true,
-            Buttons={app,browser,TaskDialogButton.Cancel}
-        };
-        var choice=TaskDialog.ShowDialog(owner,page);
-        return choice==app ? App : choice==browser ? Browser : null;
-    }
-}
-
 // Both media folders in one native window.
 internal sealed class FoldersDialog : Form
 {
@@ -168,7 +134,7 @@ internal sealed class FoldersDialog : Form
     readonly Label message=new();
     readonly Func<string,string,Task> apply;
     readonly List<Button> choosers=[];
-    bool saving;
+    bool saving, editable;
     // The native folder picker. Tests replace it.
     internal Func<string,string,string?> Pick=(title,start)=>
     {
@@ -178,10 +144,12 @@ internal sealed class FoldersDialog : Form
     internal string Message=>message.Text;
     internal string SaveText=>save.Text;
     internal bool CanSave=>save.Enabled;
+    internal bool IsSaving=>saving;
 
-    internal FoldersDialog(string downloadFolder,string libraryFolder,bool stopped,Func<string,string,Task> apply)
+    internal FoldersDialog(string downloadFolder,string libraryFolder,bool stopped,Func<string,string,Task> apply,Action? onClose=null)
     {
         this.apply=apply;
+        editable=stopped;
         Text="Download and library folders";
         AutoScaleMode=AutoScaleMode.Dpi;
         AutoScaleDimensions=new SizeF(96,96);
@@ -209,7 +177,8 @@ internal sealed class FoldersDialog : Form
         note.SetBounds(24,top,472,72);
         message.SetBounds(24,top+78,472,96);
         message.Text=stopped ? "" : "Stop the media apps to change these folders.";
-        var close=new Button{Text="Close",DialogResult=DialogResult.Cancel};
+        var close=new Button{Text="Close",DialogResult=onClose==null ? DialogResult.Cancel:DialogResult.None};
+        if(onClose!=null) close.Click+=(_,_)=>{if(!saving) onClose();};
         close.SetBounds(212,top+182,108,46);
         save.SetBounds(332,top+182,164,46);
         save.Enabled=stopped;
@@ -219,6 +188,15 @@ internal sealed class FoldersDialog : Form
         CancelButton=close;
         ClientSize=new Size(520,top+246);
         FormClosing+=(_,e)=>e.Cancel=saving;
+    }
+
+    internal void SetEditable(bool stopped)
+    {
+        if(editable!=stopped && !saving)
+            message.Text=stopped ? "" : "Stop the media apps to change these folders.";
+        editable=stopped;
+        save.Enabled=editable && !saving;
+        foreach(var button in choosers) button.Enabled=save.Enabled;
     }
 
     internal async Task Commit()
@@ -244,8 +222,7 @@ internal sealed class FoldersDialog : Form
         finally
         {
             saving=false;
-            save.Enabled=true;
-            foreach(var button in choosers) button.Enabled=true;
+            SetEditable(editable);
         }
     }
 }

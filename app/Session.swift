@@ -55,11 +55,11 @@ struct Session {
     let ports=["transmission":9091,"sonarr":8989,"radarr":7878,"prowlarr":9696,"bazarr":6767]
     let links=["movies":("Add a movie","radarr","/add/new"),"shows":("Add a show","sonarr","/add/new"),
                "queue":("Transfer queue","transmission","/transmission/web/"),"subs":("Subtitles","bazarr","/"),
-               "search":("Search sources","prowlarr","/"),"plex":("Open Plex","plex","/web/")]
+               "search":("Search sources","prowlarr","/")]
     var actions:[String:String] {
         links.mapValues{$0.0}.merging(["start":"Start media apps","stop":"Stop media apps","status":"Refresh",
             "setup":"Connection settings","seeding":"Seeding","languages":"Languages","library":"Open library folder","help":"Guide",
-            "folders":"Download and library folders","playback":"Choose where Plex opens","plexApp":"Open Plex in Beer Volcano"]) {a,_ in a}
+            "folders":"Download and library folders","plex":"Open Plex","settings":"Settings"]) {a,_ in a}
     }
     init(home:URL = FileManager.default.homeDirectoryForCurrentUser, trial:String?=nil) {
         self.home=home
@@ -490,8 +490,8 @@ struct Session {
         if action=="stop" {try stop();return stopped}
         let current=try status(action)
         if let (_,service,suffix)=links[action] {
-            guard service=="plex" || current.0=="on" else {throw Failure("Start the media apps first.")}
-            let port=service=="plex" ? 32400:ports[service]!+20000
+            guard current.0=="on" else {throw Failure("Start the media apps first.")}
+            let port=ports[service]!+20000
             try run(["http://127.0.0.1:\(port)"+suffix],8,"/usr/bin/open")
         }
         if action=="library",ready {try run([media.path],8,"/usr/bin/open")}

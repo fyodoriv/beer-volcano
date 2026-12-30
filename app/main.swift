@@ -4,24 +4,19 @@ import WebKit
 // The menu process owns one nonmodal editor. Dismissing it discards unsaved choices.
 // Leaving the run loop free keeps the connection guard active while the user decides.
 final class LanguagePicker:NSObject {
-    static let notification=Notification.Name("dev.fyodoriv.BeerVolcano.showLanguages")
-    let window=NSPanel(contentRect:NSRect(x:0,y:0,width:436,height:404),styleMask:[.titled,.closable],backing:.buffered,defer:false)
+    let view=NSView(frame:NSRect(x:0,y:0,width:520,height:404))
     let audio=NSPopUpButton(), subtitles=NSPopUpButton()
     let message=NSTextField(wrappingLabelWithString:"")
     let heading=NSTextField(labelWithString:"")
     let save=NSButton(title:"Save languages",target:nil,action:nil)
     var onSave:((Languages)throws->Void)?
+    var onClose:(()->Void)?
     let codes=Languages.names.keys.sorted{Languages.names[$0]! < Languages.names[$1]!}
     override init(){
         super.init()
-        window.title="Beer Volcano"
-        window.titleVisibility = .hidden
-        window.isReleasedWhenClosed=false
-        window.hidesOnDeactivate=false
-        let content=window.contentView!
         func add(_ view:NSView,_ x:Int,_ top:Int,_ width:Int,_ height:Int) {
             view.frame=NSRect(x:x,y:404-top-height,width:width,height:height)
-            content.addSubview(view)
+            self.view.addSubview(view)
         }
         func label(_ value:String,_ x:Int,_ top:Int,_ width:Int,_ height:Int,strong:Bool=false) {
             let text=NSTextField(wrappingLabelWithString:value)
@@ -75,9 +70,6 @@ final class LanguagePicker:NSObject {
         for button in [cancel,save] {button.controlSize = .large;button.bezelStyle = .rounded}
         add(cancel,127,343,106,44)
         add(save,238,343,180,44)
-        window.defaultButtonCell=save.cell as? NSButtonCell
-        window.initialFirstResponder=audio
-        window.center()
     }
     func load(_ prefs:Languages,setup:Bool,detail:String) {
         heading.stringValue=setup ? "Choose your languages":"Audio and subtitles"
@@ -85,32 +77,25 @@ final class LanguagePicker:NSObject {
         subtitles.selectItem(at:codes.firstIndex(of:prefs.subtitles)!)
         message.stringValue=detail
     }
-    @objc func cancelChanges(){window.orderOut(nil)}
+    @objc func cancelChanges(){onClose?()}
     @objc func openPlex(){NSWorkspace.shared.open(URL(string:"https://app.plex.tv/desktop/#!/settings/account")!)}
     @objc func commitChanges(){
         let prefs=Languages(audio:codes[audio.indexOfSelectedItem],subtitles:codes[subtitles.indexOfSelectedItem])
-        do {try onSave?(prefs); window.orderOut(nil)}
+        do {try onSave?(prefs)}
         catch {message.stringValue="Could not save. Check folder access and retry."}
-    }
-}
-
-// Where "Open Plex" goes. Saved per Mac user.
-enum Playback:String {case app,browser}
-extension Session {
-    var playback:Playback {(try? String(contentsOf:path("playback"),encoding:.utf8)).flatMap(Playback.init) ?? .app}
-    func choosePlayback(_ value:Playback)throws {
-        try folder(root)
-        try write(Data(value.rawValue.utf8),"playback")
     }
 }
 
 // One nonmodal editor for both media folders. Drafts are discarded on Cancel.
 final class FolderPicker:NSObject {
-    let window=NSPanel(contentRect:NSRect(x:0,y:0,width:520,height:386),styleMask:[.titled,.closable],backing:.buffered,defer:false)
+    let view=NSView(frame:NSRect(x:0,y:0,width:520,height:386))
     let downloadsPath=NSTextField(labelWithString:""), libraryPath=NSTextField(labelWithString:"")
     let message=NSTextField(wrappingLabelWithString:"")
     let save=NSButton(title:"Save folders",target:nil,action:nil)
     private var chooseButtons=[NSButton]()
+    private var saving=false
+    private var canEdit=false
+    var onClose:(()->Void)?
     private var downloads=URL(fileURLWithPath:"/"), library=URL(fileURLWithPath:"/")
     var onSave:((URL,URL,@escaping (Error?)->Void)->Void)?
     // The native folder picker. Tests replace it.
@@ -126,13 +111,9 @@ final class FolderPicker:NSObject {
     }
     override init(){
         super.init()
-        window.title="Download and library folders"
-        window.isReleasedWhenClosed=false
-        window.hidesOnDeactivate=false
-        let content=window.contentView!
         func add(_ view:NSView,_ x:Int,_ top:Int,_ width:Int,_ height:Int) {
             view.frame=NSRect(x:x,y:386-top-height,width:width,height:height)
-            content.addSubview(view)
+            self.view.addSubview(view)
         }
         for (title,path,action,top) in [("Downloads",downloadsPath,#selector(chooseDownloads),16),
                                         ("Library (Movies and TV Shows)",libraryPath,#selector(chooseLibrary),94)] {
@@ -164,16 +145,22 @@ final class FolderPicker:NSObject {
         for button in [cancel,save] {button.controlSize = .large;button.bezelStyle = .rounded}
         add(cancel,230,326,106,44)
         add(save,342,326,160,44)
-        window.center()
     }
     func load(downloads:URL,library:URL,stopped:Bool) {
         self.downloads=downloads
         self.library=library
         show()
         save.title="Save folders"
-        save.isEnabled=stopped
-        chooseButtons.forEach{$0.isEnabled=stopped}
+        setEditable(stopped)
         message.stringValue=stopped ? "":"Stop the media apps to change these folders."
+    }
+    func setEditable(_ stopped:Bool) {
+        if canEdit != stopped, !saving {
+            message.stringValue=stopped ? "":"Stop the media apps to change these folders."
+        }
+        canEdit=stopped
+        save.isEnabled=stopped && !saving
+        chooseButtons.forEach{$0.isEnabled=save.isEnabled}
     }
     private func show() {
         for (field,url) in [(downloadsPath,downloads),(libraryPath,library)] {
@@ -187,17 +174,17 @@ final class FolderPicker:NSObject {
     @objc func chooseLibrary(){
         if let url=pick("Choose the library folder. Movies and TV Shows go inside it.",library) {library=url;show()}
     }
-    @objc func cancelChanges(){window.orderOut(nil)}
+    @objc func cancelChanges(){onClose?()}
     @objc func commitChanges(){
         guard save.isEnabled else {return}
-        save.isEnabled=false
-        chooseButtons.forEach{$0.isEnabled=false}
+        saving=true
+        setEditable(canEdit)
         save.title="Saving…"
         message.stringValue="Saving folders…"
         onSave?(downloads,library){ [weak self] error in
             guard let self=self else {return}
-            self.save.isEnabled=true
-            self.chooseButtons.forEach{$0.isEnabled=true}
+            self.saving=false
+            self.setEditable(self.canEdit)
             if let error=error {
                 self.save.title="Try again"
                 self.message.stringValue=((error as? Failure)?.text ?? "Check folder access.")+" Nothing was moved. Try again."
@@ -211,14 +198,12 @@ final class FolderPicker:NSObject {
 
 // Application-instance state lives until the menu quits. The Docker stack owns queue data.
 final class PlexMenu: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNavigationDelegate {
-    static let seedNotification=Notification.Name("dev.fyodoriv.BeerVolcano.showSeeding")
     static let actionNotification=Notification.Name("dev.fyodoriv.BeerVolcano.show")
     // Only actions that open a window or a choice in the running app.
-    static let windowActions=["folders","playback","plexApp"]
+    static let windowActions=["plex","settings","setup","folders","languages","seeding"]
     @objc func actionRequested(_ note:Notification){
-        if let action=note.object as? String,Self.windowActions.contains(action) || action=="plex" {request(action)}
+        if let action=note.object as? String,Self.windowActions.contains(action) {request(action)}
     }
-    @objc func seedingRequested(_ note:Notification){request("seeding")}
     let session = Session()
     let panel = NSPopover()
     var bar: NSStatusItem!
@@ -237,8 +222,8 @@ final class PlexMenu: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
         }
         return nil
     }
-    var connection = Connection.nordVPN.rawValue
-    var state = "off"
+    var connection = "unknown"
+    var state = "busy"
     var message = "Checking the local apps…"
     var working = ""
     var macVPN = "Checking…"
@@ -312,54 +297,6 @@ final class PlexMenu: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
         session.invoke(action)
     }
     private(set) lazy var folders=FolderPicker()
-    func playbackAlert(_ current:Playback)->NSAlert {
-        let alert=NSAlert()
-        alert.messageText="Where should Open Plex go?"
-        alert.informativeText="Now: "+(current == .app ? "the Plex window in Beer Volcano.":"your default browser.")+" You can always open Plex in Beer Volcano."
-        alert.addButton(withTitle:"Open in Beer Volcano")
-        alert.addButton(withTitle:"Open in browser")
-        alert.addButton(withTitle:"Cancel").keyEquivalent="\u{1b}"
-        return alert
-    }
-    func showFailure(_ title:String,_ detail:String)->Bool {
-        let notice=NSAlert()
-        notice.messageText=title
-        notice.informativeText=detail
-        notice.addButton(withTitle:"Try again")
-        notice.addButton(withTitle:"Cancel").keyEquivalent="\u{1b}"
-        return notice.runModal() == .alertFirstButtonReturn
-    }
-    func choosePlayback() {
-        panel.performClose(nil)
-        NSApp.activate(ignoringOtherApps:true)
-        let choice=playbackAlert(session.playback).runModal()
-        guard choice == .alertFirstButtonReturn || choice == .alertSecondButtonReturn else {return}
-        do {try session.choosePlayback(choice == .alertFirstButtonReturn ? .app:.browser);render()}
-        catch {if showFailure("Could not save","Check access to your settings folder.") {choosePlayback()}}
-    }
-    func showFolders() {
-        panel.performClose(nil)
-        if !folders.window.isVisible {
-            folders.load(downloads:session.downloadFolder,library:session.media,
-                         stopped:["setup","off","blocked"].contains(state) && !handling)
-            folders.onSave={ [weak self] downloads,library,done in
-                guard let self=self,!self.handling else {done(Failure("Another action is running."));return}
-                self.handling=true
-                self.worker.async {
-                    // saveFolders takes the session lock and refuses running services.
-                    var failure:Error?
-                    do {try self.session.saveFolders(downloads:downloads,library:library)} catch {failure=error}
-                    DispatchQueue.main.async {
-                        self.handling=false
-                        done(failure)
-                        self.resumeQueued()
-                    }
-                }
-            }
-        }
-        folders.window.makeKeyAndOrderFront(nil)
-        NSApp.activate(ignoringOtherApps:true)
-    }
     func resumeQueued() {
         if guardPending {
             guardPending=false
@@ -390,22 +327,115 @@ final class PlexMenu: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
         if state != "on" {return "Saved choices apply when the media apps start."}
         return syncMessage
     }
-    @objc func languageRequested(_ note:Notification){showLanguages()}
-    func showLanguages(setup:Bool=false){
+    private let settingsTabs=NSTabView()
+    private let connectionState=NSTextField(wrappingLabelWithString:"")
+    private let seedState=NSTextField(wrappingLabelWithString:"")
+    private let seedFeedback=NSTextField(wrappingLabelWithString:"")
+    private lazy var connectionButton=NSButton(title:"Change connection…",target:self,action:#selector(configureConnection))
+    private lazy var seedButton=NSButton(title:"",target:self,action:#selector(changeSeeding))
+    private lazy var settingsWindow:NSPanel = {
+        let frame=NSRect(x:0,y:0,width:552,height:450)
+        let window=NSPanel(contentRect:frame,styleMask:[.titled,.closable],backing:.buffered,defer:false)
+        window.title="Beer Volcano Settings"
+        window.isReleasedWhenClosed=false
+        window.hidesOnDeactivate=false
+        settingsTabs.frame=frame.insetBy(dx:12,dy:8)
+        window.contentView?.addSubview(settingsTabs)
+        let connection=settingsPage(status:connectionState,explanation:
+            "Stop the media apps to change the connection. This keeps every download service on the same network. Saving keeps transfers off.",
+            button:connectionButton)
+        let seeding=settingsPage(status:seedState,explanation:
+            "Active downloads can still upload. Stop the media apps to change how completed downloads upload. Saving keeps transfers off.",
+            button:seedButton)
+        seedFeedback.frame=NSRect(x:24,y:168,width:470,height:58)
+        seedFeedback.font = .systemFont(ofSize:14)
+        seeding.addSubview(seedFeedback)
+        for (id,label,view) in [("setup","Connection",connection),("folders","Folders",folders.view),
+                               ("languages","Languages",editor.view),("seeding","Seeding",seeding)] {
+            let tab=NSTabViewItem(identifier:id)
+            tab.label=label
+            tab.view=view
+            settingsTabs.addTabViewItem(tab)
+        }
+        window.center()
+        return window
+    }()
+    private func settingsPage(status:NSTextField,explanation:String,button:NSButton)->NSView {
+        let view=NSView(frame:NSRect(x:0,y:0,width:520,height:404))
+        let note=NSTextField(wrappingLabelWithString:explanation)
+        status.font = .systemFont(ofSize:18,weight:.semibold)
+        status.frame=NSRect(x:24,y:325,width:470,height:60)
+        note.font = .systemFont(ofSize:14)
+        note.frame=NSRect(x:24,y:255,width:470,height:56)
+        button.controlSize = .large
+        button.bezelStyle = .rounded
+        button.frame=NSRect(x:20,y:214,width:230,height:44)
+        for control in [status,note,button] {view.addSubview(control)}
+        return view
+    }
+    private var settingsStopped:Bool {["setup","off","blocked"].contains(state)}
+    private var seedEditable:Bool {session.ready && ["off","blocked"].contains(state)}
+    @objc private func configureConnection(){request("configure")}
+    @objc private func changeSeeding(){
+        seedFeedback.stringValue=""
+        request("saveSeeding")
+    }
+    private func updateSettings() {
+        let idle=working.isEmpty
+        let mode=connection=="nordvpn" ? "Built-in VPN":connection=="self-managed" ? "VPN outside Beer Volcano":"Connection"
+        let status:String
+        switch state {
+        case "on": status=connection=="nordvpn" ? "Download apps protected":connection=="self-managed" ? "Download VPN not checked":"Download VPN unverified"
+        case "off": status="Downloads stopped"
+        case "setup": status="Choose a connection"
+        case "blocked": status="Downloads blocked"
+        default: status="Download VPN unverified"
+        }
+        connectionState.stringValue="\(mode) · \(idle ? status:"Checking…")"
+        connectionButton.isEnabled=idle && settingsStopped
+        seedState.stringValue=session.seeding ? "Seeding after completion is on":"Seeding after completion is off"
+        seedButton.title=session.seeding ? "Disable seeding…":"Enable seeding…"
+        seedButton.isEnabled=idle && seedEditable
+        folders.setEditable(idle && settingsStopped)
+    }
+    func showSettings(_ group:String) {
         panel.performClose(nil)
-        if !editor.window.isVisible {
-            editor.load(session.languages,setup:setup,detail:languageDetail)
+        let window=settingsWindow
+        if !window.isVisible {
+            seedFeedback.stringValue=""
+            folders.load(downloads:session.downloadFolder,library:session.media,stopped:settingsStopped && working.isEmpty)
+            folders.onSave={ [weak self] downloads,library,done in
+                guard let self=self,!self.handling else {done(Failure("Another action is running."));return}
+                self.handling=true
+                self.worker.async {
+                    var failure:Error?
+                    do {try self.session.saveFolders(downloads:downloads,library:library)} catch {failure=error}
+                    DispatchQueue.main.async {
+                        self.handling=false
+                        done(failure)
+                        self.render()
+                        self.resumeQueued()
+                    }
+                }
+            }
+            folders.onClose={ [weak window] in window?.orderOut(nil)}
+            editor.load(session.languages,setup:false,detail:languageDetail)
+            editor.onClose={ [weak window] in window?.orderOut(nil)}
             editor.onSave={ [weak self] value in
                 guard let self=self else {return}
                 try self.session.choose(value)
                 self.attempted=nil
                 self.syncLanguages()
                 self.render()
+                self.editor.message.stringValue=self.languageDetail.isEmpty ? "Languages saved.":self.languageDetail
             }
         }
-        editor.window.makeKeyAndOrderFront(nil)
+        updateSettings()
+        settingsTabs.selectTabViewItem(withIdentifier:group)
+        window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps:true)
     }
+
     func syncLanguages(){
         guard state=="on" else {attempted=nil;syncMessage="";return}
         guard let prefs=session.savedLanguages,
@@ -430,7 +460,7 @@ final class PlexMenu: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
                 self.syncMessage=applied ? "Subtitle preferences applied.":"Saved locally. Check Bazarr, then save again to retry."
                 self.syncLanguages()
                 self.render()
-                if self.editor.window.isVisible {self.editor.message.stringValue=self.languageDetail}
+                if self.settingsTabs.window?.isVisible==true {self.editor.message.stringValue=self.languageDetail}
             }
         }
     }
@@ -470,7 +500,6 @@ final class PlexMenu: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
     }
     func setup() {
         let askLanguages = !session.ready || session.savedLanguages==nil
-        var configured=false
         panel.performClose(nil)
         let (alert,user,password)=connectionAlert(session.ready ? (try? session.connection()):nil)
         NSApp.activate(ignoringOtherApps:true)
@@ -486,28 +515,44 @@ final class PlexMenu: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
             warning.addButton(withTitle:"Use outside VPN")
             if warning.runModal() == .alertSecondButtonReturn {selected = .selfManaged}
         }
-        if let mode=selected {
-            do {
-                let own=mode == .selfManaged
-                try session.configure(mode,user:own ? "":user.stringValue,password:own ? "":password.stringValue)
-                configured=true
-                connection=mode.rawValue
-                state="off"
-                message="Connection saved. Transfers are off."
-            }
-            catch {
-                let notice=NSAlert()
-                notice.messageText="Could not save setup"
-                notice.informativeText=(error as? Failure)?.text ?? "Check access to your library folder."
-                notice.addButton(withTitle:"Try again")
-                notice.addButton(withTitle:"Cancel").keyEquivalent="\u{1b}"
-                if notice.runModal() == .alertFirstButtonReturn {pendingTap="setup"}
+        guard let mode=selected else {
+            user.stringValue="";password.stringValue=""
+            handling=false
+            resumeQueued()
+            return
+        }
+        let username=mode == .nordVPN ? user.stringValue:""
+        let secret=mode == .nordVPN ? password.stringValue:""
+        user.stringValue="";password.stringValue=""
+        working="Saving…"
+        render()
+        worker.async {
+            var error:Error?
+            do {try self.session.configure(mode,user:username,password:secret)} catch let failure {error=failure}
+            DispatchQueue.main.async {
+                self.working=""
+                self.handling=false
+                if let error=error {
+                    self.render()
+                    let notice=NSAlert()
+                    notice.messageText="Could not save setup"
+                    notice.informativeText=(error as? Failure)?.text ?? "Check access to your library folder."
+                    notice.addButton(withTitle:"Try again")
+                    notice.addButton(withTitle:"Cancel").keyEquivalent="\u{1b}"
+                    if notice.runModal() == .alertFirstButtonReturn {self.pendingTap="configure"}
+                } else {
+                    self.connection=mode.rawValue
+                    self.state="off"
+                    self.message="Connection saved. Transfers are off."
+                    self.render()
+                    if askLanguages {
+                        self.showSettings("languages")
+                        self.editor.load(self.session.languages,setup:true,detail:self.languageDetail)
+                    }
+                }
+                self.resumeQueued()
             }
         }
-        user.stringValue="";password.stringValue=""
-        handling=false
-        if pendingTap=="setup" {pendingTap=nil;request("setup");return}
-        if configured && askLanguages {render();showLanguages(setup:true)} else {toggle()}
     }
     func applicationDidFinishLaunching(_ notification:Notification) {
         NSApp.setActivationPolicy(.accessory)
@@ -526,8 +571,6 @@ final class PlexMenu: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
         actions = invoke("actions")
         guard actions["start"] != nil else { exit(2) }
         if !testing {
-            DistributedNotificationCenter.default().addObserver(self,selector:#selector(languageRequested(_:)),name:LanguagePicker.notification,object:nil)
-            DistributedNotificationCenter.default().addObserver(self,selector:#selector(seedingRequested(_:)),name:Self.seedNotification,object:nil)
             DistributedNotificationCenter.default().addObserver(self,selector:#selector(actionRequested(_:)),name:Self.actionNotification,object:nil)
             let menu=NSMenu()
             let edit=NSMenu(title:"Edit")
@@ -560,7 +603,7 @@ final class PlexMenu: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
         render()
         request("guard")
         Timer.scheduledTimer(withTimeInterval:4,repeats:true) { [weak self] _ in
-            guard let self=self, self.panel.isShown else {return}
+            guard let self=self, self.panel.isShown || self.settingsTabs.window?.isVisible==true else {return}
             self.request("status")
         }
         Timer.scheduledTimer(withTimeInterval:30,repeats:true) { [weak self] _ in
@@ -592,7 +635,7 @@ final class PlexMenu: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
         var result:Languages?
         editor.onSave={result=$0}
         editor.load(Languages(),setup:true,detail:"Saved choices apply when the media apps start.")
-        guard editor.window.defaultButtonCell === editor.save.cell, editor.heading.stringValue=="Choose your languages", editor.audio.title=="English",
+        guard editor.heading.stringValue=="Choose your languages", editor.audio.title=="English",
               editor.subtitles.title=="English" else {print("Setup language defaults");exit(3)}
         editor.audio.selectItem(withTitle:"French")
         editor.subtitles.selectItem(withTitle:"Ukrainian")
@@ -623,15 +666,15 @@ final class PlexMenu: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
           if(!document.documentElement.classList.contains('mac'))return 'missing Mac menu';
           for(const state of ["setup","off","on","partial","blocked","unavailable","error"]){
             const message="Downloads use a separate VPN. Your Mac connection stays independent.";
-            const size=render({actions,state,message,macVPN:"Disconnected"});
-            if(state==="off" && !q("[data-action=seeding]")?.textContent.includes("Off"))return "seeding default";
+            const size=render({actions,state,message,connection:"nordvpn",macVPN:"Disconnected"});
+            if(state==="off" && q("#seed-state").textContent!=="Off")return "seeding default";
             if(state==="on" && (q("#main button").dataset.action!=="plex" || !q("[data-action=tools]") || q("[data-action=queue]")))return "settings hierarchy";
             if(state==="on" && !q("#detail").textContent.includes("Downloads in Plex"))return "missing Plex hint";
             const media=document.querySelector('#media-vpn');
             const mac=document.querySelector('#mac-vpn');
             if(mac.textContent!=="Disconnected" || (media.textContent==="Protected")!==(state==="on"))return false;
             for(const macVPN of ["Connected","Connecting","Disconnecting","Unknown"]){
-              render({actions,state,message,macVPN});
+              render({actions,state,message,connection:"nordvpn",macVPN});
               if(mac.textContent!==macVPN || (media.dataset.ok==="true")!==(state==="on"))return false;
               if((mac.dataset.ok==="true")!==(macVPN==="Connected"))return false;
             }
@@ -642,12 +685,12 @@ final class PlexMenu: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
             const want=["setup","blocked"].includes(state)?"setup":["on","partial","error"].includes(state)?"stop":"start";
             if(!buttons.some(b=>b.dataset.action===want))return "session control";
             const has=k=>buttons.some(b=>b.dataset.action===k);
-            if(['off','on','setup','blocked'].includes(state)&&!has('folders'))return 'folders missing '+state;
-            if(['off','on'].includes(state)&&(!has('playback')||has('plexApp')))return 'playback controls '+state;
+            if(['off','on'].includes(state)&&!has('settings'))return 'settings missing '+state;
+            if(has('playback')||has('plexApp'))return 'external playback controls '+state;
             if(['unavailable','error','partial'].includes(state)&&!buttons.some(b=>b.textContent==='Try again'))return 'retry '+state;
             for(const b of buttons){seen.add(b.dataset.action);b.click()}
             if(state==="on"){
-              const height=render({actions,state,message,tools:true,macVPN:"Disconnected"});
+              const height=render({actions,state,message,connection:"nordvpn",tools:true,macVPN:"Disconnected"});
               const services=Array.from(document.querySelectorAll("nav button"));
               if(services.length!==5||height>660||document.body.scrollWidth>356||services.some(b=>b.offsetHeight<44))return "tools layout";
               for(const b of services){seen.add(b.dataset.action);b.click()}
@@ -657,20 +700,23 @@ final class PlexMenu: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
           }
           for(const state of ["on","off"]){
             const height=render({actions,state,message:"Ready",connection:"self-managed",macVPN:"Disconnected"});
-            if(height>660 || q("#media-vpn").dataset.ok==="true" || q("#media-vpn").textContent!=="Not checked" || !q("#detail").textContent.includes("normal connection"))return "self-managed warning "+state+" height="+height;
+            if(height>660 || q("#media-vpn").dataset.ok==="true" || q("#media-vpn").textContent!==(state==="on"?"Not checked":"Stopped") || !q("#detail").textContent.includes("normal connection"))return "self-managed warning "+state+" height="+height;
           }
-          render({actions,state:"off",message:"Ready",playback:"browser",connection:"nordvpn",macVPN:"Disconnected"});
-          if(q("#vpn-title").textContent!=="VPN · Built in"||document.body.textContent.includes("NordVPN")||q("#main button").textContent!=="Open Plex in browser"||!q("[data-action=plexApp]"))return "browser playback";
-          q("[data-action=plexApp]").click();seen.add("plexApp");
+          render({actions,state:"on",message:"Ready",playback:"browser",seeding:true,connection:"nordvpn",macVPN:"Disconnected"});
+          if(q("#vpn-title").textContent!=="VPN · Built in"||document.body.textContent.includes("NordVPN")||q("#main button").textContent!=="Open Plex"||q("#seed-state").textContent!=="On"||q("#media-vpn").textContent!=="Protected")return "running protection and seeding";
+          render({actions,state:"on",message:"Ready",connection:"unknown"});
+          if(q("#media-vpn").textContent!=="Unverified")return "unknown connection claimed protection";
+          render({actions,state:"blocked",message:"Ready",connection:"self-managed"});
+          if(q("#media-vpn").textContent!=="Blocked")return "blocked connection status";
           render({actions,state:"off",message:"Ready",connection:"self-managed",macVPN:"Disconnected"});
           if(q("#vpn-title").textContent!=="VPN · Outside Beer Volcano")return "outside VPN heading";
-          return Object.keys(actions).every(k=>seen.has(k))
+          return Object.keys(actions).filter(k=>!["folders","languages","seeding"].includes(k)).every(k=>seen.has(k))
         })()
         """
         web.evaluateJavaScript(script) { result,error in
             guard result as? Bool == true else {print(result as? String ?? "Menu layout test failed");exit(3)}
             DispatchQueue.main.asyncAfter(deadline:.now()+0.3) {
-                guard self.toolsTaps==3, self.bridged.isSuperset(of:self.actions.keys) else {
+                guard self.toolsTaps==3, self.bridged.isSuperset(of:self.actions.keys.filter{!["folders","languages","seeding"].contains($0)}) else {
                     print("Menu actions did not reach the native bridge");exit(5)
                 }
                 print("PASS WebKit controls, button clicks, target sizes and action parity")
@@ -694,19 +740,14 @@ final class PlexMenu: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
         guard alpha(4,11)>0.15,alpha(4,11)<0.6 else {fail("subtle explosion behind volcano")}
         print("PASS menu icon explosion, clear play cutout")
 
-        let home=FileManager.default.temporaryDirectory.appendingPathComponent("volcano-"+UUID().uuidString)
-        defer {try? FileManager.default.removeItem(at:home)}
-        let trial=Session(home:home,trial:"beervolcanotest")
-        do {
-            guard trial.playback == .app else {fail("playback default")}
-            try trial.choosePlayback(.browser)
-            guard Session(home:home).playback == .browser else {fail("playback persistence")}
-            try trial.choosePlayback(.app)
-            guard trial.playback == .app else {fail("playback reset")}
-        } catch {fail("playback save")}
-        guard playbackAlert(.app).buttons.map({$0.title})==["Open in Beer Volcano","Open in browser","Cancel"] else {fail("playback choices")}
-        print("PASS persisted playback choice, default built-in")
-
+        _=settingsWindow
+        guard settingsTabs.tabViewItems.map({$0.label})==["Connection","Folders","Languages","Seeding"] else {fail("settings tabs")}
+        for key in ["setup","folders","languages","seeding"] {
+            settingsTabs.selectTabViewItem(withIdentifier:key)
+            guard (settingsTabs.selectedTabViewItem?.identifier as? String) == key else {fail("settings tab "+key)}
+        }
+        guard actions["plex"]=="Open Plex",actions["playback"]==nil,actions["plexApp"]==nil else {fail("built-in playback")}
+        print("PASS single native settings window and built-in playback action")
         let connection=connectionAlert(.selfManaged)
         let words=connection.alert.informativeText
         guard connection.alert.buttons.map({$0.title})==["Use built-in VPN","Use VPN outside Beer Volcano…","Cancel"],
@@ -740,12 +781,10 @@ final class PlexMenu: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
         openPlayer()
         return true
     }
-    // inApp forces the built-in window, whatever the saved choice.
-    func openPlayer(inApp:Bool=false) {
+    func openPlayer() {
         if !session.ready {if !panel.isShown {toggle()};return}
         if panel.isShown {panel.performClose(nil)}
         plexWindow.control={ [weak self] verb in self?.request(verb) }
-        if !inApp && session.playback == .browser {plexWindow.openRegularPlex();return}
         plexWindow.update(state:state,working:working,connection:connection)
         plexWindow.show()
         request("status")
@@ -773,20 +812,25 @@ final class PlexMenu: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
         if actions[action] != nil {request(action)}
     }
     func request(_ action:String){
-        if action=="languages" {showLanguages();return}
-        if action=="plex" || action=="plexApp" {openPlayer(inApp:action=="plexApp");return}
-        if action=="playback" {choosePlayback();return}
-        if action=="folders" {showFolders();return}
+        if action=="plex" {openPlayer();return}
+        if ["settings","setup","folders","languages","seeding"].contains(action) {
+            showSettings(action=="settings" ? "setup":action)
+            return
+        }
         if handling {
             if action=="guard" {guardPending=true}
             if working.isEmpty && !["guard","status"].contains(action) {pendingTap=action}
             return
         }
         handling=true
-        if action=="setup" {setup();return}
+        if action=="configure" {
+            guard settingsStopped && working.isEmpty else {handling=false;return}
+            setup()
+            return
+        }
         var choice:Bool?
-        if action=="seeding" {
-            guard state=="off" else {handling=false;if !panel.isShown {toggle()};return}
+        if action=="saveSeeding" {
+            guard seedEditable else {handling=false;return}
             panel.performClose(nil)
             let enable = !session.seeding
             let alert=NSAlert()
@@ -794,7 +838,7 @@ final class PlexMenu: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
             alert.informativeText=enable ? "Completed files can keep uploading without a ratio limit. Only share files you have permission to distribute." : "Active downloads can still upload. This applies the next time you start the media apps."
             alert.addButton(withTitle:"Cancel").keyEquivalent="\u{1b}"
             alert.addButton(withTitle:enable ? "Enable seeding":"Disable seeding")
-            guard alert.runModal() == .alertSecondButtonReturn else {handling=false;toggle();return}
+            guard alert.runModal() == .alertSecondButtonReturn else {handling=false;resumeQueued();return}
             choice=enable
             working="Saving…"
             render()
@@ -806,7 +850,7 @@ final class PlexMenu: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
             render()
         }
         worker.async { [choice] in
-            let reply=self.session.invoke(action,seedingChoice:choice)
+            let reply=self.session.invoke(action=="saveSeeding" ? "seeding":action,seedingChoice:choice)
             DispatchQueue.main.async {
                 self.handling=false
                 self.working=""
@@ -827,7 +871,9 @@ final class PlexMenu: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
                 }
                 self.syncLanguages()
                 self.render()
-                if action=="seeding" && !self.panel.isShown {self.toggle()}
+                if action=="saveSeeding" {
+                    self.seedFeedback.stringValue=self.state=="error" ? self.message:"Saved. Applies when the media apps next start."
+                }
                 self.resumeQueued()
             }
         }
@@ -843,12 +889,13 @@ final class PlexMenu: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
     }
     func render(){
         if testing {return}
+        if settingsTabs.window?.isVisible==true {updateSettings()}
         plexWindow.languageDetail=languageDetail
         plexWindow.update(state:state,working:working,connection:connection)
         if let button=bar.button {configureIcon(button)}
         guard ready else {return}
         if state != "on" || !working.isEmpty {showingTools=false}
-        let data:[String:Any]=["actions":actions,"seeding":session.seeding,"state":state,"message":message,"busy":working,"macVPN":macVPN,"tools":showingTools,"connection":connection,"playback":session.playback.rawValue]
+        let data:[String:Any]=["actions":actions,"seeding":session.seeding,"state":state,"message":message,"busy":working,"macVPN":macVPN,"tools":showingTools,"connection":connection]
         guard let output=try? JSONSerialization.data(withJSONObject:data),let json=String(data:output,encoding:.utf8) else{return}
         web.evaluateJavaScript("render(\(json))"){ result,_ in
             if let h=result as? NSNumber {self.panel.contentSize=NSSize(width:356,height:h.doubleValue)}
@@ -859,22 +906,16 @@ umask(0o077)
 if CommandLine.arguments.count==3, CommandLine.arguments[1]=="--action" {
     let action=CommandLine.arguments[2], service=Session()
     guard action=="actions" || service.actions[action] != nil else {exit(2)}
-    if action=="languages" || action=="seeding" {
-        guard NSRunningApplication.runningApplications(withBundleIdentifier:Bundle.main.bundleIdentifier!).contains(where:{$0.processIdentifier != getpid()}) else {print("Open the menu first.");exit(2)}
-        DistributedNotificationCenter.default().postNotificationName(action=="seeding" ? PlexMenu.seedNotification:LanguagePicker.notification,object:nil,userInfo:nil,deliverImmediately:true)
-        print(action=="seeding" ? "Use Settings while stopped to confirm seeding." : "Choose audio and subtitles in the Mac window.")
-        exit(0)
-    }
     let menuRunning=NSRunningApplication.runningApplications(withBundleIdentifier:Bundle.main.bundleIdentifier!).contains(where:{$0.processIdentifier != getpid()})
-    if PlexMenu.windowActions.contains(action) || (action=="plex" && menuRunning) {
-        guard menuRunning else {print("Open the menu first.");exit(2)}
+    if PlexMenu.windowActions.contains(action) {
+        guard menuRunning else {
+            if action=="plex", NSWorkspace.shared.open(Bundle.main.bundleURL) {exit(0)}
+            print("Open the menu first.")
+            exit(2)
+        }
         DistributedNotificationCenter.default().postNotificationName(PlexMenu.actionNotification,object:action,userInfo:nil,deliverImmediately:true)
         print("Opened in the Beer Volcano app.")
         exit(0)
-    }
-    if action=="setup" {
-        print("Open Connection settings in the menu. Choose Use built-in VPN or explicitly confirm Use outside VPN.")
-        exit(2)
     }
     if action=="start", !NSRunningApplication.runningApplications(withBundleIdentifier:Bundle.main.bundleIdentifier!).contains(where:{$0.processIdentifier != getpid()}) {
         print("Open the menu app before starting so its safety checks stay active.")

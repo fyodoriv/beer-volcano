@@ -512,7 +512,7 @@ internal sealed class Session
         Require(Check(false).State == "on");
         var mode = Mode;
         var action = (string?)request["action"];
-        Require(action is "queue" or "search" or "add" or "local" or "transfer");
+        Require(action is "queue" or "search" or "add" or "local" or "library" or "episodes" or "transfer");
         if (action == "transfer") Require((bool?)request["confirmed"] == true, "Confirm the transfer change.");
         if (action == "add")
         {

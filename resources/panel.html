@@ -12,11 +12,12 @@ h1{display:flex;gap:6px;align-items:center;font-size:16px;letter-spacing:-.4px;m
 #state[data-status=on]{color:var(--on)}#state[data-status=error],#state[data-status=blocked],#state[data-status=partial]{color:var(--accent)}
 .vpn{margin-top:10px;padding:7px 11px;background:var(--highlight);border-radius:12px;font-size:14px}
 .vpn h2{font-size:14px;font-weight:600;line-height:17px;color:var(--muted);margin:0 0 2px}
-.vpn .row{height:22px}#mac-row[hidden]{display:none}body[data-own=true] #media-vpn{color:var(--accent)}
+.vpn .row{min-height:22px}#mac-row[hidden]{display:none}body[data-own=true] #media-vpn{color:var(--accent)}
 .vpn strong{font-weight:600;color:var(--muted)}
 .vpn strong:before{content:"";display:inline-block;vertical-align:2px;width:6px;height:6px;border:1.5px solid currentColor;border-radius:50%;margin-right:6px}
 .vpn strong[data-ok=true]{color:var(--on)}
 .vpn strong[data-ok=true]:before{background:currentColor}
+#seed-state:before{display:none}
 p{font-size:15px;color:var(--muted);line-height:19px;margin:8px 0;min-height:38px}
 button{transition:filter .15s,background .15s,opacity .15s;display:block;cursor:pointer;border:1px solid var(--line);border-radius:10px;background:transparent;color:inherit;min-height:44px;padding:7px 10px;font:500 14px -apple-system,BlinkMacSystemFont,sans-serif}
 button:hover{background:var(--highlight)}button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}button:active{filter:brightness(.78)}
@@ -64,7 +65,7 @@ footer button{border:0;font-weight:400;color:var(--muted);padding:7px 6px}
 .mac .vpn,.mac nav{background:var(--surface);border-radius:17px;box-shadow:inset 0 0 0 1px var(--rim),0 1px 3px #00000006}
 .mac .vpn{padding:8px 14px;margin-top:10px}
 .mac .vpn h2{color:var(--ink);font-weight:650;margin:0 0 4px}
-.mac .row{height:23px}
+.mac .row{min-height:23px}
 .mac .vpn strong{font-weight:500}
 .mac .vpn strong:before{border:none;width:7px;height:7px;background:currentColor;opacity:.65}
 .mac .vpn strong[data-ok=true]:before{opacity:1}
@@ -92,11 +93,12 @@ footer button{border:0;font-weight:400;color:var(--muted);padding:7px 6px}
 @media(prefers-reduced-motion:reduce){.mac button:enabled:active{transform:none}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head>
-<body><header><h1><img alt="" width="30" height="30" src="../art/BeerVolcano.png">Settings</h1><span id="state" role="status">Checking</span></header>
+<body><header><h1><img alt="" width="30" height="30" src="../art/BeerVolcano.png">Beer Volcano</h1><span id="state" role="status">Checking</span></header>
 <main>
 <section class="vpn" aria-labelledby="vpn-title" aria-live="polite">
 <h2 id="vpn-title">VPN · Built in</h2>
 <div class="row">Download apps<strong id="media-vpn">Checking…</strong></div>
+<div class="row">Seeding after completion<strong id="seed-state">Checking…</strong></div>
 <div class="row" id="mac-row">This Mac<strong id="mac-vpn">Checking…</strong></div>
 </section>
 <p id="detail" aria-live="polite">Checking the local apps…</p>
@@ -119,15 +121,13 @@ const symbols={
  languages:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M3.5 9h17m-17 6h17 M12 3C7 7 7 17 12 21C17 17 17 7 12 3',
  help:'M21.5 12a9.5 9.5 0 1 1-19 0 9.5 9.5 0 1 1 19 0 M9.5 9a2.6 2.6 0 1 1 4 2.3Q12 12 12 14m0 3v.1',
  folders:'M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2h8.5A1.5 1.5 0 0 1 21 8.500V18a1.500 1.500 0 0 1-1.500 1.500h-15A1.500 1.500 0 0 1 3 18z M12 10.500v6m-3-3 3 3 3-3',
- playback:'M4 5h16v11H4z M9 20h6 M10.5 8l4 2.5-4 2.5z',
- plexApp:'M3 5h18v14H3z M3 9h18 M10.5 11.5l4 2.5-4 2.5z',
  status:'M19 8a8 8 0 1 0 .7 6 M19 3v5h-5',
  quit:'M12 2v9M7 5a8.5 8.5 0 1 0 10 0'
 };
 function symbol(action){
  const ns="http://www.w3.org/2000/svg",svg=document.createElementNS(ns,"svg"),path=document.createElementNS(ns,"path");
  for(const [k,v] of Object.entries({width:20,height:20,viewBox:"0 0 24 24",fill:"none",stroke:"currentColor","stroke-width":action==="tools"?3.6:1.8,"stroke-linejoin":"round","stroke-linecap":"round","aria-hidden":true}))svg.setAttribute(k,v);
- path.setAttribute("d",symbols[action]);svg.append(path);return svg
+ path.setAttribute("d",symbols[action==="settings"?"setup":action]);svg.append(path);return svg
 }
 function send(action){
  if(window.chrome?.webview)window.chrome.webview.postMessage(action);
@@ -135,7 +135,7 @@ function send(action){
 }
 function button(parent,label,action,disabled=false){
  const b=document.createElement("button");b.textContent=label;b.dataset.action=action;b.disabled=disabled;
- if(symbols[action] && !disabled && !(action==="tools" && parent==="#main"))b.prepend(symbol(action));
+ if((symbols[action]||action==="settings") && !disabled && !(action==="tools" && parent==="#main"))b.prepend(symbol(action));
  b.onclick=()=>{if(!b.disabled)send(action)};
  if(!matchMedia("(prefers-reduced-motion:reduce)").matches){
    for(const ev of ["pointerenter","pointerleave","pointerdown","pointerup","focus","blur"]){
@@ -151,32 +151,30 @@ function updateVPN(id,value,ok){
 }
 function render(data){
  const {state,message,actions,busy}=data;
- const own=data.connection==="self-managed";
- q("#vpn-title").textContent=own?"VPN · Outside Beer Volcano":"VPN · Built in";
- const browser=data.playback==="browser";
- q("#mac-row").hidden=own||data.platform==="windows";
+ const own=data.connection==="self-managed", builtIn=data.connection==="nordvpn";
+ q("#vpn-title").textContent=own?"VPN · Outside Beer Volcano":builtIn?"VPN · Built in":"Download protection";
+ q("#mac-row").hidden=!builtIn||data.platform==="windows";
  document.body.dataset.own=String(own);
- const media=own?"Not checked":busy?"Checking…":({setup:"Not set up",on:"Protected",off:"Stopped",blocked:"Blocked",busy:"Checking…"}[state]||"Unverified");
+ const media=busy?"Checking…":({setup:"Not set up",on:builtIn?"Protected":own?"Not checked":"Unverified",off:"Stopped",blocked:"Blocked",busy:"Checking…"}[state]||"Unverified");
  const deviceVPN=data.macVPN||"Unknown";
  updateVPN("#media-vpn",media,media==="Protected");
  updateVPN("#mac-vpn",deviceVPN,deviceVPN==="Connected");
+ q("#seed-state").textContent=data.seeding?"On":"Off";
  const titles={setup:"Welcome",on:"Running",off:"Stopped",blocked:"Blocked",unavailable:"Docker is off",error:"Something failed",partial:"Check connection",busy:"Working"};
  document.body.dataset.state=state;
  const tools=data.tools&&state==="on"&&!busy;
- const next=JSON.stringify([state,message,busy,!!tools,own,data.seeding,browser]);
+ const next=JSON.stringify([state,message,busy,!!tools,own]);
  const height=()=>Math.ceil(q("footer").getBoundingClientRect().bottom+10);
  if(document.body.dataset.last===next)return height();
  document.body.dataset.last=next;
  q("#state").textContent=busy?"Working…":titles[state];q("#state").dataset.status=state;
  const warning=!busy&&["off","blocked"].includes(state)?" Starting can resume downloads and uploads.":"";
  document.body.classList.toggle("tools",!!tools);
- q(".vpn").hidden=!!tools;
- q("h1").lastChild.textContent=tools?"Advanced tools":"Settings";
+ q("h1").lastChild.textContent=tools?"Advanced tools":"Beer Volcano";
  let detail=message+warning;
  if(tools)detail="These links open separate apps. Use Downloads in Plex for permission review.";
  else if(!busy&&state==="off")detail=own?"Downloads and uploads may resume on your normal connection. VPN checks are off.":warning.trim();
  else if(!busy&&state==="on")detail=own?"VPN checks off. Transfers may use your normal connection.":"Open Downloads in Plex to track requests.";
- if(!busy&&state==="on")detail+=" Stop to change VPN or folders.";
  q("#detail").textContent=detail;
  document.body.setAttribute("aria-busy",String(!!busy));
  const previous=document.activeElement?.dataset?.action;
@@ -184,30 +182,23 @@ function render(data){
  const primary=["setup","blocked"].includes(state)?"setup":["on","partial","error"].includes(state)?"stop":"start";
  const disabled=!!busy||state==="busy"||state==="unavailable";
  if(tools){
-  button("#main","← Back to settings","tools");
+  button("#main","← Back to overview","tools");
   for(const [key,label] of Object.entries({movies:"Radarr",shows:"Sonarr",queue:"Transmission",search:"Prowlarr",subs:"Bazarr"})){
    button("nav",actions[key],key);
    const name=document.createElement("span");name.textContent=label;q("nav button:last-child").append(name)
   }
  }else if(state==="on"||state==="off"){
-  button("#main",browser?actions.plex+" in browser":actions.plex,"plex",!!busy);
-  if(browser&&actions.plexApp)button("nav",actions.plexApp,"plexApp",!!busy);
+  button("#main",actions.plex,"plex",!!busy);
   button("nav",busy||actions[primary],primary,disabled);
   if(state==="on")button("nav","Advanced tools","tools",!!busy);
-  else button("nav",actions.setup,"setup",!!busy);
   button("nav",actions.library,"library",!!busy);
-  if(actions.folders)button("nav",actions.folders,"folders",!!busy);
-  if(actions.playback)button("nav",actions.playback+" · "+(browser?"Browser":"Here"),"playback",!!busy);
-  const seed=actions.seeding+" · "+(data.seeding?"On":"Off");
-  if(state==="off")button("nav",seed,"seeding",!!busy);
-  else if(!busy)q("#detail").textContent+=" "+seed+".";
  }else{
   button("#main",busy||(state==="setup"?"Choose VPN":actions[primary]),primary,disabled);
   if(["unavailable","error","partial"].includes(state))button("nav","Try again","status",!!busy);
-  const recovery=state==="blocked"?["start","plex","library","folders"]:state==="error"?["plex","library","setup","folders"]:state==="setup"?["folders"]:[];
+  const recovery=state==="blocked"?["start","plex","library"]:state==="error"?["plex","library"]:[];
   for(const key of recovery)if(actions[key])button("nav",actions[key],key,!!busy)
  }
- if(!tools)button("nav",actions.languages,"languages");
+ if(!tools && primary!=="setup")button("nav",actions.settings,"settings",!!busy);
  button("footer",actions.help,"help",!!busy);
  button("footer",actions.status,"status",!!busy);
  if(["setup","off","unavailable","blocked"].includes(state))button("footer",mac?"Quit":"Quit menu","quit",!!busy);

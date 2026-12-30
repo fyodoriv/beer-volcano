@@ -1,8 +1,6 @@
 using System.Diagnostics;
 using System.IO.Pipes;
-using System.Runtime.InteropServices;
 using System.Security.Principal;
-using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Win32;
@@ -16,7 +14,7 @@ internal sealed class Desktop : Form
 {
     static readonly Dictionary<string,string> Actions = new()
     {
-        ["plex"]="Open Plex", ["plexApp"]="Open Plex in Beer Volcano", ["playback"]="Choose where Plex opens",
+        ["plex"]="Open Plex",
         ["languages"]="Languages", ["library"]="Open library folder", ["folders"]="Download and library folders",
         ["start"]="Start media apps", ["stop"]="Stop media apps", ["status"]="Refresh",
         ["movies"]="Add a movie", ["shows"]="Add a show", ["queue"]="Transfer queue",
@@ -78,21 +76,28 @@ internal sealed class Desktop : Form
     readonly bool test;
     readonly NotifyIcon tray = new();
     readonly Form settings = new() {Text="Beer Volcano settings", StartPosition=FormStartPosition.CenterScreen,
-        ClientSize=new Size(372,680), MinimumSize=new Size(358,500)};
+        ClientSize=new Size(564,640), MinimumSize=new Size(564,610)};
+    readonly TabControl settingsTabs = new(){Dock=DockStyle.Fill,Font=new Font("Segoe UI",11),
+        SizeMode=TabSizeMode.Fixed,ItemSize=new Size(100,44)};
+    readonly TabPage overview = new("Overview"), connectionTab = new("Connection"), foldersTab = new("Folders"),
+                     languagesTab = new("Languages"), seedingTab = new("Seeding");
+    readonly Label connectionState = new(), seedingState = new(), seedFeedback = new();
+    readonly Button configureButton = new(){Text="Change connection…"}, seedButton = new();
+    FoldersDialog? folderEditor;
+    Dialogs? languageEditor;
     readonly WebView2 menu = new(){Dock=DockStyle.Fill}, side = new(){Dock=DockStyle.Right,Width=370},
                       plex = new(){Dock=DockStyle.Fill};
     readonly Timer guard = new(){Interval=30000}, activity = new(){Interval=6000};
     readonly SemaphoreSlim operations = new(1);
     const string RegularPlex = "http://127.0.0.1:32400/web/";
     readonly FlowLayoutPanel toolbar = new(){Dock=DockStyle.Top,AutoSize=true,MinimumSize=new Size(0,54)};
-    readonly Button external = new(){Height=46,Width=96,AutoSize=true,Font=new Font("Segoe UI",10.5f),
-        TextImageRelation=TextImageRelation.ImageBeforeText};
     bool playerFull, windowFull;
     (FormBorderStyle Border,FormWindowState State,bool Side)? beforeFull;
     Status status = new("busy","Checking Docker Desktop…");
     string busy="", languageDetail="";
     Preferences? synced;
-    bool closing, quitting, tools, dialog, loaded, received;
+    bool closing, quitting, tools, dialog, loaded;
+    readonly HashSet<string> received = [];
     static string Json(object value) => JsonSerializer.Serialize(value);
     static void Open(string path) => Process.Start(new ProcessStartInfo(path){UseShellExecute=true});
 
@@ -116,18 +121,31 @@ internal sealed class Desktop : Form
             button.Click+=(_,_)=>Dispatch(verb);
             toolbar.Controls.Add(button);
         }
-        external.Click+=(_,_)=>Dispatch("browser");
-        toolbar.Controls.Add(external);
-        ShowDefaultBrowser();
-        // The default browser may change while the window is open.
-        Activated+=(_,_)=>ShowDefaultBrowser();
         plex.KeyDown+=(_,e)=>e.Handled=Shortcut(e.KeyCode);
         side.KeyDown+=(_,e)=>e.Handled=Shortcut(e.KeyCode);
         Controls.AddRange([plex,side,toolbar]);
         Resize+=(_,_)=>PositionPicker();
-        settings.Controls.Add(menu);
+        overview.Controls.Add(menu);
+        settingsTabs.TabPages.AddRange([overview,connectionTab,foldersTab,languagesTab,seedingTab]);
+        settings.Controls.Add(settingsTabs);
+        SettingsPage(connectionTab,connectionState,configureButton,
+            "Stop the media apps to change the connection. This keeps every download service on the same network. Saving keeps transfers off.");
+        SettingsPage(seedingTab,seedingState,seedButton,
+            "Active downloads can still upload. Stop the media apps to change how completed downloads upload. Saving keeps transfers off.");
+        seedFeedback.SetBounds(24,188,470,64);
+        seedingTab.Controls.Add(seedFeedback);
+        configureButton.Click+=async (_,_)=>await Setup();
+        seedButton.Click+=async (_,_)=>await ChooseSeeding();
+        settingsTabs.SelectedIndexChanged+=(_,_)=>LoadSettingsTab();
         FormClosing+=(_,e)=>{if(!quitting && e.CloseReason==CloseReason.UserClosing){e.Cancel=true;playerFull=windowFull=false;Present();Hide();}};
-        settings.FormClosing+=(_,e)=>{if(!quitting && e.CloseReason==CloseReason.UserClosing){e.Cancel=true;settings.Hide();}};
+        settings.VisibleChanged+=(_,_)=>{
+            if(settings.Visible)return;
+            folderEditor?.Dispose();
+            folderEditor=null;
+            languageEditor?.Dispose();
+            languageEditor=null;
+        };
+        settings.FormClosing+=(_,e)=>{if(!quitting && e.CloseReason==CloseReason.UserClosing){e.Cancel=true;if(folderEditor?.IsSaving!=true) settings.Hide();}};
         FormClosed+=(_,_)=>{SystemEvents.UserPreferenceChanged-=ThemeChanged;tray.Dispose();};
         Shown+=async (_,_)=>{
             try
@@ -146,7 +164,7 @@ internal sealed class Desktop : Form
                 ShowTrayIcon();
                 SystemEvents.UserPreferenceChanged+=ThemeChanged;
                 tray.Text=Text;
-                tray.Click+=(_,_)=>Dispatch("settings");
+                tray.Click+=(_,_)=>Dispatch("overview");
                 tray.Visible=true;
                 guard.Tick+=(_,_)=>Dispatch("guard");
                 activity.Tick+=async (_,_)=>{if(Visible && side.Visible && status.State=="on") await Script(side,"activity()");};
@@ -158,13 +176,7 @@ internal sealed class Desktop : Form
                 titles.Tick+=async (_,_)=>await Follow();
                 titles.Start();
                 plex.Source=new Uri(RegularPlex);
-                if(!session.Ready) Dispatch("setup");
-                else
-                {
-                    // A browser choice starts in the tray, without the built-in window.
-                    if(action=="plex" && Playback.Load(session)==Playback.Browser) Hide();
-                    Dispatch(action);
-                }
+                Dispatch(!session.Ready && action=="plex" ? "setup":action);
             }
             catch (Exception error)
             {
@@ -180,20 +192,6 @@ internal sealed class Desktop : Form
     readonly string titleReader=File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"ui","resources","PlexTitle.js"));
     bool reading;
     static bool IsPlex(Uri? page)=>page!=null && page.AbsoluteUri.StartsWith(RegularPlex,StringComparison.Ordinal);
-    string BrowserTarget()
-    {
-        return BrowserTarget(plex.Source);
-    }
-    static string BrowserTarget(Uri? page)
-    {
-        var route=page?.Fragment.Split('&')[0] ?? "";
-        // Copy only a local detail link. Never forward sign-in or session data.
-        if(IsPlex(page) && System.Text.RegularExpressions.Regex.IsMatch(route,
-            @"^#!/server/[a-zA-Z0-9_-]+/details[?]key=%2Flibrary%2Fmetadata%2F[0-9]+$",
-            System.Text.RegularExpressions.RegexOptions.IgnoreCase))
-            return RegularPlex+"index.html"+route;
-        return RegularPlex;
-    }
     static string SearchLink(string title)=>RegularPlex+"index.html#!/search?query="+Uri.EscapeDataString(title);
     // The picker is the same trusted local WebView2 control as Downloads.
     // Its floating placement lasts only until dismissal or navigation.
@@ -259,19 +257,11 @@ internal sealed class Desktop : Form
             if(status.State!="on" || busy!="" || !Visible || !side.Visible ||
                (string?)request["title"] is not {Length:>0 and <=280} title)throw new InvalidOperationException();
             var link=SearchLink(title);
-            if(Playback.Load(session)=="browser")
-            {
-                Open(link);
-                await Script(side,"plexState('')");
-            }
-            else
-            {
-                await Script(side,"plexState('')");
-                plex.Source=new Uri(link);
-                plex.Focus();
-            }
+            await Script(side,"plexState('')");
+            plex.Source=new Uri(link);
+            plex.Focus();
         }
-        catch {await Script(side,"plexState('Couldn’t open Plex. Check the player in Settings and try again.',true)");}
+        catch {await Script(side,"plexState('Couldn’t open Plex. Start Plex Media Server and try again.',true)");}
     }
 
     void ShowTrayIcon()
@@ -346,15 +336,6 @@ internal sealed class Desktop : Form
         return true;
     }
     protected override bool ProcessCmdKey(ref Message message,Keys key)=>Shortcut(key) || base.ProcessCmdKey(ref message,key);
-    void ShowDefaultBrowser()
-    {
-        var (label,icon)=DefaultBrowser.Show(DefaultBrowser.Find());
-        var old=external.Image;
-        external.Text=label;
-        external.Image=icon;
-        old?.Dispose();
-    }
-
     async Task Listen(string project)
     {
         while(!quitting)
@@ -384,7 +365,11 @@ internal sealed class Desktop : Form
         web.WebMessageReceived+=(_,e)=>{
             if(!loaded || e.Source!=url || web.Source!=url || e.WebMessageAsJson.Length>65536) return;
             var data=JsonNode.Parse(e.WebMessageAsJson);
-            if (test) { received |= data is JsonObject obj && (string?)obj["action"]=="languages"; return; }
+            if(test)
+            {
+                if(view==side && data is JsonObject obj && (string?)obj["action"] is {} verb) received.Add(verb);
+                return;
+            }
             // Return to the WebView2 message pump before opening a modal settings dialog.
             if (view==menu && data is JsonValue value && value.TryGetValue<string>(out var action)) BeginInvoke(()=>Dispatch(action));
             if (view==side && data is JsonObject request) BeginInvoke(()=>HandleRequest(request));
@@ -413,13 +398,16 @@ internal sealed class Desktop : Form
     }
     async Task Render()
     {
+        UpdateSettings();
         var state=status.State;
         var choices=ValidChoices() ?? new();
-        var data=new {state,message=status.Message,connection=Mode,actions=Actions,platform="windows",busy,tools,seeding=session.Seeding,playback=Playback.Load(session)};
+        var connection=Mode;
+        var seeding=session.Seeding;
+        var data=new {state,message=status.Message,connection,actions=Actions,platform="windows",busy,tools,seeding};
         await Script(menu,"render("+Json(data)+")");
-        await Script(side,$"sessionState({Json(state)},{Json(busy)},{Json(Mode)});showLanguages({Json(LanguageName(choices.Audio))},{Json(LanguageName(choices.Subtitles))},{Json(languageDetail)})");
+        await Script(side,$"sessionState({Json(state)},{Json(busy)},{Json(connection)});window.showSeeding?.({Json(seeding)});showLanguages({Json(LanguageName(choices.Audio))},{Json(LanguageName(choices.Subtitles))},{Json(languageDetail)})");
         if(test) return;
-        var snapshot=new {state,connection=Mode,audio=choices.Audio,subtitles=choices.Subtitles,seeding=session.Seeding?"on":"off",pid=Environment.ProcessId};
+        var snapshot=new {state,connection,audio=choices.Audio,subtitles=choices.Subtitles,seeding=seeding?"on":"off",pid=Environment.ProcessId};
         session.Snapshot(Json(snapshot));
     }
 
@@ -462,9 +450,76 @@ internal sealed class Desktop : Form
         }
     }
 
-    void ShowSettings()
+    bool SettingsStopped=>status.State is "setup" or "off" or "blocked";
+    static void SettingsPage(TabPage tab,Label state,Button button,string explanation)
     {
+        state.Font=new Font(tab.Font.FontFamily,14,FontStyle.Bold);
+        state.SetBounds(24,22,480,52);
+        var note=new Label{Text=explanation};
+        note.SetBounds(24,78,470,56);
+        button.SetBounds(24,138,220,44);
+        tab.Controls.AddRange([state,note,button]);
+    }
+    void UpdateSettings()
+    {
+        var mode=Mode;
+        var connection=mode==Session.Nord ? "Built-in VPN":mode==Session.Own ? "VPN outside Beer Volcano":"Connection";
+        var protection=busy!="" ? "Checking…":status.State switch
+        {
+            "on"=>mode==Session.Nord ? "Download apps protected":mode==Session.Own ? "Download VPN not checked":"Download VPN unverified",
+            "setup"=>"Choose a connection",
+            "off"=>"Downloads stopped",
+            "blocked"=>"Downloads blocked",
+            _=>"Download VPN unverified"
+        };
+        connectionState.Text=connection+" · "+protection;
+        configureButton.Enabled=busy=="" && SettingsStopped;
+        var enabled=session.Seeding;
+        seedingState.Text=enabled ? "Seeding after completion is on":"Seeding after completion is off";
+        seedButton.Text=enabled ? "Disable seeding…":"Enable seeding…";
+        seedButton.Enabled=busy=="" && session.Ready && (status.State is "off" or "blocked");
+        folderEditor?.SetEditable(busy=="" && SettingsStopped);
+    }
+    static void Embed(TabPage tab,Form form)
+    {
+        form.TopLevel=false;
+        form.FormBorderStyle=FormBorderStyle.None;
+        form.Dock=DockStyle.Fill;
+        tab.Controls.Add(form);
+        form.Show();
+    }
+    void LoadSettingsTab()
+    {
+        if(settingsTabs.SelectedTab==foldersTab && folderEditor==null)
+        {
+            folderEditor=new FoldersDialog(session.DownloadFolder,session.Media,busy=="" && SettingsStopped,
+                async (downloads,library)=>{
+                    await operations.WaitAsync();
+                    try {await Task.Run(()=>session.SaveFolders(downloads,library));}
+                    finally {operations.Release();}
+                },()=>settings.Hide());
+            Embed(foldersTab,folderEditor);
+        }
+        if(settingsTabs.SelectedTab==languagesTab && languageEditor==null)
+        {
+            languageEditor=new Dialogs(false,Mode,ValidChoices() ?? new(),choices=>{
+                try
+                {
+                    session.Choose(choices);
+                    synced=null;
+                    Dispatch("status");
+                }
+                catch {MessageBox.Show(settings,"Could not save. Check folder access and retry.","Beer Volcano");}
+            },()=>settings.Hide());
+            Embed(languagesTab,languageEditor);
+        }
+    }
+    void ShowSettings(TabPage? tab=null)
+    {
+        if(tab!=null) settingsTabs.SelectedTab=tab;
         if(!settings.Visible) settings.Show();
+        LoadSettingsTab();
+        UpdateSettings();
         settings.Activate();
     }
     void Quit()
@@ -487,22 +542,18 @@ internal sealed class Desktop : Form
                 case "reload": plex.CoreWebView2?.Reload(); return;
                 case "downloads": Downloads(picking || !side.Visible); return;
                 case "fullscreen": Shortcut(Keys.F11); return;
-                case "browser": Open(BrowserTarget()); return;
-                case "settings": tools=false; ShowSettings(); await Render(); return;
-                case "plex":
-                    if(Playback.Load(session)==Playback.Browser) {settings.Hide(); Dispatch("browser"); return;}
-                    goto case "plexApp";
-                case "plexApp": settings.Hide(); Show(); WindowState=FormWindowState.Maximized; Activate(); return;
-                case "playback": await ChoosePlayback(); return;
-                case "folders": await ChooseFolders(); return;
+                case "settings": tools=false; ShowSettings(connectionTab); await Render(); return;
+                case "overview": tools=false; ShowSettings(overview); await Render(); return;
+                case "plex": settings.Hide(); Show(); WindowState=FormWindowState.Maximized; Activate(); return;
+                case "folders": ShowSettings(foldersTab); return;
                 case "tools": tools=!tools; await Render(); return;
                 case "library": if(Directory.Exists(session.Media)) Open(session.Media); return;
                 case "help": Open(Path.Combine(AppContext.BaseDirectory,"ui","resources","Guide.html")); return;
-                case "languages": Choose(); return;
-                case "seeding": await ChooseSeeding(); return;
+                case "languages": ShowSettings(languagesTab); return;
+                case "seeding": ShowSettings(seedingTab); return;
                 case "guard":
                 case "status": if(busy=="") await Refresh(true); return;
-                case "setup": await Setup(); return;
+                case "setup": ShowSettings(connectionTab); return;
                 case "quit":
                     if(busy!="" || dialog) return;
                     closing=true;
@@ -548,51 +599,11 @@ internal sealed class Desktop : Form
     static bool Retry(IWin32Window owner,string text)=>
         MessageBox.Show(owner,text,"Beer Volcano",MessageBoxButtons.RetryCancel,MessageBoxIcon.Warning)==DialogResult.Retry;
 
-    async Task ChoosePlayback()
-    {
-        if(dialog) return;
-        dialog=true;
-        try
-        {
-            ShowSettings();
-            if(Playback.Ask(settings,Playback.Load(session)) is not {} choice) return;
-            while(true)
-            {
-                try { Playback.Save(session,choice); break; }
-                catch(Exception e) when (e is IOException or UnauthorizedAccessException)
-                {
-                    if(!Retry(settings,"Could not save. Check access to your settings folder.")) return;
-                }
-            }
-        }
-        finally {dialog=false;}
-        await Render();
-    }
-
-    async Task ChooseFolders()
-    {
-        if(dialog || busy!="") return;
-        dialog=true;
-        try
-        {
-            ShowSettings();
-            using var form=new FoldersDialog(session.DownloadFolder,session.Media,status.State is "setup" or "off" or "blocked",
-                async (downloads,library)=>{
-                    await operations.WaitAsync();
-                    try {await Task.Run(()=>session.SaveFolders(downloads,library));}
-                    finally {operations.Release();}
-                });
-            form.ShowDialog(settings);
-        }
-        finally {dialog=false;}
-        await Render();
-    }
-
     async Task ChooseSeeding()
     {
         if(dialog || busy!="") return;
-        ShowSettings();
-        if(status.State!="off") return;
+        if(!session.Ready || status.State is not ("off" or "blocked")) return;
+        seedFeedback.Text="";
         dialog=true;
         try
         {
@@ -606,13 +617,16 @@ internal sealed class Desktop : Form
             await operations.WaitAsync();
             try { await Task.Run(()=>session.SaveSeeding(enable)); }
             finally { operations.Release(); }
+            seedFeedback.Text="Saved. Applies when the media apps next start.";
         }
+        catch {seedFeedback.Text="Could not save. Check that the media apps are stopped and try again.";}
         finally { dialog=false; busy=""; await Render(); }
     }
 
     async Task Setup()
     {
-        if(dialog || busy!="") return;
+        if(dialog || busy!="" || !SettingsStopped) return;
+        var askLanguages=!session.Ready || ValidChoices()==null;
         dialog=true;
         try
         {
@@ -623,39 +637,37 @@ internal sealed class Desktop : Form
             {
                 if(form.ShowDialog(settings)!=DialogResult.OK) return;
                 var (mode,user,password)=form.Connection;
+                Exception? failure=null;
+                busy="Saving…";
                 await operations.WaitAsync();
-                try {await Task.Run(()=>session.Configure(mode,user,password,true));break;}
-                catch {if(!Retry(settings,"Could not save. Start Docker Desktop in Linux mode and stop any running media apps.")) return;}
-                finally {operations.Release();}
+                try
+                {
+                    await Render();
+                    await Task.Run(()=>session.Configure(mode,user,password,true));
+                }
+                catch(Exception error) {failure=error;}
+                finally
+                {
+                    operations.Release();
+                    busy="";
+                    await Render();
+                }
+                if(failure==null) break;
+                if(!Retry(settings,"Could not save. Start Docker Desktop in Linux mode and stop any running media apps.")) return;
             }
         }
         finally {dialog=false;}
         await Refresh(false);
-        Choose();
+        if(askLanguages) ShowSettings(languagesTab);
     }
-    void Choose()
-    {
-        if(dialog) return;
-        dialog=true;
-        try
-        {
-            using var form=new Dialogs(false,Mode,ValidChoices() ?? new());
-            if(form.ShowDialog(settings.Visible?settings:this)!=DialogResult.OK) return;
-            session.Choose(form.Choice);
-            synced=null;
-            Dispatch("status");
-        }
-        finally {dialog=false;}
-    }
-
     async void HandleRequest(JsonObject request)
     {
         var action=(string?)request["action"];
         if(action=="close" || action=="downloads"){Downloads(action=="downloads");return;}
         if(action=="reload"){plex.Source=new Uri(RegularPlex);plex.Reload();return;}
         if(action=="watch"){await Watch(request);return;}
-        if(action is "start" or "stop" or "setup" or "languages"){Dispatch(action);return;}
-        if(action is not ("queue" or "local" or "search" or "add" or "transfer")) return;
+        if(action is "start" or "stop" or "setup" or "languages" or "settings"){Dispatch(action);return;}
+        if(action is not ("queue" or "local" or "library" or "episodes" or "search" or "add" or "transfer")) return;
         JsonObject result;
         await operations.WaitAsync();
         try
@@ -713,34 +725,10 @@ internal sealed class Desktop : Form
         side.Visible=true;
         Console.WriteLine("PASS WebView2 player full screen entered and exited");
     }
-    void CheckBrowser()
-    {
-        var found=DefaultBrowser.Find();
-        if(external.Image==null || external.Text!=(found is {} app ? "Open in "+app.Name : "Open in Browser"))
-            throw new InvalidDataException("Default browser");
-        // Inject HTTP registration results without changing the machine's associations.
-        var path=Application.ExecutablePath;
-        var configured=DefaultBrowser.Find(kind=>kind switch {2=>path,4=>"Test browser",_=>null});
-        var (label,image)=DefaultBrowser.Show(configured);
-        using var actual=(Bitmap)image;
-        using var icon=Icon.ExtractAssociatedIcon(path)!;
-        using var full=icon.ToBitmap();
-        using var expected=new Bitmap(full,24,24);
-        if(label!="Open in Test browser" || actual.Size!=expected.Size) throw new InvalidDataException("Browser label");
-        for(int y=0;y<24;y++) for(int x=0;x<24;x++)
-            if(actual.GetPixel(x,y)!=expected.GetPixel(x,y)) throw new InvalidDataException("Browser icon");
-        Console.WriteLine("PASS configured HTTP browser name and icon");
-        var (fallback,generic)=DefaultBrowser.Show(DefaultBrowser.Find(_=>null));
-        using var fallbackIcon=generic;
-        if(fallback!="Open in Browser" || generic.Size!=expected.Size) throw new InvalidDataException("Browser fallback");
-        Console.WriteLine("PASS browser fallback");
-    }
-
     async Task CheckTitles(string dir)
     {
         if(SearchLink("A & B#")!=RegularPlex+"index.html#!/search?query=A%20%26%20B%23" ||
-            IsPlex(new Uri("https://example.invalid/web/")) || BrowserTarget()!=RegularPlex ||
-            !BrowserTarget(new Uri(RegularPlex+"index.html#!/server/test/details?key=%2Flibrary%2Fmetadata%2F1&context=sample")).EndsWith("metadata%2F1"))
+            IsPlex(new Uri("https://example.invalid/web/")))
             throw new InvalidDataException("Playback link");
         await Script(plex,"""
             document.body.innerHTML='<main><div data-testid="preplay-mainTitle"><a data-testid="metadataTitleLink">Field Notes</a></div><div data-testid="preplay-secondTitle">Season 2 · Episode 3</div></main>'
@@ -816,10 +804,6 @@ internal sealed class Desktop : Form
             form.UseOutside();
             if(form.CredentialsEnabled || form.Connection!=(Session.Own,"","")) throw new InvalidDataException("Outside VPN fields");
         }
-        if(Playback.Load(session)!=Playback.App) throw new InvalidDataException("Playback default");
-        Playback.Save(session,Playback.Browser);
-        if(Playback.Load(session)!=Playback.Browser) throw new InvalidDataException("Playback persistence");
-        Playback.Save(session,Playback.App);
         var attempts=0;
         (string,string)? saved=null;
         Task Apply(string downloads,string library)
@@ -853,8 +837,8 @@ internal sealed class Desktop : Form
             if(pixel.A>0 && (pixel.R!=pixel.G || pixel.G!=pixel.B)) throw new InvalidDataException("Tray icon color");
         }
         tile.Save(Path.Combine(dir,"tray.png"));
-        if(toolbar.Controls.OfType<Button>().Any(button=>button.Image==null)) throw new InvalidDataException("Toolbar icons");
-        Console.WriteLine("PASS built-in and outside VPN fields, playback choice, folder retry, tray and toolbar icons");
+        if(toolbar.Controls.Count!=6 || toolbar.Controls.OfType<Button>().Any(button=>button.Image==null)) throw new InvalidDataException("Toolbar icons");
+        Console.WriteLine("PASS built-in and outside VPN fields, built-in playback toolbar, folder retry, tray and toolbar icons");
     }
 
     async Task CheckUI()
@@ -881,16 +865,31 @@ internal sealed class Desktop : Form
         await CheckSettingsSurfaces(dir);
         status=new("off","Downloads stopped. Plex is available.");
         await Render();
-        if(await Script(menu,"!!q('[data-action=languages]') && q('#mac-row').hidden && document.body.scrollWidth<=innerWidth")!="true")
-            throw new InvalidDataException("Settings");
-        if(await Script(menu,"!!q('[data-action=folders]') && !!q('[data-action=playback]') && !q('[data-action=plexApp]') && q('#vpn-title').textContent==='VPN · Built in' && !document.body.textContent.includes('NordVPN')")!="true")
-            throw new InvalidDataException("New settings controls");
-        if(await Script(menu,"q('[data-action=seeding]').textContent.includes('Off')")!="true") throw new InvalidDataException("Seeding default");
+        if(await Script(menu,"!!q('[data-action=settings]') && q('#mac-row').hidden && document.body.scrollWidth<=innerWidth && q('#main button').textContent==='Open Plex' && q('#seed-state').textContent==='Off'")!="true")
+            throw new InvalidDataException("Settings and built-in playback");
+        var protection=await Script(menu,"""
+            render({actions:{plex:'Open Plex',settings:'Settings'},state:'on',message:'Ready',seeding:true,connection:'nordvpn',platform:'windows',playback:'browser'});
+            q('#media-vpn').textContent==='Protected' && q('#seed-state').textContent==='On' && q('#main button').textContent==='Open Plex' &&
+                !q('[data-action=playback]') && !q('[data-action=plexApp]')
+            """);
+        if(protection!="true") throw new InvalidDataException("Running protection and seeding");
+        foreach(var tab in new[]{connectionTab,foldersTab,languagesTab,seedingTab})
+        {
+            ShowSettings(tab);
+            if(settingsTabs.SelectedTab!=tab || tab.Controls.Count==0 || tab.FindForm()!=settings)
+                throw new InvalidDataException("Unified settings tab "+tab.Text);
+        }
+        status=new("on","Running");
+        UpdateSettings();
+        if(configureButton.Enabled || seedButton.Enabled || folderEditor?.CanSave!=false)
+            throw new InvalidDataException("Stopped-only settings enabled while running");
+        ShowSettings(overview);
+        status=new("off","Downloads stopped. Plex is available.");
+        await Render();
         await Capture(menu,"settings");
         settings.Hide();
         await CheckFullScreen();
         await CheckTitles(dir);
-        CheckBrowser();
         using(var strip=new Bitmap(toolbar.Width,toolbar.Height))
         {
             toolbar.DrawToBitmap(strip,new Rectangle(Point.Empty,toolbar.Size));
@@ -898,7 +897,11 @@ internal sealed class Desktop : Form
         }
         await Script(side,"document.querySelector('#languages').click()");
         await Task.Delay(300);
-        if(!received) throw new InvalidDataException("Language control");
+        if(!received.Contains("languages")) throw new InvalidDataException("Language control");
+        await Script(side,"for(const action of ['settings','library','episodes']) window.chrome.webview.postMessage({action})");
+        await Task.Delay(300);
+        if(!received.IsSupersetOf(["settings","library","episodes"]))
+            throw new InvalidDataException("Settings and read-only request messages");
         await Capture(side,"stopped");
         var review=await Script(side,"""
             sessionState('on','','nordvpn');
@@ -941,44 +944,5 @@ internal sealed class Desktop : Form
         Console.WriteLine("PASS Docker offline help points to the Windows system tray");
         Console.WriteLine("PASS native Windows preferences, WebView2 Downloads, permission and cancellation");
         Quit();
-    }
-}
-
-// The name and icon of the browser that Windows uses for web links.
-internal static class DefaultBrowser
-{
-    [DllImport("shlwapi.dll",CharSet=CharSet.Unicode,ExactSpelling=true)]
-    static extern int AssocQueryStringW(int flags,int kind,string association,string? extra,StringBuilder? result,ref int length);
-
-    public static (string Path,string Name)? Find(Func<int,string?>? query=null)
-    {
-        static string? Query(int kind)
-        {
-            const int protocol=0x1000;
-            var length=1024;
-            var result=new StringBuilder(length);
-            return AssocQueryStringW(protocol,kind,"http","open",result,ref length)==0 ? result.ToString() : null;
-        }
-        // 2 is the program path and 4 is its display name. OpenWith means no default is set.
-        query??=Query;
-        var path=query(2);
-        var name=query(4);
-        return path!=null && !string.IsNullOrWhiteSpace(name) && File.Exists(path) &&
-            !Path.GetFileName(path).Equals("OpenWith.exe",StringComparison.OrdinalIgnoreCase) ? (path,name) : null;
-    }
-
-    public static (string label,Image icon) Show((string Path,string Name)? browser)
-    {
-        if(browser is {} found)
-        {
-            try
-            {
-                using var icon=Icon.ExtractAssociatedIcon(found.Path);
-                if(icon!=null) { using var full=icon.ToBitmap(); return ("Open in "+found.Name,new Bitmap(full,24,24)); }
-            }
-            catch(Exception e) when (e is IOException or ArgumentException or UnauthorizedAccessException) {}
-        }
-        using var generic=SystemIcons.Application.ToBitmap();
-        return ("Open in Browser",new Bitmap(generic,24,24));
     }
 }

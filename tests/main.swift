@@ -186,8 +186,8 @@ func checkFolders() throws {
         precondition(before==(app.media.path,app.downloadFolder.path,text("compose.json"),text("folders.json")),why)
     }
     let standard=home.appendingPathComponent("Movies/Beer Volcano")
-    precondition(app.actions["folders"]=="Download and library folders" && app.actions["playback"]=="Choose where Plex opens")
-    precondition(app.actions["plexApp"]=="Open Plex in Beer Volcano")
+    precondition(app.actions["folders"]=="Download and library folders" && app.actions["settings"]=="Settings")
+    precondition(app.actions["plex"]=="Open Plex" && app.actions["playback"]==nil && app.actions["plexApp"]==nil)
     guard app.actions["library"]=="Open library folder" else { throw Failure("Library action label does not match Windows.") }
     precondition(app.media.path==standard.path && app.downloadFolder.path==standard.appendingPathComponent("Incoming").path)
     try app.save(.selfManaged)
