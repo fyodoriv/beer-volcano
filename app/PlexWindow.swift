@@ -642,6 +642,7 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
           const inventory={1:{have:2,total:10},2:{have:10,total:10},3:{have:1,total:null},4:{have:0,total:8}};
           const library={protected:true,rows:[],count:0,progress:{status:'10 episodes imported',available:true,inventory,monitored:[1,2]}};
           response('queue',library);
+          if(!$('#focus .row').textContent.includes('Season 2 · 10 episodes imported'))return 'unscoped count';
           const complete=$('#focus .season');
           if(!complete.innerText.includes('Season 2')||!complete.innerText.includes('10 of 10')||complete.querySelector('button')||
              document.querySelectorAll('#focus .complete').length!==1||!$('#focus .watch'))return 'complete season';

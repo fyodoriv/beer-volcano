@@ -759,6 +759,7 @@ internal sealed class Desktop : Form
               response('local',{selfManaged:true,results:[{title:'Field Notes',kind:'show',id:7,year:2026,seasons:[1,2],state:'Added'}]});
               const inventory={1:{have:2,total:10},2:{have:10,total:10}};
               response('queue',{selfManaged:true,count:0,rows:[],progress:{status:'10 episodes imported',available:true,inventory}});
+              if(!$('#focus .row').textContent.includes('Season 2 · 10 episodes imported'))return false;
               const complete=$('#focus .season');
               if(!complete.querySelector('.complete')||complete.querySelector('button')||!$('#focus .watch'))return false;
               $('#focus .request').click();

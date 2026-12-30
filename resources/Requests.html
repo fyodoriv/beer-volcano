@@ -405,12 +405,13 @@ function pin(item,progress,rows=[]){
  const pct=progress.percent==null?'':progress.percent+'%';
  if(following)card.append(node('small',['Now in Plex',item.year,visibleTitle?.season?'Season '+visibleTitle.season:''].filter(Boolean).join(' · '),'context'));
  card.append(node('strong',[item.title,pickerTitle&&item.year].filter(Boolean).join(' · ')));
- row.append(node('small',[progress.episode,progress.status].filter(Boolean).join(' · ')),node('b',pct));card.append(row);
+ const selected=item.scope==='firstSeason'?1:Number(item.scope?.split(':')[1]);
+ const scopeLabel=progress.episode||(selected?'Season '+selected:'');
+ row.append(node('small',[scopeLabel,progress.status].filter(Boolean).join(' · ')),node('b',pct));card.append(row);
  if(pct){
   const bar=node('progress');bar.max=100;bar.value=progress.percent;bar.setAttribute('aria-label',item.title+' progress');card.append(bar)
  }
  transferDetails(card,progress);
- const selected=item.scope==='firstSeason'?1:Number(item.scope?.split(':')[1]);
  const listed=item.kind==='show'&&seasonList(card,{...item,state:true,monitored:progress.monitored??item.monitored},progress.inventory,rows,selected,expanded);
  if(item.notice)card.append(node('p',item.notice));
  if(progress.available||progress.status==='Imported'){
