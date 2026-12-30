@@ -76,6 +76,8 @@ func checkConnections() throws {
     }
     try app.write(Data(),"initialized")
     let originalSettings=try Data(contentsOf:app.path("config/transmission/settings.json"))
+    try app.write(Data("broken".utf8),"config/transmission/settings.json")
+    precondition(app.seedingState==nil)
     let custom=Data(#"{"ratio_limit":1.25,"ratio_limit_enabled":true,"rpc_port":9091}"#.utf8)
     try app.write(custom,"config/transmission/settings.json")
     try app.applySeeding()

@@ -393,9 +393,9 @@ final class PlexMenu: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
         }
         connectionState.stringValue="\(mode) · \(idle ? status:"Checking…")"
         connectionButton.isEnabled=idle && settingsStopped
-        seedState.stringValue=session.seeding ? "Seeding after completion is on":"Seeding after completion is off"
+        seedState.stringValue=session.seedingState.map{$0 ? "Seeding after completion is on":"Seeding after completion is off"} ?? "Seeding status unknown"
         seedButton.title=session.seeding ? "Disable seeding…":"Enable seeding…"
-        seedButton.isEnabled=idle && seedEditable
+        seedButton.isEnabled=idle && seedEditable && session.seedingState != nil
         folders.setEditable(idle && settingsStopped)
     }
     func showSettings(_ group:String) {
@@ -666,7 +666,7 @@ final class PlexMenu: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
           if(!document.documentElement.classList.contains('mac'))return 'missing Mac menu';
           for(const state of ["setup","off","on","partial","blocked","unavailable","error"]){
             const message="Downloads use a separate VPN. Your Mac connection stays independent.";
-            const size=render({actions,state,message,connection:"nordvpn",macVPN:"Disconnected"});
+            const size=render({actions,state,message,seeding:false,connection:"nordvpn",macVPN:"Disconnected"});
             if(state==="off" && q("#seed-state").textContent!=="Off")return "seeding default";
             if(state==="on" && (q("#main button").dataset.action!=="plex" || !q("[data-action=tools]") || q("[data-action=queue]")))return "settings hierarchy";
             if(state==="on" && !q("#detail").textContent.includes("Downloads in Plex"))return "missing Plex hint";
@@ -705,6 +705,7 @@ final class PlexMenu: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
           render({actions,state:"on",message:"Ready",playback:"browser",seeding:true,connection:"nordvpn",macVPN:"Disconnected"});
           if(q("#vpn-title").textContent!=="VPN · Built in"||document.body.textContent.includes("NordVPN")||q("#main button").textContent!=="Open Plex"||q("#seed-state").textContent!=="On"||q("#media-vpn").textContent!=="Protected")return "running protection and seeding";
           render({actions,state:"on",message:"Ready",connection:"unknown"});
+          if(q("#seed-state").textContent!=="Unknown")return "unreadable seeding";
           if(q("#media-vpn").textContent!=="Unverified")return "unknown connection claimed protection";
           render({actions,state:"blocked",message:"Ready",connection:"self-managed"});
           if(q("#media-vpn").textContent!=="Blocked")return "blocked connection status";
@@ -895,7 +896,7 @@ final class PlexMenu: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
         if let button=bar.button {configureIcon(button)}
         guard ready else {return}
         if state != "on" || !working.isEmpty {showingTools=false}
-        let data:[String:Any]=["actions":actions,"seeding":session.seeding,"state":state,"message":message,"busy":working,"macVPN":macVPN,"tools":showingTools,"connection":connection]
+        let data:[String:Any]=["actions":actions,"seeding":session.seedValue,"state":state,"message":message,"busy":working,"macVPN":macVPN,"tools":showingTools,"connection":connection]
         guard let output=try? JSONSerialization.data(withJSONObject:data),let json=String(data:output,encoding:.utf8) else{return}
         web.evaluateJavaScript("render(\(json))"){ result,_ in
             if let h=result as? NSNumber {self.panel.contentSize=NSSize(width:356,height:h.doubleValue)}

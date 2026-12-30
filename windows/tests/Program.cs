@@ -94,6 +94,8 @@ try
     Check(!session.Seeding,"seeding default");
     var transferPath=session.At("config/transmission/settings.json");
     var defaults=File.ReadAllText(transferPath);
+    File.WriteAllText(transferPath,"broken");
+    Check(session.SeedingState==null,"unknown seeding");
     const string custom="""{"ratio_limit":1.25,"ratio_limit_enabled":true,"rpc_port":9091}""";
     File.WriteAllText(transferPath,custom);
     session.ApplySeeding();
@@ -150,6 +152,7 @@ try
     session.Configure(Session.Own,"","",true);
     calls.Clear();
     session.Start();
+    Check(session.Check(false).Connection(Session.Nord)=="unknown","unchecked mode cannot claim protection");
     Check(session.Check(true).State=="on" && !calls.Contains("run") && !calls.Contains("exec"),"self-managed");
     fault="label";
     Check(session.Check(false).State=="blocked" && active.Count==0,"mode mismatch");

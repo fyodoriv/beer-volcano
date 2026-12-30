@@ -89,6 +89,7 @@ button:disabled{cursor:default}
 .mac dialog{background:var(--card);border-radius:24px;padding:20px;border:1px solid var(--rim);box-shadow:0 16px 48px #0003}
 .mac dialog::backdrop{background:#0006;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
 .mac dialog button+button{margin-top:12px}
+.mac #episodes .row button{margin-top:8px}
 @media(prefers-color-scheme:dark){.mac button:enabled:hover,.mac select:enabled:hover{filter:brightness(1.14)}}
 @media(prefers-contrast:more){.mac{--rim:var(--muted)}.mac button,.mac input,.mac select{box-shadow:inset 0 0 0 1px currentColor}}
 @media(prefers-reduced-motion:reduce){.mac button:enabled:active{transform:none}}
@@ -124,7 +125,7 @@ button:disabled{cursor:default}
 .seasons summary:hover,.seasons summary:active{color:var(--text)}
 .seasons+.watch{margin-top:6px}
 /* The same trusted view floats over Plex or docks as Downloads. */
-.picker #languages,.picker #languageDetail,.picker #queueHeader h2,.picker #rates,.picker #queue,.picker:not(.editing) #tools label,.picker:not(.editing) form,.picker #session[data-action=stop],.picker .actions,.picker #policy{display:none}
+.picker #languages,.picker #languageDetail,.picker #queueHeader h2,.picker #rates,.picker #queue,.picker:not(.editing) #tools label,.picker:not(.editing) form,.picker #session[data-action=stop],.picker #library,.picker #settings,.picker #policy{display:none}
 .picker #queueHeader{justify-content:center;margin-top:0}
 .picker #refresh{width:100%}
 .picker body{padding:16px 20px;border:0}
@@ -135,15 +136,43 @@ button:disabled{cursor:default}
 .picker .season{padding-block:12px}
 .picker #results button:not(.primary):not(.request){margin-top:6px;width:100%}
 #activityLink{width:100%;margin:8px 0}
+#seeding{display:block;font-size:14px;font-weight:500;color:var(--muted)}
+#settings{margin-left:auto;font-size:14px}
+#library,#filter,#numbers,.libraryItem,.series,.choose{width:100%;margin-top:8px}
+.libraryItem{text-align:left}
+.libraryItem small,.episodeOption small{display:block;font-weight:400;color:var(--muted)}
+.season .episodeLink{padding:4px 2px;text-align:left;background:none;border:0;flex:1;color:var(--text);font-size:15px}
+.episodeLink small{color:var(--gold)}
+.episodeLink:hover small{text-decoration:underline}
+.series,.choose{color:var(--gold)}
+#episodes{max-width:410px;max-height:96dvh}
+#episodes[open]{display:flex;flex-direction:column}
+#episodes h2{max-height:20vh;overflow:auto;margin-top:0}
+#episodes .row button{margin-top:8px}
+#choices{overflow:auto}
+.episodeOption{display:flex;align-items:center;gap:8px;min-height:52px;margin:0;padding:5px 3px;border-top:1px solid var(--edge);cursor:pointer;color:var(--text)}
+.episodeOption input{flex:none;min-height:20px;width:20px;height:20px;border-radius:5px;accent-color:var(--tint,var(--gold))}
+.episodeOption.currentEpisode,.episodeOption:has(:checked){background:color-mix(in srgb,var(--gold) 10%,transparent)}
+.episodeOption:has(:enabled):hover{color:var(--gold)}
+.actions select{width:auto;flex:1;min-width:110px;appearance:auto;margin:0;font-size:14px}
+.actions .remove{flex-basis:100%}
+.pack{margin-top:8px}
 </style></head>
 <body>
-<header><div><span>Beer Volcano</span><h1>Downloads</h1></div><button id="close" aria-label="Close downloads">×</button></header>
+<header><div><span>Beer Volcano</span><h1>Downloads</h1></div><button id="settings">Settings</button><button id="close" aria-label="Close downloads">×</button></header>
 <main>
 <p id="player" role="status"></p><button id="reload" hidden>Retry Plex</button>
-<div id="connection" class="row"><p id="status" role="status">Checking connection…</p><button id="session" hidden></button></div>
+<div id="connection" class="row"><div><p id="status" role="status">Checking connection…</p><small id="seeding">Seeding unknown</small></div><button id="session" hidden></button></div>
 <p id="networkWarning" role="status" hidden>You manage the connection. If your VPN drops, transfers can continue.</p>
 <button id="languages"><b>Audio and subtitles</b><span>Change</span></button>
 <p role="status" id="languageDetail"></p>
+<dialog id="episodes" aria-labelledby="episodeTitle">
+<h2 id="episodeTitle"></h2>
+<p id="episodeHint" role="status"></p>
+<label id="manual" hidden>Episode numbers<input id="numbers" placeholder="1, 3, 4" autocomplete="off" maxlength="500"></label>
+<div id="choices"></div>
+<div class="row"><button id="cancelEpisodes" autofocus>Cancel</button><button class="primary" id="episodeReview" disabled>Review episodes</button></div>
+</dialog>
 <dialog id="review" aria-labelledby="selection" aria-describedby="terms">
 <small>Review permission</small>
 <h2 id="selection"></h2>
@@ -168,7 +197,10 @@ button:disabled{cursor:default}
 <p id="alerts" role="status"></p><section id="results" aria-label="Matches"></section>
 <div class="row" id="queueHeader"><h2>Activity <small id="count"></small></h2><button id="refresh">Refresh</button></div>
 <div id="rates" class="rates" role="group" aria-label="All transfers"></div>
-<section id="queue" aria-label="Download activity"></section></div>
+<section id="queue" aria-label="Download activity"></section>
+<button id="library" aria-controls="collection" aria-expanded="false">My library</button>
+<section id="collection" hidden><input type="search" id="filter" aria-label="Filter library" placeholder="Filter library"><div id="shelf"></div></section>
+</div>
 <button id="activityLink" hidden>View downloads</button>
 <p id="policy"><strong>Authorized media only</strong>Use sources that allow downloading and sharing. Transfers can upload to others.</p>
 </main>
@@ -177,6 +209,148 @@ if(window.webkit?.messageHandlers?.requests)document.documentElement.classList.a
 const $=s=>document.querySelector(s);
 const node=(tag,txt,cls)=>{let el=document.createElement(tag);if(txt!=null)el.textContent=txt;if(cls)el.className=cls;return el};
 const send=obj=>window.chrome?.webview ? window.chrome.webview.postMessage(obj) : window.webkit.messageHandlers.requests.postMessage(obj);
+// The panel owns these lists. Changing titles or sessions invalidates open
+// selections. Replies from an earlier view cannot populate the next one.
+let transfers=[],episodeView=null,libraryItems=null,libraryPending=false;
+function showSeeding(enabled){
+ $('#seeding').textContent='Seeding '+(enabled===true?'on':enabled===false?'off':'unknown')
+}
+$('#settings').onclick=()=>send({action:'settings'});
+function clearBrowse(){
+ closeEpisodes();
+ libraryPending=false;libraryItems=null;
+ $('#library').removeAttribute('aria-busy');$('#library').textContent='My library';
+ $('#collection').hidden=true;
+ $('#shelf').replaceChildren();
+ $('#filter').value='';
+ $('#library').setAttribute('aria-expanded','false')
+}
+$('#library').onclick=()=>{
+ if(libraryItems){clearBrowse();return}
+ if(pending||fetching||currentState!=='on')return;
+ libraryPending=true;
+ $('#library').textContent='Loading…';
+ $('#library').setAttribute('aria-busy','true');
+ busy(true);send({action:'library'})
+};
+$('#filter').oninput=renderLibrary;
+function renderLibrary(){
+ if(!libraryItems)return;
+ const list=$('#shelf'),term=$('#filter').value.trim().toLowerCase();
+ const filtered=libraryItems.filter(item=>item.title.toLowerCase().includes(term));
+ const visible=filtered.slice(0,50);
+ list.replaceChildren();
+ if(!filtered.length)list.append(node('p',term?'No matching titles.':'Your library is empty.'));
+ if(visible.length<filtered.length)list.append(node('p','Showing 50 of '+filtered.length+'. Filter by title to narrow the list.'));
+ for(const item of visible){
+  const current=transfers.filter(x=>x.id===item.id&&x.kind===item.kind);
+  const button=command(null,'libraryItem',()=>{
+   if(pending||fetching)return;
+   clearBrowse();following=false;
+   tracked={kind:item.kind,title:item.title,id:item.id,year:item.year,scope:'all'};
+   $('#results').replaceChildren();
+   pin(tracked,{status:'Checking progress…'});activity();window.scrollTo(0,0)
+  });
+  button.append(node('span',item.title),node('small',[item.kind==='show'?'TV':'Movie',item.year,item.state].filter(Boolean).join(' · ')));
+  if(current.length)button.append(node('small',transferSummary(current)));
+  list.append(button)
+ }
+}
+function closeEpisodes(){
+ episodeView=null;
+ if($('#episodes').open)$('#episodes').close();
+ $('#choices').replaceChildren()
+}
+$('#cancelEpisodes').onclick=closeEpisodes;
+$('#episodes').oncancel=closeEpisodes;
+function chooseEpisodes(item,season){
+ if(pending||fetching||reviewing||removing||verificationFailed||currentState!=='on')return;
+ const scope='season:'+season;
+ const episode=visibleTitle?.title===item.title&&season===visibleTitle.season?visibleTitle.episode:null;
+ episodeView={item,scope,season,episode};
+ $('#episodeTitle').textContent=item.title+' · Season '+season;
+ $('#numbers').value=episode||'';
+ $('#manual').hidden=!!item.state;
+ $('#choices').replaceChildren();
+ $('#episodeHint').textContent=item.state?'Checking episodes…':'Enter episode numbers separated by commas. The app checks availability after you confirm.';
+ episodeCount();
+ $('#episodes').showModal();
+ if(item.state){
+  busy(true);
+  send({action:'episodes',kind:'show',id:item.id,title:item.title,year:item.year,scope})
+ }
+}
+function selectedEpisodes(){
+ const input=$('#numbers').value.trim();
+ if(!episodeView)return [];
+ if(!episodeView.item.state){
+  if(!/^[1-9]\d{0,3}(?:\s*,\s*[1-9]\d{0,3})*$/.test(input))return [];
+  return [...new Set(input.split(',').map(Number))].sort((a,b)=>a-b)
+ }
+ return [...document.querySelectorAll('#choices input:checked:not(:disabled)')].map(c=>Number(c.value))
+}
+function episodeCount(){
+ const count=selectedEpisodes().length;
+ $('#episodeReview').disabled=!count||pending||fetching||verificationFailed;
+ $('#episodeReview').textContent=count?'Review '+count+' episode'+(count===1?'':'s'):'Review episodes'
+}
+$('#numbers').oninput=episodeCount;
+$('#choices').onchange=episodeCount;
+$('#episodeReview').onclick=()=>{
+ const numbers=selectedEpisodes();
+ if(!numbers.length||pending||fetching||!episodeView||verificationFailed)return;
+ const {item,scope}=episodeView;closeEpisodes();
+ review(item,scope,true,numbers)
+};
+function renderEpisodes(episodes){
+ if(!episodeView)return;
+ const {item,season}=episodeView;
+ const previous=episodeView.episode?[episodeView.episode]:selectedEpisodes();
+ const list=$('#choices');list.replaceChildren();
+ const managed=new Set();
+ $('#episodeHint').textContent=!episodes.length?'No episode list available yet. Try again later.':
+  episodes.every(ep=>ep.have)?'All episodes downloaded.':'Select missing episodes to download.';
+ for(const ep of episodes){
+  const active=transfers.find(x=>x.kind==='show'&&x.id===item.id&&x.season===season&&x.episodeNumber===ep.number);
+  const label=node('label',null,'episodeOption'),check=node('input');
+  check.type='checkbox';check.value=ep.number;
+  check.disabled=!!(ep.have||!ep.aired||active);
+  check.checked=!check.disabled&&previous.includes(ep.number);
+  const text=node('span','E'+ep.number+(ep.title?' · '+ep.title:''));
+  text.append(node('small',active?transferSummary([active]):ep.have?'Downloaded':ep.aired?'Missing':'Not aired or air date unknown'));
+  if(active){
+   const details=node('div');
+   transferDetails(details,active);
+   text.append(details)
+  }
+  label.append(check,text);list.append(label);
+  if(active?.transfer&&!managed.has(active.transfer)){
+   controls(list,active);managed.add(active.transfer)
+  }
+  if(ep.number===episodeView.episode){
+   label.classList.add('currentEpisode');
+   label.scrollIntoView({block:'center'})
+  }
+ }
+ episodeCount()
+}
+function amount(bytes){
+ return Number.isFinite(bytes)?speed(bytes).replace('/s',''):'Unknown size'
+}
+function distinct(rows){
+ const seen=new Set();
+ return rows.filter(row=>{
+  const id=row.group??row.transfer;
+  if(id==null)return true;
+  if(seen.has(id))return false;
+  seen.add(id);return true
+ })
+}
+function transferSummary(rows){
+ const group=distinct(rows);
+ const left=group.every(row=>Number.isFinite(row.remaining))?group.reduce((sum,row)=>sum+row.remaining,0):null;
+ return [group.length===1?group[0].status:group.length+' transfers',group.length===1&&group[0].percent!=null?group[0].percent+'%':'',left==null?'':amount(left)+' left'].filter(Boolean).join(' · ')
+}
 function showLanguages(audio,subs,detail){
  const label="Audio · "+audio+"\nSubtitles · "+subs;
  if($("#languages b").textContent!==label)$("#languages b").textContent=label;
@@ -195,15 +369,19 @@ function dismiss(){
 }
 $('#cancel').onclick=dismiss;
 $('#review').oncancel=dismiss;
-function review(item,scope,missingOnly=false){
+function review(item,scope,missingOnly=false,episodeNumbers){
  if(pending||fetching||reviewing||currentState!=='on'||currentWork)return;
- const part=item.kind==='movie'?'Movie':'Season '+(scope==='firstSeason'?1:scope.split(':')[1]);
+ const part=item.kind==='movie'?'Movie':scope==='series'?'Entire show':'Season '+(scope==='firstSeason'?1:scope.split(':')[1])+
+  (episodeNumbers?' · Episodes '+episodeNumbers.join(', '):'');
  $('#selection').textContent=[item.title,item.year||'',part].filter(Boolean).join(' · ');
- $('#terms').textContent=(missingOnly?
+ $('#terms').textContent=(scope==='series'?
+  'Search every regular season for missing episodes that have aired. Skip specials and future episodes.':episodeNumbers?
+  'Search only for the selected episodes that have aired and are still missing.':missingOnly?
   'Search only for missing episodes that have aired. This won’t change which seasons you follow.':item.kind==='movie'?
   'This request can include later quality upgrades.':
-  'This request can include later episodes in this season and quality upgrades.')+' Transfers can upload to others.'+(selfManaged?' VPN protection is not checked.':'');
+  'This request can include later episodes in this season and quality upgrades.')+(item.kind==='show'?' A release can include other episodes in a pack.':'')+' Transfers can upload to others.'+(selfManaged?' VPN protection is not checked.':'');
  reviewing={kind:item.kind,id:item.id,year:item.year,title:item.title,scope,missingOnly,extend:!!item.state};
+ if(episodeNumbers)reviewing.episodeNumbers=episodeNumbers;
  $('#review').showModal()
 }
 $('#approve').onclick=event=>{if(event.isTrusted)approveReview()};
@@ -221,11 +399,44 @@ let visibleTitle=null, following=false, localRequest=null, queuedTitle=null, rem
 // The open picker belongs to this panel only. A title change closes it
 // before a different selection can inherit permission or a search response.
 let pickerTitle=null;
+// The native toolbar reads this short summary only in the app view. Plex
+// never receives a title match, episode count or any download data.
+let summary='',nextCheck=0,previewEpisode=null;
+function titleSummary(item){
+ if(pickerTitle||currentWork||currentState!=='on'||!item)return '';
+ const changed=['title','year','season','episode'].some(k=>item[k]!==visibleTitle?.[k]);
+ if(changed||!following){
+  summary='';previewEpisode=null;nextCheck=Date.now()+12000;
+  visibleTitle=null;followTitle(item)
+ }else if(Date.now()>=nextCheck&&!pending&&!fetching){
+  nextCheck=Date.now()+12000;
+  if(tracked)activity();
+  else{queuedTitle=item;checkTitle()}
+ }
+ if(verificationFailed||!summary)return '';
+ const name=item.title.length>23?item.title.slice(0,22)+'…':item.title;
+ return name+' · '+summary
+}
+function updateSummary(item,progress,rows){
+ const season=visibleTitle?.season,episode=visibleTitle?.episode;
+ const prefix=season?'S'+season+(episode?' E'+episode:'')+' · ':'';
+ const matching=rows.filter(row=>row.kind===item.kind&&row.id===item.id&&
+  (!season||row.season===season)&&(!episode||row.episodeNumber===episode));
+ const counts=progress.inventory?.[season];
+ if(matching.length)summary=prefix+transferSummary(matching);
+ else if(episode&&counts&&item.kind==='show'&&!episodeView&&!pending&&!fetching){
+  summary='';
+  previewEpisode=visibleTitle;busy(true);
+  send({action:'episodes',kind:'show',id:item.id,title:item.title,year:item.year,scope:'season:'+season})
+ }else if(counts?.total&&counts.have!=null)summary=prefix+counts.have+' of '+counts.total+' episodes';
+ else summary=prefix+(progress.status==='Imported'?'Downloaded':progress.status)
+}
+
 // Only one search can be pending. Switching views invalidates its reply.
 let searchCurrent=false;
 function picker(item){
  dismiss();keepFiles();
- pickerTitle=item;
+ summary='';previewEpisode=null;clearBrowse();pickerTitle=item;
  searchCurrent=false;
  document.documentElement.classList.toggle('editing',false);
  document.documentElement.classList.toggle('picker',!!item);
@@ -241,15 +452,15 @@ function picker(item){
 $('#activityLink').onclick=()=>send({action:'downloads'});
 function checkPicker(item){
  if(!pickerTitle)return;
- if(['title','year','season'].some(k=>item?.[k]!==pickerTitle[k])){
+ if(['title','year','season','episode'].some(k=>item?.[k]!==pickerTitle[k])){
   picker(null);send({action:'close'});return
  }
  followTitle(item)
 }
 function followTitle(item){
  if(currentState!=='on'||currentWork)item=null;
- if(['title','year','season'].every(k=>item?.[k]===visibleTitle?.[k]))return;
- visibleTitle=item;queuedTitle=null;
+ if(['title','year','season','episode'].every(k=>item?.[k]===visibleTitle?.[k]))return;
+ summary='';previewEpisode=null;clearBrowse();visibleTitle=item;queuedTitle=null;
  if(!item&&!following){dismiss();keepFiles();return}
  dismiss();keepFiles();nextSearch=null;
  tracked=null;following=!!item;
@@ -277,6 +488,7 @@ function showMatch(item,data){
   return
  }
  const status=data.partial?'Couldn’t check the whole library.':matches.length?'Choose the right title below.':'No match in Beer Volcano’s library.';
+ summary=data.partial?'':matches.length?'Choose a match':'No local match';
  pin(item,{status});
  if(matches.length)showResults(matches)
 }
@@ -308,28 +520,46 @@ $('#delete').onclick=e=>{
  if(!e.isTrusted||!removing||!$('#remove').open)return;
  const item=removing;keepFiles();changeTransfer(item,'delete')
 };
-function changeTransfer(item,operation){
+function changeTransfer(item,operation,priority){
  if(!item.transfer||reviewing||pending||fetching||verificationFailed||currentState!=='on'||currentWork)return;
- busy(true);
+ closeEpisodes();busy(true);
  $('#actionError').replaceChildren();
  submitted=item;
- const label=({pause:'Pausing…',resume:'Resuming…',delete:'Deleting download…'})[operation];
+ const label=({priority:'Saving priority…',pause:'Pausing…',resume:'Resuming…',delete:'Deleting download…'})[operation];
  $('#alerts').textContent=label;
  for(const group of document.querySelectorAll('.actions'))if(group.dataset.transfer===item.transfer){
   group.setAttribute('aria-busy','true');
+  if(operation==='priority'){group.querySelector('select')?.replaceChildren(new Option(label));continue}
   (operation==='delete'?group.lastChild:group.firstChild).textContent=label
  }
- send({action:'transfer',operation,kind:item.kind,id:item.id,season:item.season??null,transfer:item.transfer,confirmed:true})
+ send({action:'transfer',operation,...(operation==='priority'?{priority}:{}),kind:item.kind,id:item.id,season:item.season??null,transfer:item.transfer,confirmed:true})
 }
 function controls(card,item){
- if(!item?.transfer)return;
+ if(!item?.transfer){
+  if(item?.sharedCount>1)card.append(node('p','Shared transfer · '+item.sharedCount+' entries. Controls unavailable because its scope could not be verified.','pack'));
+  return
+ }
  const row=node('div',null,'actions');row.dataset.transfer=item.transfer;
  const op=item.paused?'resume':'pause';
  row.append(command(item.paused?'Resume':'Pause',op,e=>{if(e.isTrusted)changeTransfer(item,op)}));
+ if(item.sharedCount>1)card.append(node('p','Controls apply to all '+item.sharedCount+' episodes in this transfer.','pack'));
+ if([-1,0,1].includes(item.priority)){
+  const priority=node('select');
+  priority.setAttribute('aria-label','Download priority for '+item.title);
+  for(const [value,name] of [[1,'High'],[0,'Normal'],[-1,'Low']])priority.append(new Option(name+' priority',value));
+  priority.value=item.priority;
+  priority.onchange=e=>{
+   const value=Number(priority.value);
+   priority.blur();
+   priority.value=item.priority;
+   if(e.isTrusted&&value!==item.priority)changeTransfer(item,'priority',value)
+  };
+  row.append(priority)
+ }
  row.append(command('Delete download','remove',()=>{
   if(pending||fetching||reviewing||removing||verificationFailed)return;
-  removing=item;
-  $('#removeTitle').textContent=[item.title,item.year,item.season?'Season '+item.season:null].filter(Boolean).join(' · ');
+  closeEpisodes();removing=item;
+  $('#removeTitle').textContent=[item.title,item.year,item.season?'Season '+item.season:null,item.sharedCount>1?item.sharedCount+' episodes':item.episodeNumber?'Episode '+item.episodeNumber:null].filter(Boolean).join(' · ');
   $('#remove').showModal()
  }));
  card.append(row);
@@ -358,6 +588,7 @@ function waitTime(seconds){
  return [hours?hours+' hr':'',mins%60?mins%60+' min':'','left'].filter(Boolean).join(' ')
 }
 function transferDetails(card,item){
+ if(Number.isFinite(item.remaining))card.append(node('p',amount(item.remaining)+' left'+(item.size?' of '+amount(item.size):'')));
  if(item.status==='Downloading')card.append(node('p',waitTime(item.rates?.eta),'wait'));
  if(item.rates){
   const rates=node('div',null,'rates');
@@ -381,16 +612,17 @@ function seasonList(card,item,inventory,rows=[],selected,expanded=false){
  numbers.forEach((n,index)=>{
   const {have,total}=inventory[n];
   const known=have!=null&&total>0&&have<=total;
-  const line=node('div',null,'season'),name=node('span','Season '+n);
-  if(item.state)name.append(node('small',known?have+' of '+total+' episodes':have==null?'Count unavailable':have+' imported'));
+  const line=node('div',null,'season'),name=command('Season '+n,'episodeLink',()=>chooseEpisodes(item,n));
+  name.setAttribute('aria-label','View episodes in Season '+n);
+  name.append(node('small',!item.state?'Choose episodes ›':known?have+' of '+total+' episodes ›':have==null?'View episodes ›':have+' imported ›'));
   line.append(name);
-  const active=rows.find(r=>r.kind==='show'&&r.id===item.id&&r.season===n);
+  const active=rows.filter(r=>r.kind==='show'&&r.id===item.id&&r.season===n);
+  if(active.length)name.append(node('small',transferSummary(active)));
   if(known&&have===total)line.append(node('span','✓ Complete','complete'));
-  else if(active)line.append(node('small',active.status));
   else{
-   const missing=have>0||item.monitored?.includes(n);
+   const missing=have>0||item.monitored?.includes(n)||active.length>0;
    const label=missing?'Review missing':'Review season';
-   const button=command(label,'request',()=>review(item,'season:'+n,missing));
+   const button=command(label,'request',()=>review(item,'season:'+n,true));
    button.setAttribute('aria-label',(missing?'Review missing episodes for ':'Review ')+item.title+' Season '+n);
    line.append(button)
   }
@@ -398,34 +630,44 @@ function seasonList(card,item,inventory,rows=[],selected,expanded=false){
  });
  if(numbers.length>3)list.append(more);
  card.append(list);
+ if(numbers.some(n=>!inventory[n].total||inventory[n].have!==inventory[n].total))
+  card.append(command('Review entire show','series',()=>review(item,'series',true)));
  return true
 }
 function pin(item,progress,rows=[]){
  const box=$('#focus'),expanded=box.querySelector('details')?.open;box.replaceChildren();
  if(!item)return;
  const card=node('article'),row=node('div',null,'row');
- const pct=progress.percent==null?'':progress.percent+'%';
+ const selected=item.scope==='firstSeason'?1:Number(item.scope?.split(':')[1]);
+ const current=following&&visibleTitle?.episode&&visibleTitle.season===selected?visibleTitle.episode:null;
+ const numbers=item.episodeNumbers||(current?[current]:null);
+ const matches=distinct(rows.filter(r=>r.kind===item.kind&&r.id===item.id&&(!selected||r.season===selected)&&
+  (!numbers||numbers.includes(r.episodeNumber))));
+ // A manager's progress describes a whole season. Never put another
+ // episode's progress or controls on the viewer's selection.
+ const detail=numbers?matches[0]||{}:progress;
+ const pct=matches.length>1||detail.percent==null?'':detail.percent+'%';
  if(following)card.append(node('small',['Now in Plex',item.year,visibleTitle?.season?'Season '+visibleTitle.season:''].filter(Boolean).join(' · '),'context'));
  card.append(node('strong',[item.title,pickerTitle&&item.year].filter(Boolean).join(' · ')));
- const selected=item.scope==='firstSeason'?1:Number(item.scope?.split(':')[1]);
- const scopeLabel=progress.episode||(selected?'Season '+selected:'');
- row.append(node('small',[scopeLabel,progress.status].filter(Boolean).join(' · ')),node('b',pct));card.append(row);
+ const scopeLabel=numbers?'S'+selected+' · E'+numbers.join(', E'):detail.episode||(selected?'Season '+selected:'');
+ const state=node('small',matches.length>1?transferSummary(matches):[scopeLabel,detail.status].filter(Boolean).join(' · '));
+ if(current&&!matches.length)state.className='episodeStatus';
+ row.append(state,node('b',pct));card.append(row);
  if(pct){
-  const bar=node('progress');bar.max=100;bar.value=progress.percent;bar.setAttribute('aria-label',item.title+' progress');card.append(bar)
+  const bar=node('progress');bar.max=100;bar.value=detail.percent;bar.setAttribute('aria-label',item.title+' progress');card.append(bar)
  }
- transferDetails(card,progress);
+ if(!matches.length)transferDetails(card,detail);
+ for(const match of matches){
+  if(matches.length>1)card.append(node('p',[match.episode,match.status,match.percent!=null?match.percent+'%':''].filter(Boolean).join(' · ')));
+  transferDetails(card,match);controls(card,match)
+ }
  const listed=item.kind==='show'&&seasonList(card,{...item,state:true,monitored:progress.monitored??item.monitored},progress.inventory,rows,selected,expanded);
  if(item.notice)card.append(node('p',item.notice));
- if(progress.available||progress.status==='Imported'){
+ if(!numbers&&(progress.available||progress.status==='Imported')){
   if(progress.episodes&&!progress.status.includes('imported'))card.append(node('p',progress.episodes+' episodes in the library'));
   card.append(watchButton(item));
   if(!listed)card.append(node('p','Choose your library copy and press Play. New files appear after Plex scans the folder.'))
  }
- const matches=rows.filter(r=>r.kind===item.kind&&r.id===item.id&&(!selected||r.season===selected));
- const keys=new Set(matches.map(r=>r.transfer));
- if(matches.length&&keys.size===1)controls(card,matches[0]);
- else if(matches.length>1)card.append(node('p',pickerTitle?
-  'Showing one transfer. Choose View downloads to manage them all.':'Manage each transfer in Activity below.'));
  if(!listed && following && progress.status!=='Status unavailable' && !progress.status.startsWith('Checking') && (!item.id||item.kind==='show')){
   const button=command(item.id?'Find another season':'Find download','primary',()=>find(item.title));
   card.append(button);
@@ -437,15 +679,17 @@ function pin(item,progress,rows=[]){
 let verificationFailed=false,selfManaged=false;
 function syncControls(){
  const available=currentState==='on'&&!currentWork;
+ $('#library').disabled=!available||fetching||pending||verificationFailed;
  $('#refresh').disabled=!available||fetching||pending;
  $('#session').disabled=!!currentWork||pending;
  $('#retry').disabled=!!currentWork||pending||currentState!=='blocked';
  for(const b of document.querySelectorAll('.actions button,#focus button:not(.watch)'))b.disabled=!available||fetching||pending||verificationFailed;
- for(const b of document.querySelectorAll('form button,form input,#results button,select'))b.disabled=!available||pending||verificationFailed;
+ for(const b of document.querySelectorAll('form button,form input,#results button,select,#shelf button'))b.disabled=!available||pending||verificationFailed||(fetching&&b.closest('.actions')!=null);
 }
 function sessionState(state,working,connection='nordvpn'){
  const changed=selfManaged!==(connection==='self-managed');
- if(changed||state!=='on'){
+ if(changed||state!=='on'||working){
+  clearBrowse();transfers=[];summary='';previewEpisode=null;
   searchCurrent=false;
   submitted=null;$('#actionError').replaceChildren()
  }
@@ -491,15 +735,16 @@ function busy(state){
  $('form').setAttribute('aria-busy',state);
 }
 function activity(){
- if(reviewing||removing||fetching||pending||currentWork||currentState!=='on')return;
+ if(reviewing||removing||episodeView||fetching||pending||currentWork||currentState!=='on')return;
+ if(document.activeElement?.matches('.actions select:focus')&&document.hasFocus())return;
  fetching=true;syncControls();$('#refresh').disabled=true;$('#refresh').textContent='Checking…';
- send({action:'queue',track:tracked})
+ send({action:'queue',track:tracked?{kind:tracked.kind,id:tracked.id,scope:tracked.scope==='series'?'all':tracked.scope}:null})
 }
 function find(term){
  term=term.trim();
  if(!term){$('#term').focus();return}
  if(reviewing||removing)return;
- following=false;queuedTitle=null;
+ clearBrowse();following=false;queuedTitle=null;
  if(fetching||pending){nextSearch=term;$('#alerts').textContent='Waiting for activity to refresh…';return}
  tracked=null;$('#focus').replaceChildren();
  $('#term').value=term;window.scrollTo(0,0);$('#results').replaceChildren();
@@ -519,8 +764,8 @@ function showResults(results){
   const isTV=item.kind==='show';
   const seasons=item.seasons?.length?item.seasons:[1];
   if(isTV&&(item.state||pickerTitle)){
-   const inventory=item.inventory??Object.fromEntries(seasons.map(n=>[n,{}]));
-   seasonList(card,item,inventory,[],visibleTitle?.title===item.title?visibleTitle.season:null)
+   const inventory={...Object.fromEntries(seasons.map(n=>[n,{}])),...item.inventory};
+   seasonList(card,item,inventory,transfers,visibleTitle?.title===item.title?visibleTitle.season:null)
   }else if(!item.state){
    const selector=node('select');
    if(isTV){
@@ -534,8 +779,12 @@ function showResults(results){
    button.onclick=()=>{
     if(pending)return;
     if(fetching){$('#alerts').textContent='Refreshing activity. Try again in a moment.';return}
-    review(item,selector.value)
-   };card.append(button)
+    review(item,selector.value==='firstSeason'?'season:1':selector.value,isTV)
+   };card.append(button);
+   if(isTV){
+    card.append(command('Choose episodes','choose',()=>chooseEpisodes(item,selector.value==='firstSeason'?1:Number(selector.value.split(':')[1]))));
+    card.append(command('Review entire show','series',()=>review(item,'series',true)))
+   }
   }
   if(item.state){
    const button=node('button','Check progress');
@@ -553,8 +802,9 @@ function showResults(results){
 let ratesTimer;
 function expireRates(){
  clearTimeout(ratesTimer);last=null;
+ transfers=transfers.map(row=>({...row,rates:null}));
  showRates($('#rates'),null);
- for(const row of document.querySelectorAll('#queue .rates,#focus .rates'))row.remove();
+ for(const row of document.querySelectorAll('#queue .rates,#focus .rates,#choices .rates'))row.remove();
  for(const wait of document.querySelectorAll('.wait'))wait.textContent=waitTime(null)
 }
 function showQueue(data){
@@ -567,19 +817,22 @@ function showQueue(data){
  else expireRates()
 }
 function renderQueue(data){
+ transfers=data.rows;renderLibrary();
  if($('#alerts').textContent==='Updating activity…')$('#alerts').textContent='';
  if(data.progress&&tracked){
   const season=data.progress.inventory?.[tracked.scope?.split(':')[1]];
   if(data.progress.episode||(season?.total&&season.have===season.total))delete tracked.notice;
   $('#alerts').textContent='';
-  pin(tracked,data.progress,data.rows)
+  pin(tracked,data.progress,data.rows);
+  if(following)updateSummary(tracked,data.progress,data.rows)
  }
  showRates($('#rates'),data.rates);
  const key=JSON.stringify([data.count,data.rows]);if(last===key)return;last=key;
- $('#count').textContent=String(data.count);
+ const groups=distinct(data.rows);
+ $('#count').textContent=String(data.count===data.rows.length?groups.length:data.count);
  const box=$('#queue');box.replaceChildren();
  if(!data.rows.length)box.append(node('p','No active downloads. Open a title in Plex and choose ↓ Download.'));
- for(const row of data.rows){
+ for(const row of groups){
   const card=node('article'),line=node('div',null,'row');
   card.append(node('strong',row.title));
   line.append(node('small',[row.episode,row.status].filter(Boolean).join(' · ')));
@@ -631,13 +884,42 @@ function response(action,data){
   return
  }
  if(action==='search'&&!searchCurrent)return;
+ if(action==='episodes'&&previewEpisode){
+  if(visibleTitle===previewEpisode){
+   const ep=data.episodes?.find(e=>e.number===visibleTitle.episode);
+   summary=ep?'S'+visibleTitle.season+' E'+ep.number+' · '+(ep.have?'Downloaded':ep.aired?'Missing':'Not yet available'):''
+   const status=$('#focus .episodeStatus');
+   if(status&&summary)status.textContent=summary
+  }
+  previewEpisode=null;return
+ }
+ if(action==='episodes'){
+  if(episodeView){
+   if(data.error)$('#episodeHint').textContent=data.error;
+   else renderEpisodes(data.episodes)
+  }
+  return
+ }
+ if(action==='library'){
+  if(!libraryPending)return;
+  libraryPending=false;
+  $('#library').removeAttribute('aria-busy');
+  $('#library').textContent='My library';
+  if(data.error){$('#alerts').textContent=data.error;return}
+  libraryItems=data.results;
+  $('#collection').hidden=false;
+  $('#library').setAttribute('aria-expanded','true');
+  $('#library').textContent='Hide library';
+  renderLibrary();$('#filter').focus();return
+ }
  if(data.error){
+  summary='';
   if(action==='transfer'){
    $('#alerts').textContent='';
    if(!verificationFailed)activity();
    return
   }
-  if(action==='queue'){clearTimeout(ratesTimer);if(tracked)pin(tracked,{status:'Status unavailable'});last=null;$('#queue').replaceChildren(node('p',data.error));$('#rates').replaceChildren();$('#count').textContent=''}
+  if(action==='queue'){transfers=[];renderLibrary();clearTimeout(ratesTimer);if(tracked)pin(tracked,{status:'Status unavailable'});last=null;$('#queue').replaceChildren(node('p',data.error));$('#rates').replaceChildren();$('#count').textContent=''}
   else{$('#results').replaceChildren();$('#alerts').textContent=action==='add'?'':data.error;tracked=null;$('#focus').replaceChildren()}
  }else if(action==='queue')showQueue(data);
  else if(action==='local')showMatch(localRequest,data);
@@ -662,5 +944,5 @@ $('#refresh').onclick=()=>{
  if(visibleTitle&&!tracked&&(following||pickerTitle)){following=true;queuedTitle=visibleTitle;checkTitle()}
  else activity()
 };$('#close').onclick=()=>send({action:'close'});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!reviewing&&!removing)send({action:'close'})});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!episodeView&&!reviewing&&!removing)send({action:'close'})});
 </script></body></html>

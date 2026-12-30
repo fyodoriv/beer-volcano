@@ -159,7 +159,7 @@ function render(data){
  const deviceVPN=data.macVPN||"Unknown";
  updateVPN("#media-vpn",media,media==="Protected");
  updateVPN("#mac-vpn",deviceVPN,deviceVPN==="Connected");
- q("#seed-state").textContent=data.seeding?"On":"Off";
+ q("#seed-state").textContent=data.seeding===true?"On":data.seeding===false?"Off":"Unknown";
  const titles={setup:"Welcome",on:"Running",off:"Stopped",blocked:"Blocked",unavailable:"Docker is off",error:"Something failed",partial:"Check connection",busy:"Working"};
  document.body.dataset.state=state;
  const tools=data.tools&&state==="on"&&!busy;

@@ -7,7 +7,11 @@ using System.Text.RegularExpressions;
 namespace BeerVolcano;
 
 internal sealed record Preferences(string Audio = "en", string Subtitles = "en");
-internal sealed record Status(string State, string Message);
+internal sealed record Status(string State, string Message, string? VerifiedMode=null)
+{
+    internal string Connection(string preference) =>
+        State=="on" && VerifiedMode!=preference ? "unknown":preference;
+}
 internal sealed record Folders(string Downloads, string Library);
 
 // One Windows account owns this directory. The tray process serializes service changes.
@@ -288,19 +292,22 @@ internal sealed class Session
 
     // Per-user opt-in. The tray holds its operations lock during changes.
     const string TransferFile="config/transmission/settings.json", PendingSeed="pending-seeding";
-    internal bool Seeding
+    internal bool Seeding => SeedingState==true;
+    internal bool? SeedingState
     {
         get
         {
             try
             {
-                if(File.Exists(At(PendingSeed))) return File.ReadAllText(At(PendingSeed))=="on";
+                if(File.Exists(At(PendingSeed))) return File.ReadAllText(At(PendingSeed)) switch {"on"=>true,"off"=>false,_=>null};
                 if(!File.Exists(At(TransferFile))) return false;
                 var settings=JsonNode.Parse(File.ReadAllText(At(TransferFile)))!.AsObject();
-                return (bool?)(settings["ratio-limit-enabled"] ?? settings["ratio_limit_enabled"])==false ||
-                       (double?)(settings["ratio-limit"] ?? settings["ratio_limit"])>0;
+                var limited=(bool?)(settings["ratio-limit-enabled"] ?? settings["ratio_limit_enabled"]);
+                var ratio=(double?)(settings["ratio-limit"] ?? settings["ratio_limit"]);
+                if(limited==null || ratio==null || ratio<0)return null;
+                return limited==false || ratio>0;
             }
-            catch {return false;}
+            catch {return null;}
         }
     }
     internal void SaveSeeding(bool enabled)
@@ -495,7 +502,7 @@ internal sealed class Session
             Validate(mode);
             Verify(mode,probe);
             Workers();
-            return new("on",mode == Nord ? "Download VPN verified." : "VPN protection is not checked.");
+            return new("on",mode == Nord ? "Download VPN verified." : "VPN protection is not checked.",mode);
         }
         catch
         {
@@ -509,8 +516,9 @@ internal sealed class Session
     // Caller holds the tray operation lock. Check the actual network before each service request.
     internal JsonObject Request(JsonObject request, string audio)
     {
-        Require(Check(false).State == "on");
-        var mode = Mode;
+        var verified = Check(false);
+        var mode = verified.VerifiedMode;
+        Require(verified.State == "on" && Ready && mode == Mode);
         var action = (string?)request["action"];
         Require(action is "queue" or "search" or "add" or "local" or "library" or "episodes" or "transfer");
         if (action == "transfer") Require((bool?)request["confirmed"] == true, "Confirm the transfer change.");

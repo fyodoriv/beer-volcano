@@ -17,11 +17,12 @@
   let title = text(left || first);
   const sub = text(secondary[0]);
   const season = Number((sub.match(/\b(?:season\s*|s)(\d{1,4})(?:\b|e\d)/i) || [])[1]) || null;
+  const episode = season ? Number((sub.match(/(?:\bepisode\s*|\be|s\d{1,4}e)(\d{1,4})\b/i) || [])[1]) || null : null;
   const year = Number((sub.match(/\b(?:18|19|20)\d{2}\b/) || [])[0]) || null;
   if (!title || title.length > 140) return clear();
   const play = visible('[data-testid="preplay-play"]');
   const anchor = (play.length === 1 && play[0].closest('a,button,[role="button"]')) || first.closest('a,button,h1') || first;
-  const item = {title, year:season ? null : year, season};
+  const item = {title, year:season ? null : year, season, episode};
   const key = JSON.stringify(item);
   if (button?.previousElementSibling !== anchor || button?.bvTitle !== key || !button.bvCurrent?.()) {
     clear();

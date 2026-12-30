@@ -1,6 +1,6 @@
 # Install or update Beer Volcano
 
-This guide covers **Beer Volcano 0.9.0** on Mac and Windows. The volcano icon sits in the Mac menu bar or Windows system tray. The Plex toolbar has Back, Forward, Reload, a browser icon, **Full screen** and **Downloads**. If your controls look different, check the version in [app/Info.plist](app/Info.plist).
+This guide covers **Beer Volcano 0.9.0** on Mac and Windows. The volcano icon sits in the Mac menu bar or Windows system tray. The Plex toolbar has Back, Forward, Reload, **Full screen** and **Downloads**. If your controls look different, check the version in [app/Info.plist](app/Info.plist).
 
 [Mac](#build-from-source) · [Windows](#windows) · [First session](#first-session) · [Languages](#languages) · [Troubleshooting](#troubleshooting) · [Updates](#updates)
 
@@ -129,26 +129,35 @@ On first use, set local logins in the media managers when prompted. Open **Advan
 ### Request a movie or season
 
 1. [Open the title in Plex](#follow-a-title) and choose **↓ Download**. If the title is new, choose **Find download** to search outside your library.
-2. Check the year. For **Complete**, open the season in Plex and press **Play**. For a partial season, select **Review missing**. For a new request, choose **Review movie** or **Review season**.
+2. Check the year. For **Complete**, open the season in Plex and press **Play**. For a partial season, select **Review missing**. For a new request, choose **Review movie** or **Review season**. To choose individual episodes or the whole show, use the options below.
 3. Read the [permission prompt](docs/screenshots/review.png). Choose **Cancel** if unsure. Otherwise choose **I have permission · Request**.
 4. Choose **View downloads** and check [Activity](docs/screenshots/activity.png). It shows total speeds and each matched transfer’s speed. Time left covers only the download. Import and the Plex scan take longer.
 
-**Review missing** runs a one-time search after you confirm. It skips episodes with files and episodes without a past air date. It leaves your season settings alone. If the season already has a transfer, check **Activity** and wait for it to finish first.
+| What you want | What to choose |
+| --- | --- |
+| One movie | **Review movie** |
+| One season | **Review season**. This searches for missing episodes that have aired. |
+| The rest of a season | **Review missing**. Active downloads are skipped. |
+| A few episodes | Select the season name. Tick the episodes you want. For a new show, enter numbers separated by commas. Check the list before confirming. |
+| Every regular season | **Review entire show**. Skip specials and future episodes. |
+
+Missing, selected and whole-show requests are one-time searches. They skip files you have, queued episodes and episodes without a past air date. A search targets the selected episodes. A source can bundle other episodes in a pack. Only confirm if you have permission for the files. If a new show is still loading its episode list, check the title again before retrying.
 
 To end the session, choose **Stop media apps**. Wait for **Stopped**, then choose **Quit** on Mac or **Quit menu** on Windows. Closing the Plex window leaves transfers running.
 
 ### Follow a title
 
-Use **Open Plex in Beer Volcano**. The **↓ Download** button appears near Play or the title. It opens a picker over the page. Your TV and other browsers stay unchanged.
+Choose **Open Plex**. With Downloads closed, the toolbar shows the current title’s local status when the media apps are running. The **↓ Download** button appears near Play or the title. It opens a picker over the page. Your TV and other browsers stay unchanged.
 
-Open **Downloads** in the toolbar for activity and settings. On Mac, **Shift–Command–R** also works. If the button is missing or the title is wrong, type the title in **Downloads** and choose **Find**. This searches outside your computer.
+Open **Downloads** in the toolbar for **Activity**, **My library** and **Settings**. Filter the library by title. Open a show and select a season to check individual episodes. VPN verification and the seeding preference appear together. On Mac, **Shift–Command–R** also works. If the button is missing or the title is wrong, type the title in **Downloads** and choose **Find**. This searches outside your computer.
 
 ### Manage a download
 
-These controls appear for transfers that Beer Volcano can match to one movie or season. If multiple episodes share one download, the controls affect the whole pack.
+Check the title picker in Plex or **Downloads → Activity**. Each transfer shows its progress, remaining bytes, speed and estimated time when available. These controls appear for transfers that Beer Volcano can match to one movie or season. If multiple episodes share one download, the controls affect the whole pack.
 
 - **Pause** stops the transfer and keeps its files.
 - **Resume** continues it.
+- Choose **High**, **Normal** or **Low** priority to change how Transmission shares bandwidth. High priority cannot guarantee a speed.
 - **Delete download** asks you to confirm. It deletes only the transfer files and leaves your library alone. The media manager can still search for the title again.
 
 ### Seeding
@@ -159,7 +168,7 @@ These controls appear for transfers that Beer Volcano can match to one movie or 
 
 After import and a library scan, choose **Watch in Plex**. It opens Plex results for the title. Choose your library copy, then **Play**.
 
-In Settings, select **Choose where Plex opens**. Pick Beer Volcano (the default) or your browser. **Open Plex in Beer Volcano** opens the built-in window either way. The toolbar’s browser icon opens Plex Web in your default browser.
+**Open Plex** and **Watch in Plex** always use the built-in window. Older browser preferences are ignored. Use **Downloads → Settings** to change the connection, folders, languages or seeding.
 
 For full screen, use Plex’s control or the toolbar’s **Full screen** button. You can also press **Control–Command–F** on Mac or **F11** on Windows.
 
@@ -186,7 +195,7 @@ Change either choice from the volcano icon under **Languages** or in **Downloads
 | Build stops before the app opens | On Mac, run `bash scripts/doctor.sh`. On Windows, rerun `.\setup.ps1` and read the message. Check the named tool and Docker Desktop. |
 | **Blocked** | Follow the [recovery steps](#choose-a-connection) for your connection. Retry only after you fix the issue. |
 | **Settings changed. Repeat setup.** | Stop the services. Review the new settings or image pins, then save **Connection settings** again. |
-| No Downloads panel in the browser | Choose **Open Plex in Beer Volcano**. The panel is only in the Mac and Windows apps. |
+| No Downloads panel in the browser | Choose **Open Plex** from Beer Volcano. The panel is only in the Mac and Windows apps. |
 | No results or no transfer | Check the year, source permissions, configured indexers and release limits. Avoid duplicate requests. |
 | Transfer finished but Plex shows nothing | Check the import in Radarr or Sonarr. Confirm the library folder, then scan the matching Plex library. |
 

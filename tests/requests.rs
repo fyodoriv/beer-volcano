@@ -496,6 +496,9 @@ fn queue_offers_controls_only_for_unambiguous_transfers() -> Result<()> {
         assert_eq!(row["priority"], -1);
     }
     assert_eq!(q["rates"], json!({"down":15,"up":3}));
+    assert!(with(json!(3))["group"].is_u64());
+    assert_eq!(with(json!(3))["group"], with(json!(4))["group"]);
+    assert_ne!(with(json!(3))["group"], pack[0]["group"]);
     for season in [3, 4] {
         assert!(with(json!(season))["transfer"].is_null());
         assert!(with(json!(season))["paused"].is_null());
@@ -1020,5 +1023,30 @@ fn episode_requests_reject_invalid_or_unclear_selections() -> Result<()> {
     api.queue["totalRecords"] = json!(2);
     assert!(dispatch(&api, &request)?.get("notice").is_some());
     assert!(api.writes.lock().unwrap().is_empty());
+    Ok(())
+}
+
+#[test]
+fn whole_season_skips_present_queued_and_future_on_unmonitored_series() -> Result<()> {
+    for existing in [true, false] {
+        let api = EpisodeRequests::new(existing);
+        let mut request = show();
+        request["missingOnly"] = json!(true);
+        request["extend"] = json!(existing);
+        dispatch(&api, &request)?;
+        let writes = api.writes.lock().unwrap();
+        assert_eq!(writes.len(), if existing { 1 } else { 2 });
+        if !existing {
+            assert_eq!(writes[0].0, "series");
+            assert_eq!(writes[0].1["monitored"], false);
+            assert_eq!(writes[0].1["addOptions"]["searchForMissingEpisodes"], false);
+        }
+        let search = writes.last().unwrap();
+        assert_eq!(search.0, "command");
+        assert_eq!(
+            search.1,
+            json!({"name":"EpisodeSearch","episodeIds":[21,23]})
+        );
+    }
     Ok(())
 }

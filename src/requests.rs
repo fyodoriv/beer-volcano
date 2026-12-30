@@ -322,6 +322,8 @@ fn hash(id: &str) -> bool {
 
 #[derive(Default)]
 struct QueueTransfer {
+    // Index within this queue snapshot only. Never used to authorize changes.
+    index: usize,
     target: Option<[V; 3]>,
     episodes: Vec<Option<u64>>,
     token: Option<String>,
@@ -358,13 +360,14 @@ fn downloads(api: &impl Api) -> Result<Downloads> {
     // One transfer must mean one title and season. A hidden queue page or a
     // pack shared by several targets would make pause or delete wider than shown.
     let mut targets: HashMap<&str, QueueTransfer> = HashMap::new();
-    for (row, id) in list.iter().zip(&ids) {
+    for (index, (row, id)) in list.iter().zip(&ids).enumerate() {
         if id.is_empty() {
             continue;
         }
         let target = ["kind", "id", "season"].map(|key| row[key].clone());
         let group = targets.entry(id).or_default();
         if group.episodes.is_empty() {
+            group.index = index;
             let selected = identify(row).is_ok_and(|(k, _)| {
                 if k.movie() {
                     row["season"].is_null()
@@ -405,6 +408,7 @@ fn downloads(api: &impl Api) -> Result<Downloads> {
         let group = targets.get(id.as_str());
         let count = group.map_or(1, |group| group.episodes.len());
         let transfer = totals.by_id.get(id).and_then(Option::as_ref);
+        row["group"] = json!(group.map(|g| g.index));
         row["sharedCount"] = json!(count);
         row["priority"] = json!(transfer.and_then(|t| t.priority));
         row["elapsed"] = json!(transfer.and_then(|t| t.elapsed));
@@ -828,9 +832,11 @@ fn submit(api: &impl Api, msg: &V) -> Result<V> {
             }
             return missing_episodes(api, record, selection, "");
         }
-        // The older season completion request only applies to local shows.
+        // A removed show must never be added again by a stale library button.
         ensure!(
-            season.is_none() || selection.numbers.is_some(),
+            msg["extend"] == false
+                || (msg.get("extend").is_none()
+                    && (season.is_none() || selection.numbers.is_some())),
             "show removed"
         );
     }

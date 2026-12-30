@@ -185,14 +185,21 @@ struct Session {
     // Per-user opt-in. Write only while stopped, under the session lock.
     private let transferFile="config/transmission/settings.json"
     private let pendingSeed="pending-seeding"
-    var seeding:Bool {
-        if let choice=try? String(contentsOf:path(pendingSeed),encoding:.utf8) {return choice=="on"}
+    var seedingState:Bool? {
+        if files.fileExists(atPath:path(pendingSeed).path) {
+            guard let choice=try? String(contentsOf:path(pendingSeed),encoding:.utf8),
+                  choice=="on" || choice=="off" else {return nil}
+            return choice=="on"
+        }
+        guard files.fileExists(atPath:path(transferFile).path) else {return false}
         guard let data=try? Data(contentsOf:path(transferFile)),
-              let settings=try? JSONSerialization.jsonObject(with:data) as? JSON else {return false}
-        let limited=(settings["ratio-limit-enabled"] ?? settings["ratio_limit_enabled"]) as? Bool
-        let ratio=(settings["ratio-limit"] ?? settings["ratio_limit"]) as? Double
-        return limited==false || (ratio ?? 0)>0
+              let settings=try? JSONSerialization.jsonObject(with:data) as? JSON,
+              let limited=(settings["ratio-limit-enabled"] ?? settings["ratio_limit_enabled"]) as? Bool,
+              let ratio=(settings["ratio-limit"] ?? settings["ratio_limit"]) as? Double,ratio>=0 else {return nil}
+        return !limited || ratio>0
     }
+    var seeding:Bool {seedingState==true}
+    var seedValue:Any {seedingState.map{$0 as Any} ?? NSNull()}
     func saveSeeding(_ enabled:Bool)throws {
         guard ready,try running().isEmpty else {throw Failure("Stop media apps before changing seeding.")}
         try write(Data((enabled ? "on":"off").utf8),pendingSeed)
@@ -507,7 +514,7 @@ struct Session {
         func reply(_ state:String,_ message:String)->[String:String] {
             let mode=try? connection()
             let prefs=languages
-            return ["seeding":seeding ? "on":"off","audio":prefs.audio,"subtitles":prefs.subtitles,"state":state,"message":message,"connection":mode?.rawValue ?? "unknown",
+            return ["seeding":seedingState.map{$0 ? "on":"off"} ?? "unknown","audio":prefs.audio,"subtitles":prefs.subtitles,"state":state,"message":message,"connection":mode?.rawValue ?? "unknown",
                     "macVPN":mode == .nordVPN ? macVPN():"Not checked"]
         }
         do {

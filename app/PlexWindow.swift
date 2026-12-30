@@ -57,7 +57,7 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
         currentState=state; currentWork=working
         guard loaded && !testing else {return}
         let session=Session(), prefs=session.languages
-        let args:[String:Any]=["seeding":session.seeding,"state":state,"working":working,"connection":connection,"audio":prefs.audioName,"subs":prefs.subtitleName,"detail":languageDetail]
+        let args:[String:Any]=["seeding":session.seedValue,"state":state,"working":working,"connection":connection,"audio":prefs.audioName,"subs":prefs.subtitleName,"detail":languageDetail]
         side.callAsyncJavaScript("sessionState(state,working,connection);window.showSeeding?.(seeding);showLanguages(audio,subs,detail)",arguments:args,in:nil,in:.page,completionHandler:nil)
         if changed && working.isEmpty && panelWidth.constant>0 {refresh()}
     }
@@ -84,7 +84,7 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
         ("fullscreen","Full Screen","arrow.up.left.and.arrow.down.right",#selector(toggleFullScreen)),
     ]
     func toolbarDefaultItemIdentifiers(_ toolbar:NSToolbar)->[NSToolbarItem.Identifier] {
-        [ItemID("back"),ItemID("forward"),ItemID("reload"),.flexibleSpace,ItemID("fullscreen"),.space,ItemID("downloads")]
+        [ItemID("back"),ItemID("forward"),ItemID("reload"),.flexibleSpace,ItemID("title"),.flexibleSpace,ItemID("fullscreen"),.space,ItemID("downloads")]
     }
     func toolbarAllowedItemIdentifiers(_ toolbar:NSToolbar)->[NSToolbarItem.Identifier] {
         toolbarDefaultItemIdentifiers(toolbar)
@@ -92,7 +92,13 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
     func toolbar(_ toolbar:NSToolbar,itemForItemIdentifier id:NSToolbarItem.Identifier,
                  willBeInsertedIntoToolbar flag:Bool)->NSToolbarItem? {
         let item=NSToolbarItem(itemIdentifier:id)
-        if id.rawValue=="downloads" {
+        if id.rawValue=="title" {
+            currentTitle.lineBreakMode = .byTruncatingTail
+            currentTitle.setContentCompressionResistancePriority(.defaultLow,for:.horizontal)
+            item.view=currentTitle
+            item.label="Title status"
+            item.visibilityPriority = .low
+        } else if id.rawValue=="downloads" {
             downloads.setButtonType(.momentaryPushIn)
             downloads.bezelStyle = .texturedRounded
             downloads.imagePosition = .imageLeading
@@ -217,10 +223,22 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
         .flatMap {try? String(contentsOf:$0,encoding:.utf8)}
     private var following:Timer?
     private var reading=false
+    private lazy var currentTitle=NSTextField(labelWithString:"")
+    private func setSummary(_ value:String="") {
+        guard currentTitle.stringValue != value else {return}
+        currentTitle.stringValue=value
+        currentTitle.toolTip=value
+        currentTitle.sizeToFit()
+    }
     private var plexMessage="", plexFailure=false
     private static func isPlex(_ url:URL?)->Bool {
         guard let url=url else {return false}
         return url.absoluteString.hasPrefix(regularPlex.absoluteString)
+    }
+    private func clearTitle() {
+        setSummary()
+        if picking {setPanel(false)}
+        else {side.evaluateJavaScript("if(following)followTitle(null)")}
     }
     // The page can ask to open a picker. Only the local view can review
     // a title, start a search or submit a confirmed request.
@@ -228,7 +246,7 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
         guard loaded,!reading,window.isVisible,!window.isMiniaturized else {return}
         let page=browser.url
         guard Self.isPlex(page),let script=titleReader,!browser.isLoading else {
-            if picking {setPanel(false)}
+            clearTitle()
             return
         }
         reading=true
@@ -237,17 +255,26 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
             self.reading=false
             guard self.browser.url==page,self.window.isVisible else {return}
             guard case .success(var item as Payload)=result else {
-                if self.picking {self.setPanel(false)}
+                self.clearTitle()
                 return
             }
             if item.removeValue(forKey:"openPicker") as? Bool == true {
                 self.showPicker(item)
             } else if self.picking {
                 self.side.callAsyncJavaScript("checkPicker(item)",arguments:["item":item],in:nil,in:.page,completionHandler:nil)
+            } else if self.panelWidth.constant==0 {
+                self.side.callAsyncJavaScript("return titleSummary(item)",arguments:["item":item],in:nil,in:.page){[weak self] reply in
+                    guard let self=self,self.browser.url==page,self.panelWidth.constant==0 else{return}
+                    if case .success(let value as String)=reply {self.setSummary(value)}
+                    else {self.setSummary()}
+                }
+            } else {
+                self.side.callAsyncJavaScript("if(following)followTitle(item)",arguments:["item":item],in:nil,in:.page,completionHandler:nil)
             }
         }
     }
     private func showPicker(_ item:Payload) {
+        setSummary()
         if !picking {
             picking=true
             NSLayoutConstraint.deactivate(dock)
@@ -269,7 +296,7 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
         }
     }
     func webView(_ view:WKWebView,didStartProvisionalNavigation navigation:WKNavigation!) {
-        if view===browser {if picking {setPanel(false)};message("Opening Plex…")}
+        if view===browser {clearTitle();message("Opening Plex…")}
     }
     func webView(_ view:WKWebView,didFailProvisionalNavigation navigation:WKNavigation!,withError error:Error) {
         if view===browser && (error as NSError).code != NSURLErrorCancelled {
@@ -309,6 +336,7 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
     @objc func toggleSide(){setPanel(picking || panelWidth.constant==0)}
     func setPanel(_ open:Bool,remember:Bool=true) {
         // Only the automatic hide on entry is temporary.
+        setSummary()
         if remember {preferredPanelOpen=open}
         if picking {
             picking=false
@@ -324,7 +352,7 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
         downloads.sizeToFit()
         downloads.setAccessibilityValue(open ? "Shown":"Hidden")
         window.contentView?.layoutSubtreeIfNeeded()
-        if open {refresh()} else {poll?.invalidate();poll=nil;if loaded {side.evaluateJavaScript("dismiss();keepFiles()")}}
+        if open {refresh()} else {poll?.invalidate();poll=nil;if loaded {side.evaluateJavaScript("dismiss();keepFiles();closeEpisodes()")}}
     }
     func windowWillClose(_ note:Notification){setPanel(false);following?.invalidate();following=nil;popup?.close();popup=nil}
     func refresh() {
@@ -558,7 +586,7 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
           find('Sample');
           response('search',{protected:true,results:[{title:'Sample',kind:'movie',id:123,year:1990},{title:'Sample',kind:'show',id:222,year:1990}]});
           if(document.querySelector('select').value!=='firstSeason')return 'scope';
-          if(Array.from(document.querySelectorAll('button:not(dialog button):not(#retry):not([hidden]),select,input')).some(b=>b.offsetHeight<44))return Array.from(document.querySelectorAll('button:not(dialog button):not(#retry):not([hidden]),select,input')).map(b=>b.offsetHeight).join();
+          if(Array.from(document.querySelectorAll('button:not(dialog button):not(#retry):not([hidden]),select,input:not(dialog input):not(#filter)')).some(b=>b.offsetHeight<44))return Array.from(document.querySelectorAll('button:not(dialog button):not(#retry):not([hidden]),select,input:not(dialog input):not(#filter)')).map(b=>b.offsetHeight).join();
           const first=document.querySelector('#results button');
           first.click();
           if($('#approve').offsetHeight<44||$('#cancel').offsetHeight<44||!$('#review').open||!$('#selection').textContent.includes('Sample')||!$('#terms').textContent.includes('upload'))return 'permission';
@@ -615,7 +643,7 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
           response('queue',library);
           if(!$('#focus .row').textContent.includes('Season 2 · 10 episodes imported'))return 'unscoped count';
           const complete=$('#focus .season');
-          if(!complete.innerText.includes('Season 2')||!complete.innerText.includes('10 of 10')||complete.querySelector('button')||
+          if(!complete.innerText.includes('Season 2')||!complete.innerText.includes('10 of 10')||complete.querySelector('.request')||
              document.querySelectorAll('#focus .complete').length!==1||!$('#focus .watch'))return 'complete season';
           const missing=$('#focus .request');
           if(missing.offsetHeight<44||document.body.scrollWidth>346||!missing.textContent.includes('missing'))return 'missing action';
@@ -684,28 +712,70 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
           if(!$('form').offsetHeight)return 'edit missing title';
           response('search',{protected:true,results:[{title:'Demo',kind:'show',year:1990,id:99,seasons:[1,2]}]});
           document.querySelectorAll('#results .request')[1].click();
-          if(reviewing?.scope!=='season:2'||reviewing.extend||pending)return 'new season review';
+          if(reviewing?.scope!=='season:2'||!reviewing.missingOnly||reviewing.extend||pending)return 'new season review';
           dismiss();
           find('Demo');
           if($('#refresh').offsetHeight<44)return 'missing picker refresh';
           const show={kind:'show',id:99,title:'Demo',scope:'season:2'};
-          pin(show,{status:'Status unavailable'});
+          following=true;pin(show,{status:'Status unavailable'});
           if($('#focus button'))return 'external search on queue failure';
+          following=false;
           pin(show,{status:'Downloading'},[row,{...row,transfer:'second'}]);
-          if(!$('#focus').textContent.includes('View downloads'))return 'multiple picker transfers';
+          if(document.querySelectorAll('#focus .pause').length!==2)return 'multiple picker transfers';
           picker(null);
           response('search',{protected:true,results:[{title:'Demo',kind:'movie',year:1990,id:123}]});
           if($('#results').textContent||pending)return 'stale picker search';
+          showSeeding(false);
+          if($('#seeding').textContent!=='Seeding off')return 'seeding';
+          $('#settings').click();
+          $('#library').click();
+          const demo={...show,state:'Added',year:1990,inventory};
+          response('library',{protected:true,results:[demo]});
+          if(!$('#shelf button')?.innerText.includes('Demo'))return 'local library';
+          $('#shelf button').click();
+          response('queue',library);
+          const mixed={...row,group:0,remaining:1000000,sharedCount:2,transfer:null};
+          if(transferSummary([mixed,{...mixed,season:3}])!=='Downloading · 1 MB left')return 'read-only pack counted twice';
+          const testCard=node('article');
+          seasonList(testCard,demo,{2:{have:0,total:5}},[row]);
+          testCard.querySelector('.request').click();
+          if(!reviewing?.missingOnly||reviewing.scope!=='season:2')return 'partly queued season';
+          dismiss();
+          $('#focus .series').click();
+          if(reviewing?.scope!=='series'||!reviewing.missingOnly||!$('#selection').innerText.includes('Entire show'))return 'series';
+          dismiss();
+          $('#focus .episodeLink').click();
+          response('episodes',{protected:true,episodes:[1,2,3,4].map(number=>({number,have:number===2,aired:number!==4}))});
+          const checks=document.querySelectorAll('#choices input');
+          if(!checks[1].disabled||!checks[3].disabled)return 'episode eligibility';
+          checks[0].click();checks[2].click();$('#episodeReview').click();
+          if(reviewing?.scope!=='season:1'||reviewing.episodeNumbers.join()!=='1,3'||!$('#selection').textContent.includes('1, 3'))return 'exact episode review';
+          dismiss();
+          const pack={...row,sharedCount:2,priority:0,remaining:1000000,size:2000000,percent:50};
+          response('queue',{protected:true,rows:[pack,pack],count:2,progress:pack});
+          if(!$('#focus .actions select')||!$('#queue').innerText.includes('1 MB left')||$('#count').innerText!=='1'||!$('#queue .pack'))return 'pack controls';
+          if($('#queue .actions select').options.length!==3)return 'priority choices';
+          changeTransfer(pack,'priority',1);
+          if(!pending||!$('#queue .actions').hasAttribute('aria-busy'))return 'priority update';
+          response('transfer',{protected:true});
+          response('queue',{protected:true,rows:[{...pack,priority:1}],count:1,progress:pack});
+          if($('#queue .actions select').value!=='1')return 'priority saved';
+          const page={title:'Demo',season:2,episode:3};
+          titleSummary(page);response('local',{protected:true,results:[demo]});
+          response('queue',library);
+          response('episodes',{protected:true,episodes:[{number:3,have:true,aired:true}]});
+          if(!titleSummary(page).includes('S2 E3 · Downloaded'))return 'in-window episode status';
+          pin(tracked,{...pack,episode:'S02 E01'},[{...pack,episodeNumber:1}]);
+          if($('#focus .pause')||$('#focus progress')||$('#focus .row').textContent.includes('E01'))return 'wrong episode controls';
           sessionState('off','');
-          for (const action of ['settings','library','episodes']) {
-            window.webkit.messageHandlers.requests.postMessage({action});
-          }
+          if(titleSummary(page)||$('#episodes').open||libraryItems)return 'stale status';
           return !$('#actionError').textContent;
         })()
         """
         side.evaluateJavaScript(script){value,err in
             DispatchQueue.main.asyncAfter(deadline:.now()+0.3){
-                guard value as? Bool==true,self.testMessages==["languages","setup","start","start","stop","search","add","queue","search","search","add","queue","local","queue","local","search","add","local","search","add","local","transfer","local","queue","local","search","search","settings","library","episodes"] else {print("FAIL request panel",value ?? "nil",self.testMessages,err?.localizedDescription ?? "");exit(4)}
+                guard value as? Bool==true,self.testMessages==["languages","setup","start","start","stop","search","add","queue","search","search","add","queue","local","queue","local","search","add","local","search","add","local","transfer","local","queue","local","search","search","settings","library","queue","episodes","transfer","queue","local","queue","episodes"] else {print("FAIL request panel",value ?? "nil",self.testMessages,err?.localizedDescription ?? "");exit(4)}
+                print("PASS Plex episode status, library selection, entire show, episodes 1 and 3, shared pack and priority")
                 print("PASS Season 2 review within two actions after a local miss")
                 print("PASS complete season, one tap to review missing episodes, refresh and manual search")
                 print("PASS title tracking, season status, playback, pause, resume, deletion review and stale replies")

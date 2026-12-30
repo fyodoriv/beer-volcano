@@ -90,6 +90,7 @@ internal sealed class Desktop : Form
     readonly Timer guard = new(){Interval=30000}, activity = new(){Interval=6000};
     readonly SemaphoreSlim operations = new(1);
     const string RegularPlex = "http://127.0.0.1:32400/web/";
+    readonly Label currentTitle = new(){AutoSize=true,MaximumSize=new Size(520,46),Margin=new Padding(8,14,0,0),Font=new Font("Segoe UI",10.5f)};
     readonly FlowLayoutPanel toolbar = new(){Dock=DockStyle.Top,AutoSize=true,MinimumSize=new Size(0,54)};
     bool playerFull, windowFull;
     (FormBorderStyle Border,FormWindowState State,bool Side)? beforeFull;
@@ -121,6 +122,7 @@ internal sealed class Desktop : Form
             button.Click+=(_,_)=>Dispatch(verb);
             toolbar.Controls.Add(button);
         }
+        toolbar.Controls.Add(currentTitle);
         plex.KeyDown+=(_,e)=>e.Handled=Shortcut(e.KeyCode);
         side.KeyDown+=(_,e)=>e.Handled=Shortcut(e.KeyCode);
         Controls.AddRange([plex,side,toolbar]);
@@ -157,7 +159,7 @@ internal sealed class Desktop : Form
                 await Local(side,"Requests",env);
                 loaded=true;
                 side.VisibleChanged+=(_,_)=>{
-                    if(!quitting && !side.Visible) _=Script(side,"dismiss();keepFiles()");
+                    if(!quitting && !side.Visible) _=Script(side,"dismiss();keepFiles();closeEpisodes()");
                 };
                 if(test) { await CheckUI(); return; }
                 side.Visible=false;
@@ -231,6 +233,12 @@ internal sealed class Desktop : Form
         }
         side.Visible=show;
     }
+    async Task ClearTitle()
+    {
+        currentTitle.Text="";
+        if(picking) Downloads(false);
+        else await Script(side,"if(following)followTitle(null)");
+    }
     async Task Follow()
     {
         if(reading || !loaded || !Visible || WindowState==FormWindowState.Minimized || playerFull)return;
@@ -241,13 +249,20 @@ internal sealed class Desktop : Form
             var title=IsPlex(page) ? await Script(plex,titleReader) : "null";
             if(page!=plex.Source || !Visible || playerFull)return;
             var item=title.Length<=2048 ? JsonNode.Parse(title) as JsonObject : null;
-            if(item==null) {if(picking) Downloads(false);return;}
+            if(item==null) {await ClearTitle();return;}
             var open=(bool?)item["openPicker"]==true;
             item.Remove("openPicker");
+            if(open || side.Visible) currentTitle.Text="";
             if(open) await ShowPicker(item);
             else if(picking) await Script(side,"checkPicker("+item.ToJsonString()+")");
+            else if(!side.Visible)
+            {
+                var summary=await Script(side,"titleSummary("+item.ToJsonString()+")");
+                if(page==plex.Source && !side.Visible)currentTitle.Text=JsonSerializer.Deserialize<string>(summary)??"";
+            }
+            else await Script(side,"if(following)followTitle("+item.ToJsonString()+")");
         }
-        catch(Exception) {if(picking) Downloads(false);}
+        catch(Exception) {await ClearTitle();}
         finally {reading=false;}
     }
     async Task Watch(JsonObject request)
@@ -401,13 +416,13 @@ internal sealed class Desktop : Form
         UpdateSettings();
         var state=status.State;
         var choices=ValidChoices() ?? new();
-        var connection=Mode;
-        var seeding=session.Seeding;
+        var connection=status.Connection(Mode);
+        var seeding=session.SeedingState;
         var data=new {state,message=status.Message,connection,actions=Actions,platform="windows",busy,tools,seeding};
         await Script(menu,"render("+Json(data)+")");
-        await Script(side,$"sessionState({Json(state)},{Json(busy)},{Json(connection)});window.showSeeding?.({Json(seeding)});showLanguages({Json(LanguageName(choices.Audio))},{Json(LanguageName(choices.Subtitles))},{Json(languageDetail)})");
+        await Script(side,$"sessionState({Json(state)},{Json(busy)},{Json(connection)});window.showSeeding?.({JsonSerializer.Serialize(seeding)});showLanguages({Json(LanguageName(choices.Audio))},{Json(LanguageName(choices.Subtitles))},{Json(languageDetail)})");
         if(test) return;
-        var snapshot=new {state,connection,audio=choices.Audio,subtitles=choices.Subtitles,seeding=seeding?"on":"off",pid=Environment.ProcessId};
+        var snapshot=new {state,connection,audio=choices.Audio,subtitles=choices.Subtitles,seeding=seeding==null?"unknown":seeding==true?"on":"off",pid=Environment.ProcessId};
         session.Snapshot(Json(snapshot));
     }
 
@@ -462,7 +477,7 @@ internal sealed class Desktop : Form
     }
     void UpdateSettings()
     {
-        var mode=Mode;
+        var mode=status.Connection(Mode);
         var connection=mode==Session.Nord ? "Built-in VPN":mode==Session.Own ? "VPN outside Beer Volcano":"Connection";
         var protection=busy!="" ? "Checking…":status.State switch
         {
@@ -474,10 +489,10 @@ internal sealed class Desktop : Form
         };
         connectionState.Text=connection+" · "+protection;
         configureButton.Enabled=busy=="" && SettingsStopped;
-        var enabled=session.Seeding;
-        seedingState.Text=enabled ? "Seeding after completion is on":"Seeding after completion is off";
-        seedButton.Text=enabled ? "Disable seeding…":"Enable seeding…";
-        seedButton.Enabled=busy=="" && session.Ready && (status.State is "off" or "blocked");
+        var enabled=session.SeedingState;
+        seedingState.Text=enabled==null?"Seeding status unknown":enabled==true ? "Seeding after completion is on":"Seeding after completion is off";
+        seedButton.Text=enabled==true ? "Disable seeding…":"Enable seeding…";
+        seedButton.Enabled=enabled!=null && busy=="" && session.Ready && (status.State is "off" or "blocked");
         folderEditor?.SetEditable(busy=="" && SettingsStopped);
     }
     static void Embed(TabPage tab,Form form)
@@ -734,7 +749,7 @@ internal sealed class Desktop : Form
             document.body.innerHTML='<main><div data-testid="preplay-mainTitle"><a data-testid="metadataTitleLink">Field Notes</a></div><div data-testid="preplay-secondTitle">Season 2 · Episode 3</div></main>'
             """);
         var item=JsonNode.Parse(await Script(plex,titleReader));
-        if((string?)item?["title"]!="Field Notes" || (int?)item?["season"]!=2)
+        if((string?)item?["title"]!="Field Notes" || (int?)item?["season"]!=2 || (int?)item?["episode"]!=3)
             throw new InvalidDataException("TV title");
         await Script(plex,"document.getElementById('bv-title-download').click()");
         if(JsonNode.Parse(await Script(plex,titleReader))?["openPicker"]!=null)
@@ -762,7 +777,7 @@ internal sealed class Desktop : Form
               response('queue',{selfManaged:true,count:0,rows:[],progress:{status:'10 episodes imported',available:true,inventory}});
               if(!$('#focus .row').textContent.includes('Season 2 · 10 episodes imported'))return false;
               const complete=$('#focus .season');
-              if(!complete.querySelector('.complete')||complete.querySelector('button')||!$('#focus .watch'))return false;
+              if(!complete.querySelector('.complete')||complete.querySelector('.request')||!$('#focus .watch'))return false;
               $('#focus .request').click();
               if(!reviewing.missingOnly||reviewing.scope!=='season:1'||pending)return false;
               return true
@@ -775,15 +790,32 @@ internal sealed class Desktop : Form
             await side.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,seasons);
         if(await Script(side,"""
             (()=>{
-              const row={title:'Field Notes',kind:'show',id:7,season:2,transfer:'sample',paused:false,status:'Downloading',percent:72,rates:{down:8200000,up:124000,eta:121}};
+              $('#focus .series').click();
+              if(reviewing?.scope!=='series')return false;
+              dismiss();
+              $('#focus .episodeLink').click();
+              response('episodes',{selfManaged:true,episodes:[1,2,3].map(number=>({number,have:number===2,aired:true}))});
+              const checks=document.querySelectorAll('#choices input');
+              checks[0].click();checks[2].click();
+              return checks[1].disabled && selectedEpisodes().join()==='1,3'
+            })()
+            """)!="true")throw new InvalidDataException("Episode selection");
+        using(var choices=File.Create(Path.Combine(dir,"episodes.png")))
+            await side.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,choices);
+        await Script(side,"closeEpisodes()");
+        if(await Script(side,"""
+            (()=>{
+              const row={title:'Field Notes',kind:'show',id:7,season:2,transfer:'sample',priority:0,remaining:280000000,size:1000000000,paused:false,status:'Downloading',percent:72,rates:{down:8200000,up:124000,eta:121}};
               response('queue',{selfManaged:true,count:1,rows:[row],rates:row.rates,progress:{...row,available:true,episodes:2}});
-              if(!$('#focus .watch') || !$('#focus .pause') || tracked?.scope!=='season:2')return false;
+              if(!$('#focus .actions select') || !$('#focus .watch') || !$('#focus .pause') || tracked?.scope!=='season:2')return false;
               $('#focus .remove').click();$('#delete').click();
               if(!$('#remove').open||pending)return false;
               $('#keep').click();
               return !$('#remove').open && document.body.scrollWidth<=innerWidth
             })()
             """)!="true")throw new InvalidDataException("Title controls");
+        using(var active=File.Create(Path.Combine(dir,"priority.png")))
+            await side.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,active);
         Downloads(true);
         await Script(side,"response('queue',{selfManaged:true,count:1,rows:[{title:'Field Notes',kind:'show',id:7,season:2,transfer:'sample',paused:false,status:'Downloading'}]})");
         using var stream=File.Create(Path.Combine(dir,"title.png"));
@@ -837,7 +869,7 @@ internal sealed class Desktop : Form
             if(pixel.A>0 && (pixel.R!=pixel.G || pixel.G!=pixel.B)) throw new InvalidDataException("Tray icon color");
         }
         tile.Save(Path.Combine(dir,"tray.png"));
-        if(toolbar.Controls.Count!=6 || toolbar.Controls.OfType<Button>().Any(button=>button.Image==null)) throw new InvalidDataException("Toolbar icons");
+        if(toolbar.Controls.OfType<Button>().Count()!=6 || !toolbar.Controls.Contains(currentTitle) || toolbar.Controls.OfType<Button>().Any(button=>button.Image==null)) throw new InvalidDataException("Toolbar icons");
         Console.WriteLine("PASS built-in and outside VPN fields, built-in playback toolbar, folder retry, tray and toolbar icons");
     }
 

@@ -21,7 +21,7 @@ In built-in mode, the dedicated VPN covers the five media services. Plex and Doc
 
 ## Plex titles and deletion
 
-The visible built-in Plex window checks local title headings once a second to place **↓ Download**. The page can only ask to open a picker. It receives no library counts, credentials or native message handler. The picker runs in a separate app view and checks the title, year and season locally. Changing titles dismisses the picker. **Find** and **Find download** use the search services. Confirm permission before adding a new download.
+The visible built-in Plex window checks local title headings once a second to place **↓ Download**. The page can only ask to open a picker. It receives no library counts, credentials or native message handler. A separate app view checks the title, year, season and episode locally. A summary stays in the native toolbar. The view discards pending choices when the session ends. Priority and deletion apply to a whole transfer. The app verifies the transfer and its episode list again before changing it. Changing titles dismisses the picker. **Find** and **Find download** use the search services. Confirm permission before adding a new download.
 
 **Delete download** asks you to confirm. It deletes only the transfer files. Your library stays, and the media manager can search again.
 

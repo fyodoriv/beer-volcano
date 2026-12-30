@@ -4,7 +4,7 @@
 
 # Beer Volcano
 
-Request a movie or TV season on your Mac or Windows PC, then watch it in Plex. Choose the built-in VPN or manage the connection yourself.
+Request a movie, an entire show, a season or specific episodes on your Mac or Windows PC, then watch it in Plex. Choose the built-in VPN or manage the connection yourself.
 
 **Source beta 0.9.0** · [Mac](#install-on-your-mac) · [Windows](#install-on-windows) · [Troubleshooting](INSTALL.md#troubleshooting)
 
@@ -25,19 +25,23 @@ Choose the volcano icon in the Mac menu bar or Windows system tray, then **Open 
 | Check the connection | Review a request | Follow the download |
 | --- | --- | --- |
 | [![Menu showing protected downloads with the Mac VPN disconnected](docs/screenshots/session.png)](docs/screenshots/session.png) | [![Permission review for season two of Field Notes](docs/screenshots/review.png)](docs/screenshots/review.png) | [![Activity showing an episode at 72 percent](docs/screenshots/activity.png)](docs/screenshots/activity.png) |
-| Check **Download apps** in Settings. | Open a title in Plex and choose **↓ Download**. Check the year and select one movie or season. | **Activity** refreshes every few seconds while the panel is open. |
+| Check **Download apps** in Settings. | Open a title in Plex and choose **↓ Download**. Check the year and check what is missing. | **Activity** refreshes every few seconds while the panel is open. |
 
 Select a screenshot to enlarge it. These examples use simulated data. The menu and permission review show the previous layout. Service links now appear under **Advanced tools**.
 
 **Missing episodes?** Open the show in Beer Volcano’s Plex window and choose **↓ Download**. Each season shows how many episodes you have. **Complete** means you can skip the request. Choose **Review missing** to search for aired episodes you still need.
 
-Searching adds nothing. Choose **Review movie** or **Review season** to [check your selection](INSTALL.md#request-a-movie-or-season). Choose **I have permission · Request** to send it, or **Cancel** if unsure.
+**Want just a few?** Click the season name, select episodes, then review the numbers. For every regular season, choose **Review entire show**. This searches for missing episodes that have aired. A release can include other episodes in the same pack.
+
+Searching adds nothing. Choose a review button to [check your selection](INSTALL.md#request-a-movie-or-season). Choose **I have permission · Request** to send it, or **Cancel** if unsure.
 
 - **Follow a title.** Choose **↓ Download** beside Play to [check a title](INSTALL.md#follow-a-title) in the built-in Plex window. Choose **Find** or **Find download** to search outside your computer.
 - **Watch in Plex.** After an import and a library scan, this opens Plex results for the title. Choose your library copy, then **Play**.
 - **Transfers.** **Pause**, **Resume** or [**Delete download**](INSTALL.md#manage-a-download). **Activity** shows download and upload speeds and, when known, time left.
 - **Folders.** [Choose your download and library folders](INSTALL.md#download-and-library-folders) separately.
-- **Where Plex opens.** [Choose Beer Volcano or your browser](INSTALL.md#watch-in-plex). The toolbar’s browser icon also opens Plex Web in your default browser.
+- **Open Plex** always opens the built-in window. Check the toolbar for the current title’s status. Choose **↓ Download** to see your options.
+- **Downloads** shows **Activity** and **My library**. Check remaining bytes, speed and time. Choose a priority, pause, resume or [delete a transfer](INSTALL.md#manage-a-download).
+- **Settings** brings connection, folders, languages and seeding together. Check VPN and seeding status in Downloads.
 - **Stop.** **Stop media apps** stops transfers and keeps Plex running. Closing the Plex window leaves transfers running.
 - **Playback stays in Plex.** The download button appears only in the built-in window. Beer Volcano has no partial playback or VLC support.
 - **Picture quality.** Beer Volcano looks for 4K first, then 1080p. The default limits are 100 GiB per movie release and 20 GiB per TV release.
@@ -49,7 +53,7 @@ Searching adds nothing. Choose **Review movie** or **Review season** to [check y
 
 Only request media you have permission to download and share. The app provides no media, subscriptions or search sources. A streaming subscription, VPN or Plex listing does not grant sharing rights.
 
-- Check the license for the edition, music and subtitles. A season can include future episodes. Services may keep searching for releases and upgrades.
+- Check the license for the edition, music and subtitles. A release may bundle episodes. Services may keep searching for upgrades.
 - **Starting the apps can resume saved transfers.** Transfers can upload to others even with a zero seeding target.
 - Requests made through other services and existing automations skip the review panel. [Check them before starting](INSTALL.md#first-session).
 
