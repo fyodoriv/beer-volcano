@@ -25,7 +25,7 @@ These ship when both desktops pass the checks in the latest experiment, **Follow
 - [Separate download and library folders](INSTALL.md#download-and-library-folders).
 - [A choice of where Plex opens](INSTALL.md#watch-in-plex), and **Watch in Plex** for imported titles.
 - [A Downloads panel that follows the open Plex title](INSTALL.md#follow-a-title).
-- [Pause, Resume and Delete download](INSTALL.md#pause-resume-or-delete).
+- [Pause, Resume and Delete download](INSTALL.md#manage-a-download).
 - A subtle eruption behind the Mac menu icon and ten Windows icon sizes.
 
 ## Vision and design

@@ -31,7 +31,7 @@ Searching adds nothing. Choose **Review movie** or **Review season** to [check y
 
 - **Follow a title.** Open a movie or show in Plex inside Beer Volcano, and **Downloads** [shows it](INSTALL.md#follow-a-title). Choose **Find** or **Find download** to search outside your computer.
 - **Watch in Plex.** After an import and a library scan, this opens Plex results for the title. Choose your library copy, then **Play**.
-- **Transfers.** **Pause**, **Resume** or [**Delete download**](INSTALL.md#pause-resume-or-delete). **Activity** shows download and upload speeds and, when known, time left.
+- **Transfers.** **Pause**, **Resume** or [**Delete download**](INSTALL.md#manage-a-download). **Activity** shows download and upload speeds and, when known, time left.
 - **Folders.** [Choose your download and library folders](INSTALL.md#download-and-library-folders) separately.
 - **Where Plex opens.** [Choose Beer Volcano or your browser](INSTALL.md#watch-in-plex). The toolbar’s browser icon also opens Plex Web in your default browser.
 - **Stop.** **Stop media apps** stops transfers and keeps Plex running. Closing the Plex window leaves transfers running.

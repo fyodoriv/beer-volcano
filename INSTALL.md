@@ -139,7 +139,7 @@ Open a movie or show in Plex inside Beer Volcano. **Downloads** follows it. This
 
 While transfers are on and Downloads is visible, Beer Volcano checks the visible title, year and season once a second. It leaves the Plex page unchanged. The automatic lookup asks only the media managers on your computer. Choose **Find** or **Find download** to search outside, then review and confirm as usual. Check the year. If the title is wrong or missing, type it yourself.
 
-### Pause, resume or delete
+### Manage a download
 
 These controls appear for transfers that Beer Volcano can match to one movie or season. If multiple episodes share one download, the controls affect the whole pack.
 
