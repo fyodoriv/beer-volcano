@@ -515,6 +515,11 @@ function response(action,data){
   expireRates();
   if(!data.error)data={error:'Connection check failed.'}
  }
+ // Finish the old row even if a different title is waiting for a lookup.
+ if(action==='transfer'){
+  last=null;
+  for(const group of document.querySelectorAll('.actions[aria-busy]'))group.remove()
+ }
  if((action==='local'&&localRequest!==visibleTitle)||queuedTitle){
   if(queuedTitle)checkTitle();
   else if(nextSearch){const term=nextSearch;nextSearch=null;find(term)}
@@ -522,8 +527,7 @@ function response(action,data){
  }
  if(data.error){
   if(action==='transfer'){
-   last=null;$('#alerts').textContent='';
-   for(const group of document.querySelectorAll('.actions[aria-busy]'))group.remove();
+   $('#alerts').textContent='';
    if(!verificationFailed)activity();
    return
   }
@@ -532,7 +536,7 @@ function response(action,data){
  }else if(action==='queue')showQueue(data);
  else if(action==='local')showMatch(localRequest,data);
  else if(action==='transfer'){
-  $('#alerts').textContent='Updating activity…';last=null;activity()
+  $('#alerts').textContent='Updating activity…';activity()
  }
  else if(action==='search'){
   if(nextSearch){const args=nextSearch;nextSearch=null;find(args);return}
@@ -542,6 +546,7 @@ function response(action,data){
   $('#results').replaceChildren();$('#alerts').textContent=data.notice;last=null;
   if(tracked)pin(tracked,{status:'Checking queue…'});activity()
  }
+ if(action==='local'&&last===null&&!verificationFailed)activity();
  syncControls();
  if(nextSearch&&!fetching){const args=nextSearch;nextSearch=null;find(args)}
 }
