@@ -51,10 +51,10 @@ impl Api for Fake {
             }
             if path == "episode?seriesId=13&seasonNumber=2" {
                 return Ok(json!([
-                    {"seriesId":13,"seasonNumber":1,"id":11,"hasFile":false,"airDateUtc":"2000-01-01T00:00:00Z"},
-                    {"seriesId":13,"seasonNumber":2,"id":21,"hasFile":true,"airDateUtc":"2000-01-01T00:00:00Z"},
-                    {"seriesId":13,"seasonNumber":2,"id":22,"hasFile":false,"airDateUtc":"2000-01-01T00:00:00Z"},
-                    {"seriesId":13,"seasonNumber":2,"id":23,"hasFile":false,"airDateUtc":"2999-01-01T00:00:00Z"}
+                    {"seriesId":13,"seasonNumber":1,"episodeNumber":1,"id":11,"hasFile":false,"airDateUtc":"2000-01-01T00:00:00Z"},
+                    {"seriesId":13,"seasonNumber":2,"episodeNumber":1,"id":21,"hasFile":true,"airDateUtc":"2000-01-01T00:00:00Z"},
+                    {"seriesId":13,"seasonNumber":2,"episodeNumber":2,"id":22,"hasFile":false,"airDateUtc":"2000-01-01T00:00:00Z"},
+                    {"seriesId":13,"seasonNumber":2,"episodeNumber":3,"id":23,"hasFile":false,"airDateUtc":"2999-01-01T00:00:00Z"}
                 ]));
             }
             return Ok(
@@ -687,5 +687,215 @@ fn finish_only_missing_episodes() -> Result<()> {
             json!({"name":"EpisodeSearch","episodeIds":[22]})
         )]
     );
+    Ok(())
+}
+
+struct EpisodeRequests {
+    registered: Mutex<bool>,
+    episodes: V,
+    queue: V,
+    writes: Mutex<Vec<(String, V)>>,
+}
+
+impl EpisodeRequests {
+    fn new(registered: bool) -> Self {
+        let episode = |id, season, number, have, date| {
+            json!({"id":id,"seriesId":13,"seasonNumber":season,"episodeNumber":number,
+                   "hasFile":have,"title":format!("Episode {number}"),"airDateUtc":date})
+        };
+        let past = "2000-01-01T00:00:00Z";
+        Self {
+            registered: Mutex::new(registered),
+            episodes: json!([
+                episode(23, 2, 3, false, past),
+                episode(21, 2, 1, false, past),
+                episode(22, 2, 2, true, past),
+                episode(24, 2, 4, false, "2999-01-01T00:00:00Z"),
+                episode(25, 2, 5, false, past),
+                episode(10, 0, 1, false, past),
+                episode(11, 1, 1, false, past)
+            ]),
+            queue: json!({"totalRecords":1,"records":[{"seriesId":13,"episodeId":25,"seasonNumber":2}]}),
+            writes: Mutex::default(),
+        }
+    }
+}
+
+impl Api for EpisodeRequests {
+    fn call(&self, app: &str, path: &str, method: &str, data: Option<&V>) -> Result<V> {
+        if app == "radarr" && path == "movie/lookup?term=Show" && method == "GET" {
+            return Ok(json!([]));
+        }
+        assert_eq!(app, "sonarr");
+        let series = json!({"tvdbId":7,"title":"Show","year":1990,"monitored":false,"seasons":[
+            {"seasonNumber":0},{"seasonNumber":1,"statistics":{"totalEpisodeCount":1}},
+            {"seasonNumber":2,"statistics":{"totalEpisodeCount":5}}]});
+        if let Some(data) = data {
+            assert_eq!(method, "POST");
+            self.writes
+                .lock()
+                .unwrap()
+                .push((path.into(), data.clone()));
+            if path == "series" {
+                assert!(!std::mem::replace(
+                    &mut *self.registered.lock().unwrap(),
+                    true
+                ));
+            }
+            return Ok(json!({"id":13}));
+        }
+        Ok(match path {
+            "series?tvdbId=7" if *self.registered.lock().unwrap() => {
+                let mut row = series;
+                row["id"] = json!(13);
+                json!([row])
+            }
+            "series?tvdbId=7" => json!([]),
+            "series/lookup?term=tvdb%3A7" | "series/lookup?term=Show" => json!([series]),
+            "rootfolder" => json!([{"path":"/tv"}]),
+            "qualityprofile" => json!([{"id":1,"name":PROFILE}]),
+            "episode?seriesId=13" | "episode?seriesId=13&seasonNumber=2" => self.episodes.clone(),
+            path if path.starts_with("queue?") => self.queue.clone(),
+            _ => bail!("unexpected request {path}"),
+        })
+    }
+}
+
+#[test]
+fn library_lists_all_local_cards_without_lookup() -> Result<()> {
+    let api = Library::default();
+    let result = dispatch(&api, &json!({"action":"library"}))?;
+    let cards = result["results"].as_array().unwrap();
+    assert_eq!(cards.len(), 3);
+    assert!(cards.iter().any(|r| r["title"] == "Sample Returns"));
+    assert!(cards.iter().any(|r| r["inventory"]["1"]["have"] == 3));
+    let mut reads = api.reads.lock().unwrap().clone();
+    reads.sort();
+    assert_eq!(reads, ["radarr movie", "sonarr series"]);
+    assert!(api.writes.lock().unwrap().is_empty());
+    Ok(())
+}
+
+#[test]
+fn episodes_lists_the_selected_local_season() -> Result<()> {
+    let api = EpisodeRequests::new(true);
+    let mut request = show();
+    request["action"] = json!("episodes");
+    let reply = dispatch(&api, &request)?;
+    assert_eq!(
+        reply["episodes"],
+        json!([
+            {"number":1,"title":"Episode 1","have":false,"aired":true},
+            {"number":2,"title":"Episode 2","have":true,"aired":true},
+            {"number":3,"title":"Episode 3","have":false,"aired":true},
+            {"number":4,"title":"Episode 4","have":false,"aired":false},
+            {"number":5,"title":"Episode 5","have":false,"aired":true}
+        ])
+    );
+    request["year"] = json!(2020);
+    assert!(dispatch(&api, &request).is_err());
+    assert!(api.writes.lock().unwrap().is_empty());
+    Ok(())
+}
+
+#[test]
+fn episode_requests_search_only_the_confirmed_scope() -> Result<()> {
+    let api = EpisodeRequests::new(true);
+    let mut request = show();
+    request["missingOnly"] = json!(true);
+    request["episodeNumbers"] = json!([1, 3]);
+    dispatch(&api, &request)?;
+    request["episodeNumbers"] = json!([2, 4, 5]);
+    dispatch(&api, &request)?;
+    request["scope"] = json!("series");
+    assert!(dispatch(&api, &request).is_err());
+    request.as_object_mut().unwrap().remove("episodeNumbers");
+    dispatch(&api, &request)?;
+    request["scope"] = json!("all");
+    assert!(dispatch(&api, &request).is_err());
+
+    assert_eq!(
+        *api.writes.lock().unwrap(),
+        vec![
+            (
+                "command".into(),
+                json!({"name":"EpisodeSearch","episodeIds":[21,23]})
+            ),
+            (
+                "command".into(),
+                json!({"name":"EpisodeSearch","episodeIds":[11,21,23]})
+            )
+        ]
+    );
+    Ok(())
+}
+
+#[test]
+fn episode_requests_wait_for_inventory_before_searching() -> Result<()> {
+    let mut api = EpisodeRequests::new(false);
+    let mut request = show();
+    request["missingOnly"] = json!(true);
+    request["episodeNumbers"] = json!([1, 3]);
+    let ready = std::mem::replace(&mut api.episodes, json!([]));
+    let lookup = dispatch(&api, &json!({"action":"search","term":"Show"}))?;
+    assert_eq!(lookup["results"][0]["inventory"]["2"]["total"], 5);
+    let reply = dispatch(&api, &request)?;
+    assert!(reply["notice"].as_str().unwrap().contains("retry"));
+    {
+        let writes = api.writes.lock().unwrap();
+        assert_eq!(writes.len(), 1);
+        assert_eq!(writes[0].0, "series");
+        assert_eq!(writes[0].1["monitored"], false);
+        assert_eq!(writes[0].1["monitorNewItems"], "none");
+        assert_eq!(writes[0].1["addOptions"]["searchForMissingEpisodes"], false);
+        assert!(
+            writes[0].1["seasons"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .all(|s| s["monitored"] == false)
+        );
+    }
+    api.episodes = ready;
+    dispatch(&api, &request)?;
+    let writes = api.writes.lock().unwrap();
+    assert_eq!(writes.len(), 2);
+    assert_eq!(
+        writes[1],
+        (
+            "command".into(),
+            json!({"name":"EpisodeSearch","episodeIds":[21,23]})
+        )
+    );
+    Ok(())
+}
+
+#[test]
+fn episode_requests_reject_invalid_or_unclear_selections() -> Result<()> {
+    let mut api = EpisodeRequests::new(true);
+    let mut request = show();
+    request["missingOnly"] = json!(true);
+    for numbers in [
+        json!([]),
+        json!([0]),
+        json!([1, "3"]),
+        json!([1, 1]),
+        json!(null),
+    ] {
+        request["episodeNumbers"] = numbers;
+        assert!(dispatch(&api, &request).is_err());
+    }
+    request["episodeNumbers"] = json!([1, 99]);
+    assert!(dispatch(&api, &request)?.get("notice").is_some());
+    request["episodeNumbers"] = json!([1, 3]);
+    request["missingOnly"] = json!(false);
+    assert!(dispatch(&api, &request).is_err());
+    request["missingOnly"] = json!(true);
+    request["rightsConfirmed"] = json!(false);
+    assert!(dispatch(&api, &request).is_err());
+    request["rightsConfirmed"] = json!(true);
+    api.queue["totalRecords"] = json!(2);
+    assert!(dispatch(&api, &request)?.get("notice").is_some());
+    assert!(api.writes.lock().unwrap().is_empty());
     Ok(())
 }

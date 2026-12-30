@@ -1,7 +1,11 @@
 use crate::Api;
 use anyhow::{Context, Result, bail, ensure};
 use serde_json::{Value as V, json};
-use std::{collections::HashMap, thread, time::SystemTime};
+use std::{
+    collections::{HashMap, HashSet},
+    thread,
+    time::SystemTime,
+};
 
 #[derive(Clone, Copy)]
 enum Kind {
@@ -51,7 +55,7 @@ fn rows(v: &V) -> Result<&[V]> {
 }
 fn scope(s: &V) -> Result<Option<u64>> {
     match s.as_str().context("scope")? {
-        "all" => Ok(None),
+        "all" | "series" => Ok(None),
         "firstSeason" => Ok(Some(1)),
         value => {
             let n = value.strip_prefix("season:").context("season")?;
@@ -109,8 +113,15 @@ fn details(k: Kind, row: &V) -> Option<V> {
         seasons.sort_unstable();
         card["seasons"] = json!(seasons);
         card["monitored"] = json!(monitored);
-        if known {
-            card["inventory"] = inventory(row);
+        let mut counts = inventory(row);
+        if !known {
+            // Lookup can use zero as a placeholder before Sonarr loads episodes.
+            counts
+                .as_object_mut()?
+                .retain(|_, count| number(&count["total"]) > 0);
+        }
+        if known || counts.as_object().is_some_and(|counts| !counts.is_empty()) {
+            card["inventory"] = counts;
         }
     }
     if known {
@@ -135,15 +146,29 @@ fn search(api: &impl Api, k: Kind, term: &str) -> Result<Vec<V>> {
         .filter_map(|row| details(k, row))
         .collect())
 }
-// Exact titles already in the library. Nothing here asks an outside service.
-fn local(api: &impl Api, k: Kind, term: &str) -> Result<Vec<V>> {
+fn local_cards(api: &impl Api, k: Kind, include: impl Fn(&V) -> bool) -> Result<Vec<V>> {
     let reply = api.get(k.service(), k.route())?;
-    let folded = term.to_lowercase();
     Ok(rows(&reply)?
         .iter()
-        .filter(|row| number(&row["id"]) > 0 && title(row).trim().to_lowercase() == folded)
+        .filter(|row| number(&row["id"]) > 0 && include(row))
         .filter_map(|row| details(k, row))
         .collect())
+}
+// Exact titles already in the library. Nothing here asks an outside service.
+fn local(api: &impl Api, k: Kind, term: &str) -> Result<Vec<V>> {
+    let folded = term.to_lowercase();
+    local_cards(api, k, |row| title(row).trim().to_lowercase() == folded)
+}
+fn library(api: &impl Api) -> Result<V> {
+    let (movies, shows) = thread::scope(|s| {
+        let movies = s.spawn(|| local_cards(api, Kind::Movie, |_| true));
+        let shows = local_cards(api, Kind::Show, |_| true);
+        (movies.join().unwrap(), shows)
+    });
+    let mut results = movies?;
+    results.extend(shows?);
+    results.sort_by_cached_key(|card| (title(card).to_lowercase(), number(&card["year"])));
+    Ok(json!({"results":results}))
 }
 
 // One snapshot per refresh. Include uploads after import in the totals, and
@@ -441,48 +466,206 @@ fn matches_card(k: Kind, record: &V, msg: &V) -> bool {
     let card = k.card(record);
     card["title"] == msg["title"] && card["year"] == msg["year"]
 }
-// Re-read both sources after confirmation. Never turn a missing-only
-// request into a new series, a season search or a monitoring change.
-fn missing_episodes(api: &impl Api, record: &V, n: u64) -> Result<V> {
-    let series = record["id"].as_u64().context("series id")?;
-    let season = &inventory(record)[n.to_string()];
-    ensure!(season.is_object(), "season unavailable");
-    if season["total"]
-        .as_u64()
-        .is_some_and(|t| t > 0 && season["have"] == t)
-    {
-        return Ok(json!({"notice":"Season complete. No request sent."}));
+struct EpisodeSelection {
+    season: Option<u64>,
+    numbers: Option<HashSet<u64>>,
+}
+
+impl EpisodeSelection {
+    fn parse(msg: &V) -> Result<Self> {
+        let season = match msg["scope"].as_str() {
+            Some("series") => None,
+            Some(value) if value.starts_with("season:") => scope(&msg["scope"])?,
+            _ => bail!("invalid episode scope"),
+        };
+        let numbers = if let Some(value) = msg.get("episodeNumbers") {
+            let entries = rows(value)?;
+            ensure!(
+                season.is_some() && !entries.is_empty(),
+                "invalid episode selection"
+            );
+            let numbers: HashSet<_> = entries.iter().map(number).collect();
+            ensure!(
+                numbers.len() == entries.len() && numbers.iter().all(|n| (1..1 << 31).contains(n)),
+                "invalid episode numbers"
+            );
+            Some(numbers)
+        } else {
+            None
+        };
+        Ok(Self { season, numbers })
     }
-    let (activity, _, complete) = queue(api, Kind::Show)?;
-    if !complete
-        || activity.iter().any(|r| {
-            r["id"].is_null()
-                || (r["id"] == record["tvdbId"] && (r["season"].is_null() || r["season"] == n))
-        })
-    {
-        return Ok(
-            json!({"notice":"Check Activity before requesting this season again. No request sent."}),
-        );
+}
+
+struct Episode {
+    id: u64,
+    season: u64,
+    number: u64,
+    title: String,
+    have: bool,
+    aired: bool,
+}
+
+fn episode_inventory(api: &impl Api, record: &V, season: Option<u64>) -> Result<Vec<Episode>> {
+    let series = number(&record["id"]);
+    ensure!(series > 0, "series id");
+    let mut route = format!("episode?seriesId={series}");
+    if let Some(n) = season {
+        route.push_str(&format!("&seasonNumber={n}"));
     }
-    let list = api.get(
-        "sonarr",
-        &format!("episode?seriesId={series}&seasonNumber={n}"),
-    )?;
+    let list = api.get("sonarr", &route)?;
     let now = SystemTime::now();
-    let mut ids = Vec::new();
-    for ep in rows(&list)? {
-        if ep["seriesId"] != series || ep["seasonNumber"] != n || ep["hasFile"] != false {
+    let mut episodes = Vec::new();
+    let mut ids = HashSet::new();
+    let mut positions = HashSet::new();
+    for row in rows(&list)? {
+        let n = number(&row["seasonNumber"]);
+        if row["seriesId"] != series || n == 0 || season.is_some_and(|wanted| wanted != n) {
             continue;
         }
-        let aired = ep["airDateUtc"]
-            .as_str()
-            .and_then(|s| plist::Date::from_xml_format(s).ok());
-        if aired.is_some_and(|date| SystemTime::from(date) <= now) {
-            ids.push(ep["id"].as_u64().filter(|i| *i > 0).context("episode id")?);
-        }
+        let id = number(&row["id"]);
+        let episode = number(&row["episodeNumber"]);
+        ensure!(
+            id > 0 && episode > 0 && ids.insert(id) && positions.insert((n, episode)),
+            "invalid episode inventory"
+        );
+        episodes.push(Episode {
+            id,
+            season: n,
+            number: episode,
+            title: title(row),
+            have: row["hasFile"].as_bool().context("episode file state")?,
+            aired: row["airDateUtc"]
+                .as_str()
+                .and_then(|date| plist::Date::from_xml_format(date).ok())
+                .is_some_and(|date| SystemTime::from(date) <= now),
+        });
     }
+    episodes.sort_unstable_by_key(|ep| (ep.season, ep.number));
+    Ok(episodes)
+}
+
+fn season_episodes(api: &impl Api, msg: &V) -> Result<V> {
+    let (kind, id) = identify(msg)?;
+    ensure!(!kind.movie(), "show required");
+    let selection = EpisodeSelection::parse(msg)?;
+    ensure!(
+        selection.season.is_some() && selection.numbers.is_none(),
+        "season required"
+    );
+    let record = existing(api, kind, id)?.context("show unavailable")?;
+    ensure!(matches_card(kind, &record, msg), "selection changed");
+    let episodes: Vec<_> = episode_inventory(api, &record, selection.season)?
+        .into_iter()
+        .map(|ep| json!({"number":ep.number,"title":ep.title,"have":ep.have,"aired":ep.aired}))
+        .collect();
+    Ok(json!({"episodes":episodes}))
+}
+
+fn episode_queued(row: &V, record: &V, episode: &Episode) -> bool {
+    let entry = &row["episode"];
+    if let Some(id) = row["episodeId"]
+        .as_u64()
+        .filter(|&id| id != 0)
+        .or_else(|| entry["id"].as_u64().filter(|&id| id != 0))
+    {
+        return id == episode.id;
+    }
+    let unrelated = |value: &V, target: &V| number(value) > 0 && value != target;
+    if unrelated(&row["seriesId"], &record["id"])
+        || unrelated(&entry["seriesId"], &record["id"])
+        || unrelated(&row["series"]["tvdbId"], &record["tvdbId"])
+    {
+        return false;
+    }
+    // When a pack has no episode mapping, protect every candidate in its season.
+    row["seasonNumber"]
+        .as_u64()
+        .or_else(|| entry["seasonNumber"].as_u64())
+        .is_none_or(|n| n == episode.season)
+        && entry["episodeNumber"]
+            .as_u64()
+            .is_none_or(|n| n == episode.number)
+}
+
+fn inventory_pending(prefix: &str) -> V {
+    json!({"notice":format!("{prefix}Episode inventory is unavailable or has changed. Refresh the show and retry. No search sent.")})
+}
+
+// Check current files and queued episodes before sending the exact search.
+fn missing_episodes(
+    api: &impl Api,
+    record: &V,
+    selection: &EpisodeSelection,
+    prefix: &str,
+) -> Result<V> {
+    let Ok(episodes) = episode_inventory(api, record, selection.season) else {
+        return Ok(inventory_pending(prefix));
+    };
+    let incomplete = if let Some(numbers) = &selection.numbers {
+        episodes
+            .iter()
+            .filter(|ep| numbers.contains(&ep.number))
+            .count()
+            != numbers.len()
+    } else {
+        record["seasons"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .any(|season| {
+                let n = number(&season["seasonNumber"]);
+                n > 0
+                    && selection.season.is_none_or(|wanted| wanted == n)
+                    && number(&season["statistics"]["totalEpisodeCount"])
+                        > episodes.iter().filter(|ep| ep.season == n).count() as u64
+            })
+    };
+    if episodes.is_empty() || incomplete {
+        return Ok(inventory_pending(prefix));
+    }
+    let mut eligible = episodes
+        .iter()
+        .filter(|ep| {
+            ep.aired
+                && !ep.have
+                && selection
+                    .numbers
+                    .as_ref()
+                    .is_none_or(|ns| ns.contains(&ep.number))
+        })
+        .peekable();
+    if eligible.peek().is_none() {
+        return Ok(
+            json!({"notice":format!("{prefix}No missing aired episodes in this selection. No search sent.")}),
+        );
+    }
+    let activity = api
+        .get(
+            "sonarr",
+            "queue?pageSize=1000&includeSeries=true&includeMovie=true&includeEpisode=true",
+        )
+        .and_then(|data| {
+            ensure!(
+                data["totalRecords"].as_u64() == Some(rows(&data["records"])?.len() as u64),
+                "incomplete queue"
+            );
+            Ok(data)
+        });
+    let Ok(activity) = activity else {
+        return Ok(
+            json!({"notice":format!("{prefix}Could not confirm the queue. Check Activity and retry. No search sent.")}),
+        );
+    };
+    let queue = rows(&activity["records"])?;
+    let ids: Vec<_> = eligible
+        .filter(|ep| !queue.iter().any(|r| episode_queued(r, record, ep)))
+        .map(|ep| ep.id)
+        .collect();
     if ids.is_empty() {
-        return Ok(json!({"notice":"No missing episodes with a past air date. No request sent."}));
+        return Ok(
+            json!({"notice":format!("{prefix}The missing aired episodes may already be queued. Check Activity. No search sent.")}),
+        );
     }
     api.write(
         "sonarr",
@@ -490,8 +673,10 @@ fn missing_episodes(api: &impl Api, record: &V, n: u64) -> Result<V> {
         "POST",
         &json!({"name":"EpisodeSearch","episodeIds":ids}),
     )?;
+    let count = ids.len();
+    let label = if count == 1 { "episode" } else { "episodes" };
     Ok(
-        json!({"notice":format!("Searching for missing episodes in Season {n}. Check Activity for matches.")}),
+        json!({"notice":format!("{prefix}Searching for {count} missing aired {label}. Check Activity for matches.")}),
     )
 }
 fn submit(api: &impl Api, msg: &V) -> Result<V> {
@@ -501,22 +686,44 @@ fn submit(api: &impl Api, msg: &V) -> Result<V> {
         msg["rightsConfirmed"] == true && msg.get("automatic").is_none(),
         "permission required"
     );
-    let season = if k.movie() {
+    let missing = if msg["missingOnly"] == true {
+        ensure!(!k.movie(), "show required");
+        Some(EpisodeSelection::parse(msg)?)
+    } else {
+        ensure!(
+            msg.get("missingOnly").is_none_or(|v| v == false)
+                && msg.get("episodeNumbers").is_none(),
+            "invalid episode selection"
+        );
+        None
+    };
+    let season = if let Some(selection) = &missing {
+        selection.season
+    } else if k.movie() {
         ensure!(msg.get("scope").is_none_or(|v| v == ""), "unexpected scope");
         None
     } else {
         Some(scope(&msg["scope"])?.context("one season required")?)
     };
-    let existing = existing(api, k, id)?;
-    if msg["missingOnly"] == true {
-        let record = existing.as_ref().context("show removed")?;
+    let local_record = existing(api, k, id)?;
+    if let Some(selection) = &missing {
+        if let Some(record) = &local_record {
+            ensure!(matches_card(k, record, msg), "selection changed");
+            if let Some(n) = selection.season.filter(|_| selection.numbers.is_none()) {
+                let counts = &inventory(record)[n.to_string()];
+                if number(&counts["total"]) > 0 && counts["have"] == counts["total"] {
+                    return Ok(json!({"notice":"Season complete. No request sent."}));
+                }
+            }
+            return missing_episodes(api, record, selection, "");
+        }
+        // The older season completion request only applies to local shows.
         ensure!(
-            msg["extend"] == true && matches_card(k, record, msg),
-            "selection changed"
+            season.is_none() || selection.numbers.is_some(),
+            "show removed"
         );
-        return missing_episodes(api, record, season.context("season required")?);
     }
-    if let Some(mut record) = existing {
+    if let Some(mut record) = local_record {
         if !k.movie() && msg["extend"] == true {
             let n = season.context("season required")?;
             ensure!(matches_card(k, &record, msg), "selection changed");
@@ -593,7 +800,7 @@ fn submit(api: &impl Api, msg: &V) -> Result<V> {
     };
     record["qualityProfileId"] = json!(selected);
     record["rootFolderPath"] = json!(root);
-    record["monitored"] = json!(true);
+    record["monitored"] = json!(missing.is_none());
     if k.movie() {
         record["minimumAvailability"] = json!("released");
         record["addOptions"] = json!({"searchForMovie":true});
@@ -602,15 +809,17 @@ fn submit(api: &impl Api, msg: &V) -> Result<V> {
 
         for s in seasons {
             let n = number(&s["seasonNumber"]);
-            s["monitored"] = json!(n > 0 && season.is_none_or(|requested| n == requested));
+            s["monitored"] = json!(missing.is_none() && n > 0 && season == Some(n));
         }
-        let monitor = match season {
-            Some(1) => "firstSeason",
+        let monitor = match (missing.is_some(), season) {
+            (true, _) => "none",
+            (false, Some(1)) => "firstSeason",
             _ => "skip",
         };
         record["seasonFolder"] = json!(true);
         record["monitorNewItems"] = json!("none");
-        record["addOptions"] = json!({"monitor":monitor,"searchForMissingEpisodes":true});
+        record["addOptions"] =
+            json!({"monitor":monitor,"searchForMissingEpisodes":missing.is_none()});
     }
     let result = api.write(app, route, "POST", &record)?;
     ensure!(number(&result["id"]) > 0, "unconfirmed");
@@ -619,6 +828,16 @@ fn submit(api: &impl Api, msg: &V) -> Result<V> {
     } else {
         ""
     };
+    if let Some(selection) = missing {
+        let prefix = format!("{warning}Added {}. ", title(&record));
+        let Ok(Some(current)) = existing(api, k, id) else {
+            return Ok(inventory_pending(&prefix));
+        };
+        if current["id"] != result["id"] || !matches_card(k, &current, msg) {
+            return Ok(inventory_pending(&prefix));
+        }
+        return missing_episodes(api, &current, &selection, &prefix);
+    }
     Ok(json!({"notice":format!("{warning}Added {}. Searching for a release.",title(&record))}))
 }
 type Found = Result<Vec<V>>;
@@ -648,6 +867,8 @@ fn listed(a: Found, b: Found, msg: &V) -> Result<V> {
 pub fn dispatch(api: &impl Api, msg: &V) -> Result<V> {
     match msg["action"].as_str() {
         Some("add") => submit(api, msg),
+        Some("episodes") => season_episodes(api, msg),
+        Some("library") => library(api),
         Some("queue") => {
             let current = downloads(api)?;
             let mut result = json!({"count":current.count,"rates":current.totals.totals,"measuredAt":current.totals.measured_at});
