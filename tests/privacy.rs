@@ -13,7 +13,8 @@ scripts/build.sh scripts/bv scripts/check.sh scripts/core.sh scripts/doctor.sh s
 setup.ps1 windows/BeerVolcano.csproj windows/packages.lock.json windows/Dialogs.cs windows/Program.cs windows/Session.cs windows/check.ps1 windows/tests/Checks.csproj windows/tests/Program.cs
 scripts/land.sh scripts/pull-image.sh
 setup skills/beer-volcano/SKILL.md src/bin/bv-core.rs src/bin/bv-tools.rs src/bin/tools/agent.rs src/bin/tools/package.rs
-src/lib.rs src/languages.rs src/requests.rs src/setup.rs tests/main.swift tests/privacy.rs tests/onboarding.rs tests/requests.rs";
+src/lib.rs src/languages.rs src/requests.rs src/setup.rs tests/main.swift tests/privacy.rs tests/onboarding.rs tests/requests.rs
+evals/run.rs evals/README.md evals/results.jsonl";
     let git = Command::new("git").args(["ls-files", "-z"]).output()?;
     assert!(git.status.success());
     let listing = String::from_utf8(git.stdout)?;

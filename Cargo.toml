@@ -22,3 +22,8 @@ rusqlite = { version = "0.44", features = ["bundled"] }
 
 [profile.release]
 strip = true
+
+[[test]]
+name = "evals"
+path = "evals/run.rs"
+harness = false
