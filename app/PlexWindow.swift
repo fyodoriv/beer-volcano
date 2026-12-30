@@ -434,7 +434,16 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
                 self.browser.evaluateJavaScript("document.getElementById('bv-title-download').click();"+reader,in:nil,in:.defaultClient){result in
                     guard case .success(let sample as Payload)=result,sample["openPicker"]==nil else {exit(4)}
                     print("PASS Plex title action ignores synthetic clicks")
-                    self.loadSidebar()
+                    // Simulate the trusted branch of the listener in the offline fixture.
+                    let click="document.getElementById('bv-title-download').onclick({isTrusted:true,preventDefault(){},stopPropagation(){}});"
+                    self.browser.evaluateJavaScript(click+reader,in:nil,in:.defaultClient){result in
+                        guard case .success(let clicked as Payload)=result,clicked["openPicker"] as? Bool==true else {exit(4)}
+                        self.browser.evaluateJavaScript(reader,in:nil,in:.defaultClient){result in
+                            guard case .success(let next as Payload)=result,next["openPicker"]==nil else {exit(4)}
+                            print("PASS Plex title listener requests the picker once")
+                            self.loadSidebar()
+                        }
+                    }
                 }
                 print("PASS local Plex title and safe playback links")
             }
@@ -446,8 +455,7 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
         if testing {
             showPicker(["title":"Demo","year":1990])
             guard side.frame.width==420,browser.frame.width==window.contentView!.frame.width else {exit(4)}
-            setPanel(true)
-            testPanel()
+            checkPanelLayout(picker:true)
         } else {update(state:currentState,working:currentWork,connection:currentConnection);refresh()}
     }
     func webView(_ view:WKWebView,createWebViewWith configuration:WKWebViewConfiguration,for action:WKNavigationAction,windowFeatures:WKWindowFeatures)->WKWebView? {
@@ -552,6 +560,26 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
             return result
         } catch {return ["error":"Could not check the media apps. Try Refresh."]}
     }
+    // WebKit delivers viewport changes to its content process after AppKit
+    // changes the frame. Check both layouts before measuring touch targets.
+    private func checkPanelLayout(picker:Bool, remaining:Int=50) {
+        let width=picker ? 420:346
+        side.evaluateJavaScript("[innerWidth,Number(document.documentElement.classList.contains('picker'))]"){value,error in
+            if let layout=value as? [Int],layout==[width,picker ? 1:0] {
+                print("PASS WebKit content width",width)
+                if picker {
+                    self.setPanel(true)
+                    self.checkPanelLayout(picker:false)
+                } else {self.testPanel()}
+                return
+            }
+            if remaining==50 {print("Waiting for WebKit width and picker mode",width,value ?? "nil")}
+            guard remaining>0 else {print("FAIL WebKit layout",width,value ?? "nil",error?.localizedDescription ?? "");exit(4)}
+            DispatchQueue.main.asyncAfter(deadline:.now()+0.05){
+                self.checkPanelLayout(picker:picker,remaining:remaining-1)
+            }
+        }
+    }
     func testPanel(){
         let script="""
         (() => {
@@ -566,7 +594,7 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
           response('queue',{protected:false,selfManaged:true,count:0,rows:[]});
           if(!document.documentElement.classList.contains('mac')||
              ['#close','#session','#languages','#term','#search','#refresh'].some(id=>$(id).offsetHeight<44)||
-             document.body.scrollWidth>346)return 'Mac sidebar controls';
+             document.body.scrollWidth>346)return 'Mac sidebar controls '+document.body.scrollWidth+' '+['#close','#session','#languages','#term','#search','#refresh'].map(id=>$(id).offsetHeight).join();
           if($('#status').dataset.verified!=='false'||$('#networkWarning').hidden||$('#search').disabled)return 'self-managed availability';
           sessionState('on','','nordvpn');
           response('queue',{protected:false,selfManaged:true,count:0,rows:[]});
@@ -711,6 +739,17 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
           response('local',{protected:true,results:[]});
           $('#focus button').click();
           if(!$('form').offsetHeight)return 'edit missing title';
+          response('search',{protected:true,results:[{title:'Demo',kind:'show',year:1990,id:99,seasons:[1,2]}]});
+          document.querySelectorAll('#results .request')[1].click();
+          if(reviewing?.scope!=='season:2'||reviewing.extend||pending)return 'new season review';
+          dismiss();
+          find('Demo');
+          if($('#refresh').offsetHeight<44)return 'missing picker refresh';
+          const show={kind:'show',id:99,title:'Demo',scope:'season:2'};
+          pin(show,{status:'Status unavailable'});
+          if($('#focus button'))return 'external search on queue failure';
+          pin(show,{status:'Downloading'},[row,{...row,transfer:'second'}]);
+          if(!$('#focus').textContent.includes('View downloads'))return 'multiple picker transfers';
           picker(null);
           response('search',{protected:true,results:[{title:'Demo',kind:'movie',year:1990,id:123}]});
           if($('#results').textContent||pending)return 'stale picker search';
@@ -720,7 +759,8 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
         """
         side.evaluateJavaScript(script){value,err in
             DispatchQueue.main.asyncAfter(deadline:.now()+0.3){
-                guard value as? Bool==true,self.testMessages==["languages","setup","start","start","stop","search","add","queue","search","search","add","queue","local","queue","local","search","add","local","search","add","local","transfer","local","queue","local","search"] else {print("FAIL request panel",value ?? "nil",self.testMessages,err?.localizedDescription ?? "");exit(4)}
+                guard value as? Bool==true,self.testMessages==["languages","setup","start","start","stop","search","add","queue","search","search","add","queue","local","queue","local","search","add","local","search","add","local","transfer","local","queue","local","search","search"] else {print("FAIL request panel",value ?? "nil",self.testMessages,err?.localizedDescription ?? "");exit(4)}
+                print("PASS Season 2 review within two actions after a local miss")
                 print("PASS complete season, one tap to review missing episodes, refresh and manual search")
                 print("PASS title tracking, season status, playback, pause, resume, deletion review and stale replies")
                 print("PASS delayed expired sample stays unavailable")

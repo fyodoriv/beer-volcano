@@ -124,7 +124,9 @@ button:disabled{cursor:default}
 .seasons summary:hover,.seasons summary:active{color:var(--text)}
 .seasons+.watch{margin-top:6px}
 /* The same trusted view floats over Plex or docks as Downloads. */
-.picker #languages,.picker #languageDetail,.picker #queueHeader,.picker #rates,.picker #queue,.picker:not(.editing) #tools label,.picker:not(.editing) form,.picker #session[data-action=stop],.picker .actions,.picker #policy{display:none}
+.picker #languages,.picker #languageDetail,.picker #queueHeader h2,.picker #rates,.picker #queue,.picker:not(.editing) #tools label,.picker:not(.editing) form,.picker #session[data-action=stop],.picker .actions,.picker #policy{display:none}
+.picker #queueHeader{justify-content:center;margin-top:0}
+.picker #refresh{width:100%}
 .picker body{padding:16px 20px;border:0}
 .picker header{position:sticky;top:0;background:var(--paper);z-index:1}
 .picker #connection{border-radius:14px!important;margin-bottom:12px!important}
@@ -380,7 +382,7 @@ function seasonList(card,item,inventory,rows=[],selected,expanded=false){
   const {have,total}=inventory[n];
   const known=have!=null&&total>0&&have<=total;
   const line=node('div',null,'season'),name=node('span','Season '+n);
-  name.append(node('small',known?have+' of '+total+' episodes':have==null?'Count unavailable':have+' imported'));
+  if(item.state)name.append(node('small',known?have+' of '+total+' episodes':have==null?'Count unavailable':have+' imported'));
   line.append(name);
   const active=rows.find(r=>r.kind==='show'&&r.id===item.id&&r.season===n);
   if(known&&have===total)line.append(node('span','✓ Complete','complete'));
@@ -422,8 +424,9 @@ function pin(item,progress,rows=[]){
  const matches=rows.filter(r=>r.kind===item.kind&&r.id===item.id&&(!selected||r.season===selected));
  const keys=new Set(matches.map(r=>r.transfer));
  if(matches.length&&keys.size===1)controls(card,matches[0]);
- else if(matches.length>1)card.append(node('p','Manage each transfer in Activity below.'));
- if(!listed && following && !progress.status.startsWith('Checking') && (!item.id||item.kind==='show')){
+ else if(matches.length>1)card.append(node('p',pickerTitle?
+  'Showing one transfer. Choose View downloads to manage them all.':'Manage each transfer in Activity below.'));
+ if(!listed && following && progress.status!=='Status unavailable' && !progress.status.startsWith('Checking') && (!item.id||item.kind==='show')){
   const button=command(item.id?'Find another season':'Find download','primary',()=>find(item.title));
   card.append(button);
   if(pickerTitle)card.append(node('p','Search outside this computer. You’ll review the result before requesting it.'))
@@ -515,8 +518,10 @@ function showResults(results){
   card.append(node('strong',item.title),node('small',[item.kind==='movie'?'Movie':'TV show',item.year||'',item.state||''].filter(Boolean).join(' · ')));
   const isTV=item.kind==='show';
   const seasons=item.seasons?.length?item.seasons:[1];
-  if(isTV&&item.state)seasonList(card,item,item.inventory,[],visibleTitle?.title===item.title?visibleTitle.season:null);
-  if(!item.state){
+  if(isTV&&(item.state||pickerTitle)){
+   const inventory=item.inventory??Object.fromEntries(seasons.map(n=>[n,{}]));
+   seasonList(card,item,inventory,[],visibleTitle?.title===item.title?visibleTitle.season:null)
+  }else if(!item.state){
    const selector=node('select');
    if(isTV){
     selector.setAttribute('aria-label','Seasons for '+item.title);
@@ -654,7 +659,7 @@ function response(action,data){
 }
 $('form').onsubmit=e=>{e.preventDefault();find($('#term').value)};
 $('#refresh').onclick=()=>{
- if(following&&!tracked&&visibleTitle){queuedTitle=visibleTitle;checkTitle()}
+ if(visibleTitle&&!tracked&&(following||pickerTitle)){following=true;queuedTitle=visibleTitle;checkTitle()}
  else activity()
 };$('#close').onclick=()=>send({action:'close'});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!reviewing&&!removing)send({action:'close'})});

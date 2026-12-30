@@ -20,7 +20,7 @@ Real models are [tested against the agent skill’s safety rules](evals/README.m
 
 ## Features
 
-Choose the volcano icon in the Mac menu bar or Windows system tray, then **Open Plex**. The icon shows a small eruption. Plex opens in Beer Volcano with the **Downloads** panel beside it. Use **Downloads** in the toolbar to hide or show the panel. On Mac, **Shift–Command–R** also works.
+Choose the volcano icon in the Mac menu bar or Windows system tray, then **Open Plex**. The icon shows a small eruption. Plex opens with the sidebar closed. Choose **Downloads** in the toolbar for activity and settings. On Mac, **Shift–Command–R** also works.
 
 | Check the connection | Review a request | Follow the download |
 | --- | --- | --- |
@@ -39,7 +39,7 @@ Searching adds nothing. Choose **Review movie** or **Review season** to [check y
 - **Folders.** [Choose your download and library folders](INSTALL.md#download-and-library-folders) separately.
 - **Where Plex opens.** [Choose Beer Volcano or your browser](INSTALL.md#watch-in-plex). The toolbar’s browser icon also opens Plex Web in your default browser.
 - **Stop.** **Stop media apps** stops transfers and keeps Plex running. Closing the Plex window leaves transfers running.
-- **Plex stays as it is.** Beer Volcano does not change Plex pages. It has no partial playback or VLC support.
+- **Playback stays in Plex.** The download button appears only in the built-in window. Beer Volcano has no partial playback or VLC support.
 - **Picture quality.** Beer Volcano looks for 4K first, then 1080p. The default limits are 100 GiB per movie release and 20 GiB per TV release.
 - **Audio and subtitles.** Choose each language during setup. Change them in **Downloads → Change** or **Settings → Languages**, even while stopped. [See how languages work](INSTALL.md#languages).
 - **Seeding** is off by default. Stop the media apps before changing it in **Settings → Seeding**. Turning it on removes the upload ratio limit. Active downloads can still upload when seeding is off.

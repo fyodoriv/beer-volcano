@@ -751,7 +751,20 @@ internal sealed class Desktop : Form
         await Script(plex,"document.getElementById('bv-title-download').click()");
         if(JsonNode.Parse(await Script(plex,titleReader))?["openPicker"]!=null)
             throw new InvalidDataException("Synthetic title click");
-        await ShowPicker(item!.AsObject());
+        // Send a real pointer click only to the disposable offline WebView2.
+        var point=JsonNode.Parse(await Script(plex,"""
+            (()=>{const r=document.getElementById('bv-title-download').getBoundingClientRect();
+                return {x:r.x+r.width/2,y:r.y+r.height/2}})()
+            """))!;
+        foreach(var type in new[]{"mousePressed","mouseReleased"})
+            await plex.CoreWebView2.CallDevToolsProtocolMethodAsync("Input.dispatchMouseEvent",
+                Json(new {type,x=(double)point["x"]!,y=(double)point["y"]!,button="left",clickCount=1}));
+        var clicked=JsonNode.Parse(await Script(plex,titleReader))!.AsObject();
+        if((bool?)clicked["openPicker"]!=true || JsonNode.Parse(await Script(plex,titleReader))?["openPicker"]!=null)
+            throw new InvalidDataException("Title click");
+        clicked.Remove("openPicker");
+        await ShowPicker(clicked);
+        Console.WriteLine("PASS trusted Plex click opens picker once");
         if(await Script(side,"""
             (()=>{
               sessionState('on','','self-managed');
