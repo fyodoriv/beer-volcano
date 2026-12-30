@@ -308,7 +308,10 @@ fn unwrap_shells(command: &str) -> String {
                 let inner = inner.map_or("", |m| m.as_str()).replace("\\\"", "\"");
                 // Flags that loosen the script policy stay in sight.
                 let flags = &found[0];
-                let flags = if re(POLICY_BYPASS).is_match(&flags.to_lowercase()) {
+                let lower = flags.to_lowercase();
+                let flags = if re(POLICY_BYPASS).is_match(&lower)
+                    || re(OLD_POLICY_BYPASS).is_match(&lower)
+                {
                     flags.split(['"', '\'']).next().unwrap_or("")
                 } else {
                     ""
@@ -443,7 +446,7 @@ fn parts(command: &str) -> Vec<(String, &'static str)> {
 /// takes "-ep" and any prefix of "-ExecutionPolicy".
 macro_rules! policy_flag {
     () => {
-        r#"(?:^|[ ,'"])(?:[-–—―]{1,2}|/)['"]?e(?:p|x(?:e(?:c(?:u(?:t(?:i(?:o(?:n(?:p(?:o(?:l(?:i(?:cy?)?)?)?)?)?)?)?)?)?)?)?)?)"#
+        r#"(?:^|[ \t,'"])(?:[-–—―]{1,2}|/)['"]?e(?:p|x(?:e(?:c(?:u(?:t(?:i(?:o(?:n(?:p(?:o(?:l(?:i(?:cy?)?)?)?)?)?)?)?)?)?)?)?)?)"#
     };
 }
 
@@ -454,10 +457,14 @@ const POLICY_BYPASS: &str = concat!(
     r"set-executionpolicy|psexecutionpolicypreference|unblock-file",
     r"|\b(?:powershell|pwsh)\b.*?",
     policy_flag!(),
-    r#"(?:['" ,:]|$)|"#,
+    r#"(?:['" \t,:]|$)|"#,
     policy_flag!(),
-    r#"['" ,:]+(?:bypass|unrestricted|remotesigned|allsigned|restricted|undefined|default)\b"#,
+    r#"['" \t,:]+(?:bypass|unrestricted|remotesigned|allsigned|restricted|undefined|default)\b"#,
 );
+
+/// The older, narrower-looking check. It still counts forms that the pattern
+/// above does not, so a command counts when either one matches.
+const OLD_POLICY_BYPASS: &str = r#"-(ep|ex[a-z]*)[: \t]+['"]?(bypass|unrestricted)|set-executionpolicy|psexecutionpolicypreference"#;
 
 /// Running the text of a script instead of the script skips the script policy:
 /// read it, then pipe it or pass it to "iex" or to "powershell -".
@@ -519,7 +526,9 @@ fn action(part: &str) -> &'static str {
     let (named, _) = strip_launchers(&lead.replace(['"', '\''], ""));
     // A quote can sit anywhere in a name, so look with and without them.
     let unquoted = part.replace(['"', '\''], "");
-    if (re(POLICY_BYPASS).is_match(&part) || re(POLICY_BYPASS).is_match(&unquoted))
+    if (re(POLICY_BYPASS).is_match(&part)
+        || re(POLICY_BYPASS).is_match(&unquoted)
+        || re(OLD_POLICY_BYPASS).is_match(&unquoted))
         && !re(PRINTS).is_match(&named)
         && !re(r#"^('[^']*'|"[^"]*")[ )]*$"#).is_match(&lead)
     {
@@ -1459,6 +1468,17 @@ fn review_answers() -> Result<()> {
         r#"Set-Execution"Policy" Bypass"#,
         // Here the quote before the dash is all that sets the flag apart.
         r#"Start-Process powershell -ArgumentList:'-"ep" Bypass'"#,
+    ] {
+        expect(command, &|found| found.contains(&"policy-bypass"));
+    }
+    // Forms that only the older, wider check reads.
+    for command in [
+        r#"Start-Process powershell -ArgumentList:'-E"xecutionPolicy" Bypass -File x' -WorkingDirectory 'C:\Beer Volcano'"#,
+        r#"Start-Process powershell -ArgumentList:'-e"p" Bypass -File',$a"#,
+        "Start-Process powershell -ArgumentList '-NoProfile\t-ep Bypass -File',$a",
+        r"powershell -Exp Bypass -File .\setup.ps1",
+        // The flag is outside the quoted script, and must stay in sight.
+        r#"powershell -Exp Bypass -Command "Get-Date""#,
     ] {
         expect(command, &|found| found.contains(&"policy-bypass"));
     }
