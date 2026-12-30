@@ -313,6 +313,100 @@ esac
     Ok(())
 }
 #[test]
+fn history_gate() -> Result<()> {
+    let script = include_str!("../scripts/history.sh");
+    let alias = ["bot", "users.noreply.github.com"].join("@");
+    let real = ["person", "example.com"].join("@");
+    // Which refs hold a commit with a private email, and whether the gate passes.
+    // "missing object" breaks a checkpoint commit instead, which only fsck sees.
+    for (place, ok) in [
+        ("nowhere", true),
+        ("refs/orca/checkpoints/a/b", true),
+        ("refs/heads/topic", false),
+        ("refs/tags/v1", false),
+        ("HEAD", false),
+        ("refs/orca/other", false),
+        ("refs/orca/checkpoints-old/a", false),
+        ("refs/heads/orca/checkpoints/x", false),
+        ("refs/orca/checkpoints/a/b refs/heads/topic", false),
+        ("missing object", false),
+    ] {
+        let dir = tempfile::tempdir()?;
+        let root = dir.path();
+        fs::create_dir(root.join("scripts"))?;
+        fs::write(root.join("scripts/history.sh"), script)?;
+        let isolated = |command: &mut Command, email: &str| {
+            command
+                .current_dir(root)
+                .env_remove("GIT_DIR")
+                .env_remove("GIT_WORK_TREE")
+                .env_remove("GIT_INDEX_FILE")
+                .env("HOME", root)
+                .env("GIT_CONFIG_GLOBAL", "/dev/null")
+                .env("GIT_CONFIG_NOSYSTEM", "1")
+                .env("GIT_AUTHOR_NAME", "t")
+                .env("GIT_AUTHOR_EMAIL", email)
+                .env("GIT_COMMITTER_NAME", "t")
+                .env("GIT_COMMITTER_EMAIL", email);
+        };
+        let git = |args: &[&str], email: &str| -> Result<String> {
+            let mut command = Command::new("git");
+            isolated(&mut command, email);
+            let output = command.args(args).output()?;
+            assert!(output.status.success(), "{place}: git {args:?}");
+            Ok(String::from_utf8(output.stdout)?.trim().to_string())
+        };
+        git(&["init", "--quiet"], &alias)?;
+        git(&["commit", "--quiet", "--allow-empty", "-m", "c"], &alias)?;
+        let broken = place == "missing object";
+        if broken {
+            fs::write(root.join("lost"), "lost")?;
+            git(&["add", "lost"], &alias)?;
+            let blob = git(&["rev-parse", ":lost"], &alias)?;
+            let tree = git(&["write-tree"], &alias)?;
+            let commit = git(&["commit-tree", &tree, "-p", "HEAD", "-m", "p"], &alias)?;
+            git(
+                &["update-ref", "refs/orca/checkpoints/a/b", &commit],
+                &alias,
+            )?;
+            git(&["rm", "--quiet", "--cached", "lost"], &alias)?;
+            let (folder, file) = blob.split_at(2);
+            fs::remove_file(root.join(".git/objects").join(folder).join(file))?;
+        } else if place != "nowhere" {
+            let commit = ["commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "p"];
+            let private = git(&commit, &real)?;
+            for name in place.split(' ') {
+                git(&["update-ref", "--no-deref", name, &private], &alias)?;
+            }
+        }
+        // The secret scan is a fake that records what it was asked to read.
+        fake_command(root, "gitleaks", "echo \"$*\" > scan\n")?;
+        let mut command = Command::new("/bin/bash");
+        isolated(&mut command, &alias);
+        let path = std::env::var("PATH")?;
+        let output = command
+            .arg("scripts/history.sh")
+            .env_remove("BASH_ENV")
+            .env_remove("GITHUB_EVENT_NAME")
+            .env("PATH", format!("{}:{path}", root.display()))
+            .output()?;
+        let printed = String::from_utf8(output.stdout)?;
+        assert_eq!(output.status.success(), ok, "{place}: {printed}");
+        let left_out = u8::from(place.starts_with("refs/orca/checkpoints/"));
+        let notice = format!("Email rule left out {left_out} refs under refs/orca/checkpoints/.");
+        // A failed fsck stops the script before the email rule.
+        assert!(broken || printed.contains(&notice), "{place}: {printed}");
+        if ok {
+            let scan = fs::read_to_string(root.join("scan"))?;
+            assert!(
+                scan.contains("--log-opts=--all HEAD --full-history "),
+                "{scan}"
+            );
+        }
+    }
+    Ok(())
+}
+#[test]
 fn verified_extraction() -> Result<()> {
     for fault in [
         "checksum",

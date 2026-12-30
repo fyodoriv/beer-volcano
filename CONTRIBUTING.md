@@ -14,7 +14,7 @@ Run `bash scripts/doctor.sh` for a quick check. For the full gate, use a full Gi
 bash scripts/check.sh
 ~~~
 
-If your development machine uses heavy-run, run `heavy-run --browser bash scripts/check.sh` instead. The gate uses empty test data and an isolated network. It checks the app, permission and cancellation controls, queue UI, icon sizes and ZIP contents. Find the resulting archive in `dist/`.
+If your development machine uses heavy-run, run `heavy-run --browser bash scripts/check.sh` instead. The gate uses empty test data and an isolated network. Its email rule leaves out every commit that only a ref under `refs/orca/checkpoints/` holds, not only Orca's snapshots, and prints how many refs it skipped; the Git integrity and secret checks still read them. Never push with `--mirror` or a `refs/*` refspec, because those send these refs. It checks the app, permission and cancellation controls, queue UI, icon sizes and ZIP contents. Find the resulting archive in `dist/`.
 
 ### Windows
 
