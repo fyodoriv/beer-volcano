@@ -101,7 +101,7 @@ fn identity_and_pins() -> Result<()> {
     }
     for page in ["INSTALL.md", "resources/Guide.html"] {
         let text = fs::read_to_string(page)?;
-        assert!(text.contains("Use NordVPN") && text.contains("Use VPN outside Beer Volcano"));
+        assert!(text.contains("Use built-in VPN") && text.contains("Use VPN outside Beer Volcano"));
         assert!(text.contains("VPN outside Beer Volcano") && text.contains("Save connection"));
     }
     assert!(fs::read_to_string("skills/beer-volcano/SKILL.md")?.contains("~/Applications"));

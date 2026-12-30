@@ -292,6 +292,7 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
         if Session().playback == .browser {
             openBrowser(url)
         } else {
+            message("")
             browser.load(URLRequest(url:url))
             window.makeFirstResponder(browser)
         }
@@ -299,8 +300,9 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
     // Rebuild a plain local link. Never pass authentication or extra parameters
     // from a web view to the default browser.
     static func browserTarget(_ page:URL?)->URL {
-        guard isPlex(page),let part=page?.fragment,
-              part.range(of:"^!?/server/[A-Za-z0-9_-]+/details[?]key=%2Flibrary%2Fmetadata%2F[0-9]+$",options:[.regularExpression,.caseInsensitive]) != nil,
+        guard isPlex(page),let route=page?.fragment?.split(separator:"&").first else {return regularPlex}
+        let part=String(route)
+        guard part.range(of:"^!?/server/[A-Za-z0-9_-]+/details[?]key=%2Flibrary%2Fmetadata%2F[0-9]+$",options:[.regularExpression,.caseInsensitive]) != nil,
               let url=URL(string:regularPlex.absoluteString+"index.html#"+part) else{return regularPlex}
         return url
     }
@@ -383,7 +385,7 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
             guard let reader=titleReader,
                   Self.searchURL("A & B#")?.absoluteString.hasSuffix("query=A%20%26%20B%23")==true,
                   Self.browserTarget(URL(string:"http://example.invalid/web/#/server/test/details?key=%2Flibrary%2Fmetadata%2F1"))==Self.regularPlex,
-                  Self.browserTarget(URL(string:"http://127.0.0.1:32400/web/index.html#!/server/test/details?key=%2Flibrary%2Fmetadata%2F1")) != Self.regularPlex
+                  Self.browserTarget(URL(string:"http://127.0.0.1:32400/web/index.html#!/server/test/details?key=%2Flibrary%2Fmetadata%2F1&context=sample")).absoluteString.hasSuffix("metadata%2F1")
                 else {print("FAIL Plex link routing");exit(4)}
             browser.evaluateJavaScript(reader,in:nil,in:.defaultClient){result in
                 guard case .success(let title as Payload)=result,title["title"] as? String=="Demo",title["year"] as? Int==1990 else {
@@ -601,12 +603,21 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
           followTitle({title:'Another movie',year:2023});
           followTitle(null);
           response('local',{protected:true,results:[{title:'Another movie',year:2023,id:1,kind:'movie'}]});
-          return !tracked && !$('#focus').textContent && !$('#review').open && !$('#remove').open;
+          if(tracked||$('#focus').textContent||$('#review').open||$('#remove').open)return 'stale title';
+          find('Earlier title');
+          response('search',{protected:true,results:[{title:'Earlier title',year:2000,id:53,kind:'movie'}]});
+          $('#results button').click();approveReview();
+          followTitle({title:'Next title'});
+          response('add',{protected:true,error:'Check the previous request.'});
+          response('local',{protected:true,results:[]});
+          if(!$('#actionError').textContent.includes('previous request'))return 'missing error after navigating';
+          $('#actionError button').click();
+          return !$('#actionError').textContent;
         })()
         """
         side.evaluateJavaScript(script){value,err in
             DispatchQueue.main.asyncAfter(deadline:.now()+0.3){
-                guard value as? Bool==true,self.testMessages==["languages","setup","start","start","stop","search","add","queue","search","search","add","queue","local","queue","local"] else {print("FAIL request panel",value ?? "nil",self.testMessages,err?.localizedDescription ?? "");exit(4)}
+                guard value as? Bool==true,self.testMessages==["languages","setup","start","start","stop","search","add","queue","search","search","add","queue","local","queue","local","search","add","local"] else {print("FAIL request panel",value ?? "nil",self.testMessages,err?.localizedDescription ?? "");exit(4)}
                 print("PASS title tracking, season status, playback, pause, resume, deletion review and stale replies")
                 print("PASS delayed expired sample stays unavailable")
                 print("PASS fresh identical sample restores rates and ETA")

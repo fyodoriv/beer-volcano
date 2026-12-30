@@ -177,12 +177,16 @@ internal sealed class Desktop : Form
     static bool IsPlex(Uri? page)=>page!=null && page.AbsoluteUri.StartsWith(RegularPlex,StringComparison.Ordinal);
     string BrowserTarget()
     {
-        var page=plex.Source;
+        return BrowserTarget(plex.Source);
+    }
+    static string BrowserTarget(Uri? page)
+    {
+        var route=page?.Fragment.Split('&')[0] ?? "";
         // Copy only a local detail link. Never forward sign-in or session data.
-        if(IsPlex(page) && System.Text.RegularExpressions.Regex.IsMatch(page!.Fragment,
+        if(IsPlex(page) && System.Text.RegularExpressions.Regex.IsMatch(route,
             @"^#!/server/[a-zA-Z0-9_-]+/details[?]key=%2Flibrary%2Fmetadata%2F[0-9]+$",
             System.Text.RegularExpressions.RegexOptions.IgnoreCase))
-            return RegularPlex+"index.html"+page.Fragment;
+            return RegularPlex+"index.html"+route;
         return RegularPlex;
     }
     static string SearchLink(string title)=>RegularPlex+"index.html#!/search?query="+Uri.EscapeDataString(title);
@@ -216,7 +220,12 @@ internal sealed class Desktop : Form
                 Open(link);
                 await Script(side,"plexState('')");
             }
-            else {plex.Source=new Uri(link);plex.Focus();}
+            else
+            {
+                await Script(side,"plexState('')");
+                plex.Source=new Uri(link);
+                plex.Focus();
+            }
         }
         catch {await Script(side,"plexState('Couldn’t open Plex. Check the player in Settings and try again.',true)");}
     }
@@ -675,7 +684,8 @@ internal sealed class Desktop : Form
     async Task CheckTitles(string dir)
     {
         if(SearchLink("A & B#")!=RegularPlex+"index.html#!/search?query=A%20%26%20B%23" ||
-            IsPlex(new Uri("https://example.invalid/web/")) || BrowserTarget()!=RegularPlex)
+            IsPlex(new Uri("https://example.invalid/web/")) || BrowserTarget()!=RegularPlex ||
+            !BrowserTarget(new Uri(RegularPlex+"index.html#!/server/test/details?key=%2Flibrary%2Fmetadata%2F1&context=sample")).EndsWith("metadata%2F1"))
             throw new InvalidDataException("Playback link");
         await Script(plex,"""
             document.body.innerHTML='<main><div data-testid="preplay-mainTitle"><a data-testid="metadataTitleLink">Field Notes</a></div><div data-testid="preplay-secondTitle">Season 2 · Episode 3</div></main>'

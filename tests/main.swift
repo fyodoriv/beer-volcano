@@ -63,7 +63,7 @@ func checkConnections() throws {
         case "inspect":
             if cmd.contains("NetworkMode"){
                 let mode=isolated ? "container:sample":"outside"
-                if cmd.contains("{{.Id}} ") {return "sample bridge\n"+Array(repeating:"worker "+mode,count:5).joined(separator:"\n")}
+                if cmd.contains("{{.Id}} {{.HostConfig") {return "sample bridge\n"+Array(repeating:"worker "+mode,count:5).joined(separator:"\n")}
                 return Array(repeating:mode,count:5).joined(separator:"\n")
             }
             if cmd.contains("Labels"){return "self-managed"}
@@ -156,7 +156,7 @@ final class Engine {
                 }
                 return ""
             case "inspect":
-                if cmd.contains("{{.Id}} ") {return "sample bridge\n"+Array(repeating:"worker container:sample",count:5).joined(separator:"\n")}
+                if cmd.contains("{{.Id}} {{.HostConfig") {return "sample bridge\n"+Array(repeating:"worker container:sample",count:5).joined(separator:"\n")}
                 if cmd.contains("Labels"){return "self-managed"}
                 if cmd.contains("Health"){return "healthy"}
                 return "sample"
@@ -188,6 +188,7 @@ func checkFolders() throws {
     let standard=home.appendingPathComponent("Movies/Beer Volcano")
     precondition(app.actions["folders"]=="Download and library folders" && app.actions["playback"]=="Choose where Plex opens")
     precondition(app.actions["plexApp"]=="Open Plex in Beer Volcano")
+    guard app.actions["library"]=="Open library folder" else { throw Failure("Library action label does not match Windows.") }
     precondition(app.media.path==standard.path && app.downloadFolder.path==standard.appendingPathComponent("Incoming").path)
     try app.save(.selfManaged)
     for name in ["secrets","post-rules.txt","folders.json"] {precondition(!files.fileExists(atPath:app.path(name).path))}
@@ -250,6 +251,10 @@ func checkFolders() throws {
     let film=shelf.appendingPathComponent("Movies/Film/film.mkv")
     try put(film)
     let newShelf=try dir("New Shelf")
+    let unpluggedShelf=home.appendingPathComponent("Disconnected")
+    try files.moveItem(at:shelf,to:unpluggedShelf)
+    refuses(disk,newShelf,"missing library is not empty")
+    try files.moveItem(at:unpluggedShelf,to:shelf)
     refuses(disk,newShelf,"library left behind")
     precondition(files.fileExists(atPath:film.path) && !files.fileExists(atPath:newShelf.appendingPathComponent("Movies/Film").path))
     try put(newShelf.appendingPathComponent("Movies/Film/film.mkv"))
@@ -317,7 +322,7 @@ func timing() throws {
                 if args.contains("up") {if args.contains("--no-deps") {running.formUnion(workers)} else {running.insert("vpn")}}
                 return ""
             case "inspect":
-                if cmd.contains("{{.Id}} ") {return "sample bridge\n"+Array(repeating:"worker container:sample",count:5).joined(separator:"\n")}
+                if cmd.contains("{{.Id}} {{.HostConfig") {return "sample bridge\n"+Array(repeating:"worker container:sample",count:5).joined(separator:"\n")}
                 if cmd.contains("NetworkMode"){return Array(repeating:"container:sample",count:5).joined(separator:"\n")}
                 if cmd.contains("Labels"){return "self-managed"}
                 if cmd.contains("Health"){return "healthy"}

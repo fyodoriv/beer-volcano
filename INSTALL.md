@@ -88,7 +88,7 @@ Choose this first. There are two ways to connect:
 | **Built-in VPN** (default) | Checks the connection. A failed check blocks startup or stops the media apps. | Use a NordVPN subscription. It is the only built-in provider today. |
 | **Your own VPN or network** | No provider checks or kill switch. | Protect your connection yourself. |
 
-**Set up on Mac.** Select **Choose VPN**. For the built-in VPN, enter your service username and password and choose **Use NordVPN**. For your own network, leave the fields empty, choose **Use VPN outside Beer Volcano…** and confirm the warning.
+**Set up on Mac.** Select **Choose VPN**. For the built-in VPN, enter your service username and password and choose **Use built-in VPN**. For your own network, leave the fields empty, choose **Use VPN outside Beer Volcano…** and confirm the warning.
 
 **Set up on Windows.** Select **Choose VPN**. For the built-in VPN, enter your service username and password and choose **Save connection**. For your own network, leave the fields empty, select **VPN outside Beer Volcano**, choose **Save connection** and confirm the warning.
 
@@ -114,7 +114,7 @@ Stop the media apps first. Then open **Download and library folders** and choose
 - The library folder holds **Movies** and **TV Shows** for Plex.
 - By default, both are in the **Beer Volcano** folder in Movies on Mac or Videos on Windows.
 
-Beer Volcano leaves existing files in place. Finish or remove pending downloads before changing the download folder. To change a library that already contains media, first copy **Movies** and **TV Shows** into the new folder. Keep the originals until you have checked both copies. Update the folder paths in Plex and scan your libraries.
+Beer Volcano leaves existing files in place. Keep both current folders connected. Finish or remove pending downloads before changing the download folder. To change a library that already contains media, first copy **Movies** and **TV Shows** into the new folder. Keep the originals until you have checked both copies. Update the folder paths in Plex and scan your libraries.
 
 ### Start and check the connection
 
@@ -139,7 +139,7 @@ Open a movie or show in Plex inside Beer Volcano. **Downloads** follows it. This
 
 While transfers are on and Downloads is visible, Beer Volcano checks the visible title, year and season once a second. It leaves the Plex page unchanged. The automatic lookup asks only the media managers on your computer. Choose **Find** or **Find download** to search outside, then review and confirm as usual. Check the year. If the title is wrong or missing, type it yourself.
 
-### Pause resume or delete
+### Pause, resume or delete
 
 These controls appear for transfers that Beer Volcano can match to one movie or season. If multiple episodes share one download, the controls affect the whole pack.
 

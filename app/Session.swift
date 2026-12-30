@@ -58,7 +58,7 @@ struct Session {
                "search":("Search sources","prowlarr","/"),"plex":("Open Plex","plex","/web/")]
     var actions:[String:String] {
         links.mapValues{$0.0}.merging(["start":"Start media apps","stop":"Stop media apps","status":"Refresh",
-            "setup":"Connection settings","seeding":"Seeding","languages":"Languages","library":"Media folders","help":"Guide",
+            "setup":"Connection settings","seeding":"Seeding","languages":"Languages","library":"Open library folder","help":"Guide",
             "folders":"Download and library folders","playback":"Choose where Plex opens","plexApp":"Open Plex in Beer Volcano"]) {a,_ in a}
     }
     init(home:URL = FileManager.default.homeDirectoryForCurrentUser, trial:String?=nil) {
@@ -142,6 +142,14 @@ struct Session {
             guard try running().isEmpty else {throw Failure("Stop media apps before changing folders.")}
             try validate(downloads:downloads,library:library)
             let old=try folders()
+            if ready || customFolders {
+                let existing=[old.downloads,old.library,old.downloads.appendingPathComponent("complete"),
+                              old.downloads.appendingPathComponent("incomplete"),
+                              old.library.appendingPathComponent("Movies"),old.library.appendingPathComponent("TV Shows")]
+                guard existing.allSatisfy(isFolder) else {
+                    throw Failure("Reconnect the current download and library folders before switching.")
+                }
+            }
             if resolved(old.downloads) != resolved(downloads) {
                 let waiting=[old.downloads.appendingPathComponent("complete"),old.downloads.appendingPathComponent("incomplete"),
                              path("config/transmission/torrents"),path("config/transmission/resume")]
@@ -243,7 +251,7 @@ struct Session {
     }
     func save(_ mode:Connection = .nordVPN,user:String="",password:String="")throws {
         guard mode == .selfManaged || [user,password].allSatisfy({!$0.isEmpty && $0.count<=256 && $0.rangeOfCharacter(from:.whitespacesAndNewlines)==nil}) else {
-            throw Failure("Enter both NordVPN service credentials.")
+            throw Failure("Enter the VPN service username and password.")
         }
         try folder(root)
         if customFolders {try checkFolders()}
@@ -454,7 +462,7 @@ struct Session {
     }
     func status(_ action:String)throws->(String,String) {
         let current=try? running()
-        if !ready && current?.isEmpty != false {return ("setup","Choose NordVPN or your own connection. Setup leaves transfers off.")}
+        if !ready && current?.isEmpty != false {return ("setup","Choose the built-in VPN or manage the connection yourself. Transfers stay off.")}
         guard let live=current else {return ("unavailable","Open Docker Desktop, then refresh.")}
         if live.isEmpty {return stopped}
         do {

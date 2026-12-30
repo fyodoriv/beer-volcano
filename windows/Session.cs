@@ -191,14 +191,16 @@ internal sealed class Session
         catch (Exception e) when(e is IOException or InvalidDataException or UnauthorizedAccessException) { return null; }
     }
     // Follow links in every part of the path, so two names for one folder compare equal.
-    static string Resolved(string path)
+    // Preserve the real spelling while looking up links on case-sensitive volumes.
+    static string Resolved(string path) => FollowLinks(path).ToLowerInvariant();
+    static string FollowLinks(string path)
     {
         var full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
         var parent = Path.GetDirectoryName(full);
-        if (parent == null) return full.ToLowerInvariant();
-        var here = Path.Combine(Resolved(parent),Path.GetFileName(full));
+        if (parent == null) return full;
+        var here = Path.Combine(FollowLinks(parent),Path.GetFileName(full));
         var target = new DirectoryInfo(here).LinkTarget == null ? null : Directory.ResolveLinkTarget(here,true);
-        return target == null ? here.ToLowerInvariant() : Resolved(target.FullName);
+        return target == null ? here : FollowLinks(target.FullName);
     }
     static bool Within(string a, string b) =>
         a == b || a.StartsWith(Path.EndsInDirectorySeparator(b) ? b : b + Path.DirectorySeparatorChar);
@@ -252,6 +254,9 @@ internal sealed class Session
         ValidateFolders(new(downloads,library));
         var chosen = new Folders(Path.GetFullPath(downloads),Path.GetFullPath(library));
         var old = Saved();
+        if (Ready || CustomFolders)
+            Require(IsFolder(old.Downloads) && IsFolder(old.Library) && Inside(old).All(IsFolder),
+                "Reconnect the current download and library folders before switching.");
         if (Resolved(old.Downloads) != Resolved(chosen.Downloads))
             Require(new[] { Path.Combine(old.Downloads,"complete"), Path.Combine(old.Downloads,"incomplete"),
                 At("config/transmission/torrents"), At("config/transmission/resume") }.All(p => Entries(p).Count == 0),

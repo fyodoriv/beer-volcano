@@ -439,8 +439,8 @@ final class PlexMenu: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
         let alert=NSAlert()
         alert.icon=NSImage(systemSymbolName:"lock.shield.fill",accessibilityDescription:"Connection security")
         alert.messageText="Choose your VPN"
-        let now=current.map{$0 == .nordVPN ? "Now: built-in NordVPN.\n\n":"Now: VPN outside Beer Volcano.\n\n"} ?? ""
-        alert.informativeText=now+"NordVPN is the only built-in VPN provider. Transfers stop if its check fails. Find your service credentials in Nord Account under Manual setup. They’re saved unencrypted in private files.\n\nTo use a VPN outside Beer Volcano, leave both fields blank. It needs no credentials and Beer Volcano checks nothing. Saving keeps transfers off."
+        let now=current.map{$0 == .nordVPN ? "You’re using the built-in VPN.\n\n":"You manage the VPN outside Beer Volcano.\n\n"} ?? ""
+        alert.informativeText=now+"NordVPN is the only built-in VPN provider. Transfers stop if its check fails. Find your service credentials in Nord Account under Manual setup. They’re saved unencrypted in private files.\n\nTo use a VPN outside Beer Volcano, leave both fields blank. This needs no credentials. Beer Volcano cannot check your VPN. Saving keeps transfers off."
         let user=NSSecureTextField(), password=NSSecureTextField()
         let userTitle=NSTextField(labelWithString:"VPN service username")
         let passwordTitle=NSTextField(labelWithString:"VPN service password")
@@ -461,7 +461,7 @@ final class PlexMenu: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
             field.font = .systemFont(ofSize:15)
         }
         alert.accessoryView=fields
-        alert.addButton(withTitle:"Use NordVPN")
+        alert.addButton(withTitle:"Use built-in VPN")
         alert.addButton(withTitle:"Use VPN outside Beer Volcano…")
         alert.addButton(withTitle:"Cancel").keyEquivalent="\u{1b}"
         alert.window.initialFirstResponder=user
@@ -709,8 +709,8 @@ final class PlexMenu: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
 
         let connection=connectionAlert(.selfManaged)
         let words=connection.alert.informativeText
-        guard connection.alert.buttons.map({$0.title})==["Use NordVPN","Use VPN outside Beer Volcano…","Cancel"],
-              words.contains("only built-in VPN"),words.contains("no credentials"),words.contains("Now: VPN outside Beer Volcano") else {fail("connection dialog")}
+        guard connection.alert.buttons.map({$0.title})==["Use built-in VPN","Use VPN outside Beer Volcano…","Cancel"],
+              words.contains("only built-in VPN"),words.contains("no credentials"),words.contains("You manage the VPN outside Beer Volcano") else {fail("connection dialog")}
         print("PASS built-in and outside VPN choices")
 
         var saved:(URL,URL)?, attempts=0
@@ -873,7 +873,7 @@ if CommandLine.arguments.count==3, CommandLine.arguments[1]=="--action" {
         exit(0)
     }
     if action=="setup" {
-        print("Open Connection settings in the menu. Choose Use NordVPN or explicitly confirm Use outside VPN.")
+        print("Open Connection settings in the menu. Choose Use built-in VPN or explicitly confirm Use outside VPN.")
         exit(2)
     }
     if action=="start", !NSRunningApplication.runningApplications(withBundleIdentifier:Bundle.main.bundleIdentifier!).contains(where:{$0.processIdentifier != getpid()}) {

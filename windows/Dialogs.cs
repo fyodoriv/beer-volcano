@@ -14,7 +14,7 @@ internal sealed class Dialogs : Form
         JsonSerializer.Deserialize<Dictionary<string,string>>(File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"languages.json")))!;
     readonly ComboBox audio = new(), subtitles = new();
     readonly TextBox user = new(), password = new();
-    readonly RadioButton nord = new() { Text = "Built-in VPN (NordVPN)", AutoSize = false };
+    readonly RadioButton nord = new() { Text = "Built-in VPN", AutoSize = false };
     readonly RadioButton own = new() { Text = "VPN outside Beer Volcano", AutoSize = false };
     readonly Button save = new() { Text = "Save languages" };
     readonly bool connection;
@@ -67,7 +67,7 @@ internal sealed class Dialogs : Form
             own.CheckedChanged += (_,_) => fields.ForEach(field=>field.Enabled=!own.Checked);
             own.Checked = mode==Session.Own;
             nord.Checked = !own.Checked;
-            Label("Needs no credentials. Beer Volcano checks no VPN and blocks nothing, so transfers may use your normal connection.",62);
+            Label("No credentials needed. Beer Volcano cannot check your VPN. If it drops, transfers can continue.",62);
             save.Text="Save connection";
         }
         else
@@ -112,7 +112,7 @@ internal sealed class Dialogs : Form
                 "Use outside VPN",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes) return;
         if (connection && !own.Checked && new[]{user.Text,password.Text}.Any(s=>s.Length==0 || s.Any(char.IsWhiteSpace)))
         {
-            MessageBox.Show(this,"Enter both NordVPN service credentials.");
+            MessageBox.Show(this,"Enter the VPN service username and password.");
             return;
         }
         if (!connection && (audio.SelectedIndex<0 || subtitles.SelectedIndex<0)) return;

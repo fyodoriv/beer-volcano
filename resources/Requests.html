@@ -105,6 +105,9 @@ button:disabled{cursor:default}
 @media(prefers-color-scheme:dark){#delete,.remove{color:#ff9c99}}
 #focus .context{color:var(--gold);display:block;margin-bottom:5px;font-weight:600}
 #player:not(:empty){margin-block:10px}
+#actionError:empty{display:none}
+#actionError{margin:10px 0;color:var(--gold)}
+#actionError button{display:block;margin-top:6px}
 #reload{width:100%;margin-bottom:10px}
 #focus button.primary{width:100%;margin-top:10px}
 #tools button[disabled],#focus button[disabled]{cursor:default}
@@ -131,6 +134,7 @@ button:disabled{cursor:default}
 <button id="keep" autofocus>Cancel</button>
 <button id="delete">Delete download</button>
 </dialog>
+<div id="actionError" role="alert"></div>
 <p id="next" role="status"></p>
 <button id="retry" hidden>Start apps</button>
 <section id="focus" aria-label="Current download" aria-live="polite"></section>
@@ -177,6 +181,7 @@ function review(item,scope){
 $('#approve').onclick=event=>{if(event.isTrusted)approveReview()};
 function approveReview(){
  if(!reviewing||!$('#review').open||pending||fetching||currentState!=='on'||currentWork)return;
+ $('#actionError').replaceChildren();
  tracked=reviewing;dismiss();
  busy(true);$('#alerts').textContent='';
  pin(tracked,{status:'Adding…'});
@@ -188,7 +193,7 @@ let visibleTitle=null, following=false, localRequest=null, queuedTitle=null, rem
 function followTitle(item){
  if(currentState!=='on'||currentWork)item=null;
  if(['title','year','season'].every(k=>item?.[k]===visibleTitle?.[k]))return;
- visibleTitle=item;queuedTitle=null;delete $('#alerts').dataset.failed;
+ visibleTitle=item;queuedTitle=null;
  if(!item&&!following){dismiss();keepFiles();return}
  dismiss();keepFiles();nextSearch=null;
  tracked=null;following=!!item;
@@ -227,7 +232,6 @@ function command(label,cls,action){
 function watchButton(item){
  return command('Watch in Plex','watch primary',event=>{
   if(!event.isTrusted||currentWork||currentState!=='on')return;
-  plexState('Opening Plex…');
   send({action:'watch',title:item.title})
  })
 }
@@ -250,7 +254,7 @@ $('#delete').onclick=e=>{
 function changeTransfer(item,operation){
  if(!item.transfer||reviewing||pending||fetching||verificationFailed||currentState!=='on'||currentWork)return;
  busy(true);
- delete $('#alerts').dataset.failed;
+ $('#actionError').replaceChildren();
  const label=({pause:'Pausing…',resume:'Resuming…',delete:'Deleting download…'})[operation];
  $('#alerts').textContent=label;
  for(const group of document.querySelectorAll('.actions'))if(group.dataset.transfer===item.transfer){
@@ -357,7 +361,7 @@ function sessionState(state,working,connection='nordvpn'){
   ({off:'Start the apps to search and see activity. Saved downloads and uploads may resume. You can still watch in Plex.',
     blocked:'The connection check failed. Review Connection settings before restarting. Starting may resume saved downloads and uploads.',
     partial:'Stop the media apps and check Connection settings.',
-    setup:'Select Choose connection in the Beer Volcano menu.',
+    setup:'Open Beer Volcano settings and select “Choose VPN”.',
     unavailable:window.chrome?.webview?'Open Docker Desktop, then refresh Beer Volcano from the system tray.':'Open Docker Desktop, then refresh Beer Volcano from the menu bar.'})[state]||'Check Connection settings in the Beer Volcano menu.';
  const button=$('#session');
  button.dataset.action=state==='blocked'?'setup':['on','partial'].includes(state)?'stop':'start';
@@ -388,7 +392,6 @@ function activity(){
  send({action:'queue',track:tracked})
 }
 function find(term){
- delete $('#alerts').dataset.failed;
  term=term.trim();
  if(!term){$('#term').focus();return}
  if(reviewing||removing)return;
@@ -457,7 +460,7 @@ function showQueue(data){
 function renderQueue(data){
  if($('#alerts').textContent==='Updating activity…')$('#alerts').textContent='';
  if(data.progress&&tracked){
-  if(!$('#alerts').dataset.failed)$('#alerts').textContent='';
+  $('#alerts').textContent='';
   pin(tracked,data.progress,data.rows)
  }
  showRates($('#rates'),data.rates);
@@ -480,6 +483,13 @@ function renderQueue(data){
  if(data.count>data.rows.length)box.append(node('p','Showing '+data.rows.length+' transfers.'))
 }
 function response(action,data){
+ // A submitted change belongs to its original title, even after navigation.
+ if(data.error&&(action==='transfer'||action==='add')){
+  const box=$('#actionError');
+  const what=action==='add'?'Request':'Transfer';
+  box.replaceChildren(node('p',what+' · '+data.error),command('Dismiss','dismiss',()=>box.replaceChildren()));
+  box.scrollIntoView({block:'nearest'})
+ }
  if(action==='queue'){fetching=false;$('#refresh').disabled=false;$('#refresh').textContent='Refresh'}
  else busy(false);
  if(currentState!=='on'||currentWork){
@@ -497,19 +507,18 @@ function response(action,data){
   if(!data.error)data={error:'Connection check failed.'}
  }
  if((action==='local'&&localRequest!==visibleTitle)||queuedTitle){
-  if(action==='transfer'&&data.error)$('#alerts').textContent=data.error;
   if(queuedTitle)checkTitle();
   else if(nextSearch){const term=nextSearch;nextSearch=null;find(term)}
   return
  }
  if(data.error){
   if(action==='transfer'){
-   last=null;$('#alerts').dataset.failed='true';$('#alerts').textContent=data.error;$('#alerts').scrollIntoView({block:'nearest'});
+   last=null;$('#alerts').textContent='';
    for(const group of document.querySelectorAll('.actions'))group.remove();
    return
   }
   if(action==='queue'){clearTimeout(ratesTimer);if(tracked)pin(tracked,{status:'Status unavailable'});last=null;$('#queue').replaceChildren(node('p',data.error));$('#rates').replaceChildren();$('#count').textContent=''}
-  else{$('#results').replaceChildren();$('#alerts').textContent=data.error;tracked=null;$('#focus').replaceChildren()}
+  else{$('#results').replaceChildren();$('#alerts').textContent=action==='add'?'':data.error;tracked=null;$('#focus').replaceChildren()}
  }else if(action==='queue')showQueue(data);
  else if(action==='local')showMatch(localRequest,data);
  else if(action==='transfer'){
@@ -528,7 +537,6 @@ function response(action,data){
 }
 $('form').onsubmit=e=>{e.preventDefault();find($('#term').value)};
 $('#refresh').onclick=()=>{
- delete $('#alerts').dataset.failed;
  if(following&&!tracked&&visibleTitle){queuedTitle=visibleTitle;checkTitle()}
  else activity()
 };$('#close').onclick=()=>send({action:'close'});

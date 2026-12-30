@@ -221,6 +221,9 @@ try
     var film=Path.Combine(shelf,"Movies","Film","film.mkv");
     Put(film);
     var newShelf=Dir("New Shelf");
+    Directory.Move(shelf,shelf+" disconnected");
+    Keeps(disk,newShelf,"missing library is not empty");
+    Directory.Move(shelf+" disconnected",shelf);
     Keeps(disk,newShelf,"library left behind");
     Put(Path.Combine(newShelf,"Movies","Film","film.mkv"));
     box.SaveFolders(disk,newShelf);

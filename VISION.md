@@ -6,6 +6,8 @@ Beer Volcano has two goals: watch media you may use with little effort, and show
 
 A person sets it up once, asks for a movie or season they have permission for, and watches it in Plex.
 
+Beer Volcano follows the [Apple Human Interface Guidelines](https://developer.apple.com/design/human-interface-guidelines/) on Mac and [Windows design guidance](https://learn.microsoft.com/windows/apps/design/) on Windows. Both apps use familiar controls, show progress and explain how to recover when something goes wrong.
+
 - **Metric**: failed release checks on `main`.
 - **Target**: 0. Each release passes the Mac, Windows and service checks before it is published.
 
