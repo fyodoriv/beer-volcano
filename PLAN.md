@@ -405,4 +405,16 @@ Success — At most two taps to review a partial season. Zero writes before perm
 
 Pivot — If one unsafe request is possible, stop submission and require a fresh library check. If review takes three taps, put the action directly on the season row.
 
-Anchor — [Request and watch with little effort](VISION.md#1-request-and-watch-with-little-effort).
+Anchor — [Request and watch with little effort](VISION.md).
+
+## Request inside the Plex window
+
+Hypothesis — A button beside a local Plex title and a picker over Plex remove the need to find and type the title in Downloads. Keep settings and activity in the separate panel.
+
+Measurement — Run `heavy-run --browser bash scripts/check.sh` and the Windows desktop checks. Exercise the local title fixture, navigation, panel switch, synthetic clicks and permission review.
+
+Success — One click opens the picker. At most two more reach a season review. Zero service writes on open or navigation. Zero Plex message handlers. Zero transfer controls for a different season.
+
+Pivot — On any unintended write or exposure of app controls to Plex, keep the trigger in the native toolbar.
+
+Anchor — [Request and watch with little effort](VISION.md). This replaces the earlier display-only rule for Plex headings. Only the local app view can review and confirm requests.
