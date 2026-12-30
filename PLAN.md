@@ -394,3 +394,15 @@ Result — Rendered and inspected the 20 cinema concepts and 10 Close-up variati
 **Pivot** — Hold delivery for any missing reply, stale confirmation or unsafe start. Keep the old folders required.
 
 **Anchor** — At daa3f00 the [panel](resources/Requests.html) returns early for a new title, and folder checks can suggest an unavailable action.
+
+## Finish one season from Downloads
+
+Hypothesis — Showing imported and total episodes by season will let a viewer tell a complete season from a partial one without a second title search. The old picker hides monitored seasons, even with missing files.
+
+Measurement — Run `heavy-run --browser bash scripts/check.sh`. In the WebKit test, count taps from a matched show to review. In the request tests, inspect writes for a complete season, a partial season, a changed library and missing permission.
+
+Success — At most two taps to review a partial season. Zero writes before permission. Zero searches for present episodes or a different season. All checks pass.
+
+Pivot — If one unsafe request is possible, stop submission and require a fresh library check. If review takes three taps, put the action directly on the season row.
+
+Anchor — [Request and watch with little effort](VISION.md#1-request-and-watch-with-little-effort).
