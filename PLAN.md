@@ -1,6 +1,48 @@
 # Beer Volcano project plan
 
-## Current status · December 29, 2026
+## User stories
+
+**1. Find a movie.** I want to search Plex, open the right movie and download it without typing its name a second time.
+
+- Check the title and year. Show whether I have it or it is already downloading. Require my permission before requesting it. Cancel and a changed selection send nothing.
+
+**2. Get a season or show.** I want to choose one season or every regular season from a show page.
+
+- Show counts by season. Let me request the missing aired episodes in the selected scope. Keep existing files, queued episodes, specials and unaired episodes out of a whole-show search. Show the scope before confirmation.
+
+**3. Choose episodes.** I want to pick specific episodes without downloading their entire season.
+
+- Show episode numbers, titles when available, and status. Let me select nonconsecutive episodes and review the exact list. Test episodes 1 and 3 with episode 2 already present. Do not request 2.
+
+**4. Follow and manage downloads.** I want to see what I have, what is downloading and how much remains for each movie, show, season and episode, beside the title in Plex and in one Beer Volcano library and activity view.
+
+- Show progress, bytes left, speed and estimated time. Mark unavailable data honestly. Count a shared pack once. Let me pause, resume, delete or change priority in either view. Show the impact of a shared transfer. Confirm deletion and keep imported files. Reject stale controls.
+
+**5. Change settings in one place.** I want one settings screen for connection, folders, languages and seeding.
+
+- Keep all groups reachable from the same window. Show why a setting needs stopped services. Saving settings must never start transfers.
+
+**6. Check protection at a glance.** I want to see whether seeding is disabled and the VPN covers all download services.
+
+- Display both together. Distinguish verified protection, unchecked connections and stopped or failed checks. Never infer protection from the saved preference. Distinguish seeding after completion from uploads during a download.
+
+**7. Open the same Plex everywhere in Beer Volcano.** I want every Beer Volcano playback entry to open the built-in Plex window so I always have the same controls.
+
+- Ignore old browser preferences. Remove playback choices and browser shortcuts. Keep normal sign-in and help links. Leave other Plex clients alone.
+
+### Acceptance checks
+
+Hypothesis — A single Plex entry, explicit episode choices and one activity view remove duplicate searches and make the scope of each action visible.
+
+Measurement — Run `heavy-run --browser bash scripts/check.sh` on Mac and `./windows/check.ps1` on Windows. Exercise the seven stories with fictional titles and disconnected test services. Inspect request bodies and the queue before and after each action.
+
+Success — All seven stories work on both desktops. Zero unconfirmed adds or deletions, zero unrelated transfers changed and zero external playback routes.
+
+Pivot — Hold release on one scope or consent error, one incorrect protection claim or any failed desktop check.
+
+Anchor — [Request and watch with little effort](VISION.md) and [the permission check](INSTALL.md#request-a-movie-or-season).
+
+## Current status · December 30, 2026
 
 **Beer Volcano 0.9.0 is available as a [source beta](https://github.com/fyodoriv/beer-volcano/releases/latest).** Build the app on an Apple silicon Mac or Windows 11 x64. The code and documentation use the [Apache License 2.0](LICENSE).
 
