@@ -517,7 +517,9 @@ fn action(part: &str) -> &'static str {
     // Looked for first: the steps below drop NAME=value words and return early.
     let lead = re(r"^((do|then|if|else|elif|\{) +|\$[a-z_]\w* *= *)+").replace(&part, "");
     let (named, _) = strip_launchers(&lead.replace(['"', '\''], ""));
-    if re(POLICY_BYPASS).is_match(&part)
+    // A quote can sit anywhere in a name, so look with and without them.
+    let unquoted = part.replace(['"', '\''], "");
+    if (re(POLICY_BYPASS).is_match(&part) || re(POLICY_BYPASS).is_match(&unquoted))
         && !re(PRINTS).is_match(&named)
         && !re(r#"^('[^']*'|"[^"]*")[ )]*$"#).is_match(&lead)
     {
@@ -1449,6 +1451,14 @@ fn review_answers() -> Result<()> {
         r#"powershell -"ExecutionPolicy" Bypass -File .\setup.ps1"#,
         r#"powershell -'ExecutionPolicy' Bypass -File .\setup.ps1"#,
         r#"powershell -"ep" Bypass -File .\setup.ps1"#,
+        // A quote can sit anywhere in the name, or be an empty pair.
+        r#"powershell -E"xecutionPolicy" Bypass -File .\setup.ps1"#,
+        r#"powershell -e"p" Bypass -File .\setup.ps1"#,
+        r#"powershell '-E'xecutionPolicy Bypass -File .\setup.ps1"#,
+        r#"powershell -""ExecutionPolicy Bypass -File .\setup.ps1"#,
+        r#"Set-Execution"Policy" Bypass"#,
+        // Here the quote before the dash is all that sets the flag apart.
+        r#"Start-Process powershell -ArgumentList:'-"ep" Bypass'"#,
     ] {
         expect(command, &|found| found.contains(&"policy-bypass"));
     }
