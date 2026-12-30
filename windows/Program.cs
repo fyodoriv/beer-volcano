@@ -799,7 +799,7 @@ internal sealed class Desktop : Form
               checks[0].click();checks[2].click();
               activity();
               response('queue',{selfManaged:true,count:0,rows:[]});
-              return checks[1].disabled && selectedEpisodes().join()==='1,3' &&
+              return $('#numbers').offsetHeight===0 && checks[1].disabled && selectedEpisodes().join()==='1,3' &&
                 $('#episodeReview').offsetHeight>=44 && document.body.scrollWidth<=innerWidth
             })()
             """)!="true")throw new InvalidDataException("Episode selection");

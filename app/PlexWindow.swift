@@ -757,7 +757,7 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
           $('#focus .episodeLink').click();
           response('episodes',{protected:true,episodes:[1,2,3,4].map(number=>({number,have:number===2,aired:number!==4}))});
           const checks=document.querySelectorAll('#choices input');
-          if(!checks[1].disabled||!checks[3].disabled)return 'episode eligibility';
+          if($('#numbers').offsetHeight||!checks[1].disabled||!checks[3].disabled)return 'episode eligibility';
           checks[0].click();checks[2].click();
           activity();response('queue',library);
           if(selectedEpisodes().join()!=='1,3')return 'episode selection lost during refresh';
