@@ -21,7 +21,7 @@ In built-in mode, the dedicated VPN covers the five media services. Plex and Doc
 
 ## Plex titles and deletion
 
-When transfers are on and **Downloads** is visible, Beer Volcano reads the visible Plex title, year and season once a second. It reads only the local Plex window. It leaves the page unchanged and gives Plex no access to the app controls. The first lookup for each title stays on your computer. **Find** and **Find download** use the search services. Confirm permission before adding a new download.
+The visible built-in Plex window checks local title headings once a second to place **↓ Download**. The page can only ask to open a picker. It receives no library counts, credentials or native message handler. The picker runs in a separate app view and checks the title, year and season locally. Changing titles dismisses the picker. **Find** and **Find download** use the search services. Confirm permission before adding a new download.
 
 **Delete download** asks you to confirm. It deletes only the transfer files. Your library stays, and the media manager can search again.
 

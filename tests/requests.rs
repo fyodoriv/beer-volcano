@@ -12,6 +12,8 @@ struct Fake {
     writes: Mutex<Vec<(String, String, V)>>,
     movie: bool,
     show: bool,
+    library: Option<u64>,
+    queued: bool,
     partial: bool,
     imported: bool,
     rates: bool,
@@ -38,6 +40,27 @@ impl Api for Fake {
         let movie = app == "radarr";
         if self.partial && !movie {
             bail!("service unavailable")
+        }
+        if let Some(have) = self.library.filter(|_| !movie) {
+            if path.starts_with("queue?") {
+                return Ok(if self.queued {
+                    json!({"totalRecords":1,"records":[{"series":{"tvdbId":7},"seasonNumber":2}]})
+                } else {
+                    json!({"totalRecords":0,"records":[]})
+                });
+            }
+            if path == "episode?seriesId=13&seasonNumber=2" {
+                return Ok(json!([
+                    {"seriesId":13,"seasonNumber":1,"id":11,"hasFile":false,"airDateUtc":"2000-01-01T00:00:00Z"},
+                    {"seriesId":13,"seasonNumber":2,"id":21,"hasFile":true,"airDateUtc":"2000-01-01T00:00:00Z"},
+                    {"seriesId":13,"seasonNumber":2,"id":22,"hasFile":false,"airDateUtc":"2000-01-01T00:00:00Z"},
+                    {"seriesId":13,"seasonNumber":2,"id":23,"hasFile":false,"airDateUtc":"2999-01-01T00:00:00Z"}
+                ]));
+            }
+            return Ok(
+                json!([{"tvdbId":7,"title":"Show","year":1990,"id":13,"monitored":true,
+                "seasons":[{"seasonNumber":2,"monitored":true,"statistics":{"episodeFileCount":have,"totalEpisodeCount":3,"episodeCount":1}}]}]),
+            );
         }
         if path.starts_with("queue?") {
             return Ok(if movie {
@@ -622,5 +645,47 @@ fn local_matches_exact_titles_without_remote_lookup() -> Result<()> {
     assert_eq!(found["partial"], true);
     assert!(dispatch(&api, &json!({"action":"local","term":" "})).is_err());
     assert!(api.writes.lock().unwrap().is_empty());
+    Ok(())
+}
+
+#[test]
+fn finish_only_missing_episodes() -> Result<()> {
+    let mut api = Fake {
+        library: Some(1),
+        ..Default::default()
+    };
+    let mut msg = show();
+    msg["extend"] = json!(true);
+    msg["missingOnly"] = json!(true);
+    for action in ["local", "search"] {
+        let found = dispatch(&api, &json!({"action":action,"term":"Show"}))?;
+        assert_eq!(
+            found["results"][0]["inventory"]["2"],
+            json!({"have":1,"total":3})
+        );
+    }
+    let q = dispatch(&api, &json!({"action":"queue","track":msg}))?;
+    assert_eq!(q["progress"]["inventory"]["2"]["have"], 1);
+    msg["rightsConfirmed"] = json!(false);
+    assert!(dispatch(&api, &msg).is_err());
+    msg["rightsConfirmed"] = json!(true);
+    api.library = None;
+    assert!(dispatch(&api, &msg).is_err());
+    api.library = Some(3);
+    dispatch(&api, &msg)?;
+    api.library = Some(1);
+    api.queued = true;
+    dispatch(&api, &msg)?;
+    api.queued = false;
+    assert!(api.writes.lock().unwrap().is_empty());
+    dispatch(&api, &msg)?;
+    assert_eq!(
+        *api.writes.lock().unwrap(),
+        vec![(
+            "command".into(),
+            "POST".into(),
+            json!({"name":"EpisodeSearch","episodeIds":[22]})
+        )]
+    );
     Ok(())
 }

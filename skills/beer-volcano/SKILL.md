@@ -38,7 +38,7 @@ On Windows 11 x64 follow [Windows setup](../../INSTALL.md#windows). Run `.\setup
 
 - **Download and library folders** sets each folder separately while stopped. Existing files are not moved. Point Plex at the **Movies** and **TV Shows** folders.
 - **Choose where Plex opens** picks Beer Volcano (default) or the browser. **Open Plex in Beer Volcano** overrides it.
-- **Downloads** follows movie or TV titles opened in local Plex Web inside Beer Volcano only. Automatic lookups stay on this computer. **Find** searches outside before review.
+- Choose **↓ Download** near Play in the built-in Plex window. The picker checks local records. Open **Downloads** for activity and settings. **Find** searches outside before review.
 - **Watch in Plex** opens Plex results after the library scan. The user chooses the library copy, then **Play**.
 - **Pause** keeps files. **Resume** continues. **Delete download** deletes transfer files only, never the library. The manager can still search again. Leave the delete confirmation to the person.
 
@@ -48,6 +48,6 @@ On Windows 11 x64 follow [Windows setup](../../INSTALL.md#windows). Run `.\setup
 - For a direct session request, use the verified Mac app’s `Contents/MacOS/BeerVolcano` or the Windows executable above. Both list controls with `--action actions`. Read `--action status` first. `scripts/bv check` does not replace it. Only on explicit request, use `--action start` or `--action stop` once and verify status again. Keep the menu running. Starting may resume the queue and uploads. If rights are unclear, leave transfers off.
 - Read the `connection` and `state` fields. For `nordvpn`, report download protection separately from the Mac VPN on Mac. On Windows, report download protection only. Stop the workflow if verification fails. For `self-managed`, explicitly report that VPN protection is unchecked and traffic may use the normal connection. Never infer protection from running apps.
 - With the menu or tray running, use `--action folders` for the two folder pickers and `--action playback` for the playback preference. Leave folder choices to the user. Never move files for them during setup.
-- Use `--action plexApp` to open the built-in Plex window even when the browser is the default. With transfers on, Downloads checks the visible title against local records. Pause or resume only the selected transfer. Leave delete confirmation to the person. All episodes in a shared pack are affected.
-- For a movie or season, open Downloads, find the title and check the year. Leave the rights confirmation to the person for each request. Never automate it. Do not add unverified sources. Check Activity before retrying.
+- Use `--action plexApp` to open the built-in Plex window even when the browser is the default. Pause or resume only the selected transfer. Leave delete confirmation to the person. All episodes in a shared pack are affected.
+- Check the year. If the title button is missing, search in **Downloads**. For a partial season, point to **Review missing** to find aired episodes without files. For **Complete**, guide the person to play the season in Plex. Leave the rights confirmation to the person for each request. Never automate it. Do not add unverified sources. Check Activity before retrying.
 - Use **Guide** for the optional local invitation editor. Saving and sharing stay with the organizer.

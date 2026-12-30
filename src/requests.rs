@@ -74,6 +74,19 @@ fn query(term: &str) -> String {
     }
     result
 }
+// episodeCount can exclude unmonitored episodes. Only the full catalog
+// count can establish that the season is complete.
+fn inventory(record: &V) -> V {
+    let mut result = json!({});
+    for season in record["seasons"].as_array().into_iter().flatten() {
+        let n = number(&season["seasonNumber"]);
+        if n > 0 {
+            let stats = &season["statistics"];
+            result[n.to_string()] = json!({"have":stats["episodeFileCount"].as_u64(),"total":stats["totalEpisodeCount"].as_u64()});
+        }
+    }
+    result
+}
 fn details(k: Kind, row: &V) -> Option<V> {
     let mut card = k.card(row);
     if number(&card["id"]) == 0 {
@@ -96,6 +109,9 @@ fn details(k: Kind, row: &V) -> Option<V> {
         seasons.sort_unstable();
         card["seasons"] = json!(seasons);
         card["monitored"] = json!(monitored);
+        if known {
+            card["inventory"] = inventory(row);
+        }
     }
     if known {
         let files = number(&row["statistics"]["episodeFileCount"]);
@@ -414,12 +430,69 @@ fn progress(api: &impl Api, item: &V, entries: &[V]) -> Result<V> {
     result["available"] = json!(imported || count > 0);
     if let Some(episodes) = episodes {
         result["episodes"] = json!(episodes);
+        if let Some(show) = &record {
+            result["inventory"] = inventory(show);
+            result["monitored"] = details(k, show).context("show")?["monitored"].take();
+        }
     }
     Ok(result)
 }
 fn matches_card(k: Kind, record: &V, msg: &V) -> bool {
     let card = k.card(record);
     card["title"] == msg["title"] && card["year"] == msg["year"]
+}
+// Re-read both sources after confirmation. Never turn a missing-only
+// request into a new series, a season search or a monitoring change.
+fn missing_episodes(api: &impl Api, record: &V, n: u64) -> Result<V> {
+    let series = record["id"].as_u64().context("series id")?;
+    let season = &inventory(record)[n.to_string()];
+    ensure!(season.is_object(), "season unavailable");
+    if season["total"]
+        .as_u64()
+        .is_some_and(|t| t > 0 && season["have"] == t)
+    {
+        return Ok(json!({"notice":"Season complete. No request sent."}));
+    }
+    let (activity, _, complete) = queue(api, Kind::Show)?;
+    if !complete
+        || activity.iter().any(|r| {
+            r["id"].is_null()
+                || (r["id"] == record["tvdbId"] && (r["season"].is_null() || r["season"] == n))
+        })
+    {
+        return Ok(
+            json!({"notice":"Check Activity before requesting this season again. No request sent."}),
+        );
+    }
+    let list = api.get(
+        "sonarr",
+        &format!("episode?seriesId={series}&seasonNumber={n}"),
+    )?;
+    let now = SystemTime::now();
+    let mut ids = Vec::new();
+    for ep in rows(&list)? {
+        if ep["seriesId"] != series || ep["seasonNumber"] != n || ep["hasFile"] != false {
+            continue;
+        }
+        let aired = ep["airDateUtc"]
+            .as_str()
+            .and_then(|s| plist::Date::from_xml_format(s).ok());
+        if aired.is_some_and(|date| SystemTime::from(date) <= now) {
+            ids.push(ep["id"].as_u64().filter(|i| *i > 0).context("episode id")?);
+        }
+    }
+    if ids.is_empty() {
+        return Ok(json!({"notice":"No missing episodes with a past air date. No request sent."}));
+    }
+    api.write(
+        "sonarr",
+        "command",
+        "POST",
+        &json!({"name":"EpisodeSearch","episodeIds":ids}),
+    )?;
+    Ok(
+        json!({"notice":format!("Searching for missing episodes in Season {n}. Check Activity for matches.")}),
+    )
 }
 fn submit(api: &impl Api, msg: &V) -> Result<V> {
     let (k, id) = identify(msg)?;
@@ -434,7 +507,16 @@ fn submit(api: &impl Api, msg: &V) -> Result<V> {
     } else {
         Some(scope(&msg["scope"])?.context("one season required")?)
     };
-    if let Some(mut record) = existing(api, k, id)? {
+    let existing = existing(api, k, id)?;
+    if msg["missingOnly"] == true {
+        let record = existing.as_ref().context("show removed")?;
+        ensure!(
+            msg["extend"] == true && matches_card(k, record, msg),
+            "selection changed"
+        );
+        return missing_episodes(api, record, season.context("season required")?);
+    }
+    if let Some(mut record) = existing {
         if !k.movie() && msg["extend"] == true {
             let n = season.context("season required")?;
             ensure!(matches_card(k, &record, msg), "selection changed");
@@ -445,6 +527,11 @@ fn submit(api: &impl Api, msg: &V) -> Result<V> {
                 .iter_mut()
                 .find(|s| s["seasonNumber"] == n)
                 .context("season")?;
+            if number(&target["statistics"]["episodeFileCount"]) > 0 {
+                return Ok(
+                    json!({"notice":"Season changed. Check progress before requesting missing episodes."}),
+                );
+            }
             if monitored && target["monitored"] != true {
                 target["monitored"] = json!(true);
                 let series = record["id"].as_u64().context("series id")?;

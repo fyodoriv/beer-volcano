@@ -111,6 +111,28 @@ button:disabled{cursor:default}
 #reload{width:100%;margin-bottom:10px}
 #focus button.primary{width:100%;margin-top:10px}
 #tools button[disabled],#focus button[disabled]{cursor:default}
+/* Season rows belong to one matched library show. */
+.seasons{margin-top:12px}
+.season{display:flex;gap:6px;align-items:center;justify-content:space-between;border-top:1px solid var(--edge);padding:9px 0}
+.season span,.season small{display:block;font-variant-numeric:tabular-nums}
+.season span{font-weight:600}
+.season small{font-weight:400;margin-top:2px}
+.season button,.seasons summary{color:var(--gold);font-size:14px;font-weight:600}
+.season button{max-width:52%;padding-inline:10px}
+.season .complete{color:var(--green);font-size:14px}
+.seasons summary{min-height:44px;padding:12px 2px;cursor:pointer;border-top:1px solid var(--edge);transition:color .15s}
+.seasons summary:hover,.seasons summary:active{color:var(--text)}
+.seasons+.watch{margin-top:6px}
+/* The same trusted view floats over Plex or docks as Downloads. */
+.picker #languages,.picker #languageDetail,.picker #queueHeader,.picker #rates,.picker #queue,.picker:not(.editing) #tools label,.picker:not(.editing) form,.picker #session[data-action=stop],.picker .actions,.picker #policy{display:none}
+.picker body{padding:16px 20px;border:0}
+.picker header{position:sticky;top:0;background:var(--paper);z-index:1}
+.picker #connection{border-radius:14px!important;margin-bottom:12px!important}
+.picker #focus article{border-color:var(--edge)}
+.picker #focus .context{display:none}
+.picker .season{padding-block:12px}
+.picker #results button:not(.primary):not(.request){margin-top:6px;width:100%}
+#activityLink{width:100%;margin:8px 0}
 </style></head>
 <body>
 <header><div><span>Beer Volcano</span><h1>Downloads</h1></div><button id="close" aria-label="Close downloads">×</button></header>
@@ -145,6 +167,7 @@ button:disabled{cursor:default}
 <div class="row" id="queueHeader"><h2>Activity <small id="count"></small></h2><button id="refresh">Refresh</button></div>
 <div id="rates" class="rates" role="group" aria-label="All transfers"></div>
 <section id="queue" aria-label="Download activity"></section></div>
+<button id="activityLink" hidden>View downloads</button>
 <p id="policy"><strong>Authorized media only</strong>Use sources that allow downloading and sharing. Transfers can upload to others.</p>
 </main>
 <script>
@@ -170,14 +193,15 @@ function dismiss(){
 }
 $('#cancel').onclick=dismiss;
 $('#review').oncancel=dismiss;
-function review(item,scope){
+function review(item,scope,missingOnly=false){
  if(pending||fetching||reviewing||currentState!=='on'||currentWork)return;
  const part=item.kind==='movie'?'Movie':'Season '+(scope==='firstSeason'?1:scope.split(':')[1]);
  $('#selection').textContent=[item.title,item.year||'',part].filter(Boolean).join(' · ');
- $('#terms').textContent=(item.kind==='movie'?
+ $('#terms').textContent=(missingOnly?
+  'Search only for missing episodes that have aired. This won’t change which seasons you follow.':item.kind==='movie'?
   'This request can include later quality upgrades.':
   'This request can include later episodes in this season and quality upgrades.')+' Transfers can upload to others.'+(selfManaged?' VPN protection is not checked.':'');
- reviewing={kind:item.kind,id:item.id,year:item.year,title:item.title,scope,extend:!!item.state};
+ reviewing={kind:item.kind,id:item.id,year:item.year,title:item.title,scope,missingOnly,extend:!!item.state};
  $('#review').showModal()
 }
 $('#approve').onclick=event=>{if(event.isTrusted)approveReview()};
@@ -192,6 +216,34 @@ function approveReview(){
 // Only the native window can supply a visible Plex title. Match against local
 // records first. Opening a title never sends it to an outside search service.
 let visibleTitle=null, following=false, localRequest=null, queuedTitle=null, removing=null;
+// The open picker belongs to this panel only. A title change closes it
+// before a different selection can inherit permission or a search response.
+let pickerTitle=null;
+// Only one search can be pending. Switching views invalidates its reply.
+let searchCurrent=false;
+function picker(item){
+ dismiss();keepFiles();
+ pickerTitle=item;
+ searchCurrent=false;
+ document.documentElement.classList.toggle('editing',false);
+ document.documentElement.classList.toggle('picker',!!item);
+ $('h1').textContent=item?'Download':'Downloads';
+ $('#close').setAttribute('aria-label',item?'Close download options':'Close downloads');
+ $('#activityLink').hidden=!item;
+ visibleTitle=tracked=queuedTitle=nextSearch=null;following=false;
+ $('#focus').replaceChildren();$('#results').replaceChildren();$('#alerts').textContent='';
+ $('#term').value='';
+ window.scrollTo(0,0);
+ if(item)followTitle(item)
+}
+$('#activityLink').onclick=()=>send({action:'downloads'});
+function checkPicker(item){
+ if(!pickerTitle)return;
+ if(['title','year','season'].some(k=>item?.[k]!==pickerTitle[k])){
+  picker(null);send({action:'close'});return
+ }
+ followTitle(item)
+}
 function followTitle(item){
  if(currentState!=='on'||currentWork)item=null;
  if(['title','year','season'].every(k=>item?.[k]===visibleTitle?.[k]))return;
@@ -232,6 +284,7 @@ function command(label,cls,action){
  return button
 }
 function watchButton(item){
+ if(pickerTitle&&following)return command('Back to Plex','watch primary',()=>send({action:'close'}));
  return command('Watch in Plex','watch primary',event=>{
   if(!event.isTrusted||currentWork||currentState!=='on')return;
   send({action:'watch',title:item.title})
@@ -310,29 +363,69 @@ function transferDetails(card,item){
   card.append(rates)
  }
 }
+function seasonList(card,item,inventory,rows=[],selected,expanded=false){
+ const numbers=Object.keys(inventory||{}).map(Number);
+ if(!numbers.length)return false;
+ const list=node('div',null,'seasons');
+ const more=node('details');
+ // Keep the Plex season or the last request in view after activity refreshes.
+ if(numbers.includes(selected))numbers.unshift(...numbers.splice(numbers.indexOf(selected),1));
+ if(numbers.length>3){
+  const label='Show '+(numbers.length-3)+' more season'+(numbers.length===4?'':'s');
+  more.append(node('summary',label));
+  more.open=expanded;
+  more.ontoggle=()=>more.firstChild.textContent=more.open?'Show fewer seasons':label
+ }
+ numbers.forEach((n,index)=>{
+  const {have,total}=inventory[n];
+  const known=have!=null&&total>0&&have<=total;
+  const line=node('div',null,'season'),name=node('span','Season '+n);
+  name.append(node('small',known?have+' of '+total+' episodes':have==null?'Count unavailable':have+' imported'));
+  line.append(name);
+  const active=rows.find(r=>r.kind==='show'&&r.id===item.id&&r.season===n);
+  if(known&&have===total)line.append(node('span','✓ Complete','complete'));
+  else if(active)line.append(node('small',active.status));
+  else{
+   const missing=have>0||item.monitored?.includes(n);
+   const label=missing?'Review missing':'Review season';
+   const button=command(label,'request',()=>review(item,'season:'+n,missing));
+   button.setAttribute('aria-label',(missing?'Review missing episodes for ':'Review ')+item.title+' Season '+n);
+   line.append(button)
+  }
+  (index<3?list:more).append(line)
+ });
+ if(numbers.length>3)list.append(more);
+ card.append(list);
+ return true
+}
 function pin(item,progress,rows=[]){
- const box=$('#focus');box.replaceChildren();
+ const box=$('#focus'),expanded=box.querySelector('details')?.open;box.replaceChildren();
  if(!item)return;
  const card=node('article'),row=node('div',null,'row');
  const pct=progress.percent==null?'':progress.percent+'%';
  if(following)card.append(node('small',['Now in Plex',item.year,visibleTitle?.season?'Season '+visibleTitle.season:''].filter(Boolean).join(' · '),'context'));
- card.append(node('strong',item.title));
+ card.append(node('strong',[item.title,pickerTitle&&item.year].filter(Boolean).join(' · ')));
  row.append(node('small',[progress.episode,progress.status].filter(Boolean).join(' · ')),node('b',pct));card.append(row);
  if(pct){
   const bar=node('progress');bar.max=100;bar.value=progress.percent;bar.setAttribute('aria-label',item.title+' progress');card.append(bar)
  }
  transferDetails(card,progress);
+ const selected=item.scope==='firstSeason'?1:Number(item.scope?.split(':')[1]);
+ const listed=item.kind==='show'&&seasonList(card,{...item,state:true,monitored:progress.monitored??item.monitored},progress.inventory,rows,selected,expanded);
+ if(item.notice)card.append(node('p',item.notice));
  if(progress.available||progress.status==='Imported'){
   if(progress.episodes&&!progress.status.includes('imported'))card.append(node('p',progress.episodes+' episodes in the library'));
-  card.append(watchButton(item),node('p','Choose your library copy and press Play. New files appear after Plex scans the folder.'))
+  card.append(watchButton(item));
+  if(!listed)card.append(node('p','Choose your library copy and press Play. New files appear after Plex scans the folder.'))
  }
- const matches=rows.filter(r=>r.kind===item.kind&&r.id===item.id&&(!visibleTitle?.season||!following||r.season===visibleTitle.season));
+ const matches=rows.filter(r=>r.kind===item.kind&&r.id===item.id&&(!selected||r.season===selected));
  const keys=new Set(matches.map(r=>r.transfer));
  if(matches.length&&keys.size===1)controls(card,matches[0]);
  else if(matches.length>1)card.append(node('p','Manage each transfer in Activity below.'));
- if(following && !progress.status.startsWith('Checking') && (!item.id||item.kind==='show')){
+ if(!listed && following && !progress.status.startsWith('Checking') && (!item.id||item.kind==='show')){
   const button=command(item.id?'Find another season':'Find download','primary',()=>find(item.title));
-  card.append(button)
+  card.append(button);
+  if(pickerTitle)card.append(node('p','Search outside this computer. You’ll review the result before requesting it.'))
  }
  box.append(card);
 }
@@ -349,6 +442,7 @@ function syncControls(){
 function sessionState(state,working,connection='nordvpn'){
  const changed=selfManaged!==(connection==='self-managed');
  if(changed||state!=='on'){
+  searchCurrent=false;
   submitted=null;$('#actionError').replaceChildren()
  }
  if(changed){dismiss();keepFiles();visibleTitle=null;queuedTitle=null;following=false;tracked=null;$('#focus').replaceChildren()}
@@ -408,6 +502,8 @@ function find(term){
  if(currentState!=='on'||currentWork){
   $('#alerts').textContent='Start the media apps to find this title.';return
  }
+ searchCurrent=true;
+ document.documentElement.classList.toggle('editing',!!pickerTitle);
  busy(true);$('#alerts').textContent='Looking for matches…';
  send({action:'search',term,year:term===visibleTitle?.title?visibleTitle.year:null})
 }
@@ -417,8 +513,9 @@ function showResults(results){
   const card=node('article');
   card.append(node('strong',item.title),node('small',[item.kind==='movie'?'Movie':'TV show',item.year||'',item.state||''].filter(Boolean).join(' · ')));
   const isTV=item.kind==='show';
-  const seasons=(item.seasons?.length?item.seasons:[1]).filter(n=>!item.state||!(item.monitored||[]).includes(n));
-  if(isTV?seasons.length:!item.state){
+  const seasons=item.seasons?.length?item.seasons:[1];
+  if(isTV&&item.state)seasonList(card,item,item.inventory,[],visibleTitle?.title===item.title?visibleTitle.season:null);
+  if(!item.state){
    const selector=node('select');
    if(isTV){
     selector.setAttribute('aria-label','Seasons for '+item.title);
@@ -466,6 +563,8 @@ function showQueue(data){
 function renderQueue(data){
  if($('#alerts').textContent==='Updating activity…')$('#alerts').textContent='';
  if(data.progress&&tracked){
+  const season=data.progress.inventory?.[tracked.scope?.split(':')[1]];
+  if(data.progress.episode||(season?.total&&season.have===season.total))delete tracked.notice;
   $('#alerts').textContent='';
   pin(tracked,data.progress,data.rows)
  }
@@ -473,7 +572,7 @@ function renderQueue(data){
  const key=JSON.stringify([data.count,data.rows]);if(last===key)return;last=key;
  $('#count').textContent=String(data.count);
  const box=$('#queue');box.replaceChildren();
- if(!data.rows.length)box.append(node('p','No active downloads. Find a title above to review a request.'));
+ if(!data.rows.length)box.append(node('p','No active downloads. Open a title in Plex and choose ↓ Download.'));
  for(const row of data.rows){
   const card=node('article'),line=node('div',null,'row');
   card.append(node('strong',row.title));
@@ -525,6 +624,7 @@ function response(action,data){
   else if(nextSearch){const term=nextSearch;nextSearch=null;find(term)}
   return
  }
+ if(action==='search'&&!searchCurrent)return;
  if(data.error){
   if(action==='transfer'){
    $('#alerts').textContent='';
@@ -544,6 +644,7 @@ function response(action,data){
   $('#alerts').textContent=data.partial?'One search service is unavailable.':data.results.length?'':'No matches. Try a shorter title.'
  }else if(action==='add'){
   $('#results').replaceChildren();$('#alerts').textContent=data.notice;last=null;
+  if(tracked?.missingOnly)tracked.notice=data.notice;
   if(tracked)pin(tracked,{status:'Checking queue…'});activity()
  }
  if(action==='local'&&last===null&&!verificationFailed)activity();

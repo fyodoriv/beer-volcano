@@ -128,18 +128,20 @@ On first use, set local logins in the media managers when prompted. Open **Advan
 
 ### Request a movie or season
 
-1. Open **Downloads** in the Plex window. On Mac, **Shift–Command–R** also works. Type a title or [open it in Plex](#follow-a-title). Choose **Find**.
-2. Check the year. For TV, choose one season. Select **Review movie** or **Review season**.
+1. [Open the title in Plex](#follow-a-title) and choose **↓ Download**. If the title is new, choose **Find download** to search outside your library.
+2. Check the year. For **Complete**, open the season in Plex and press **Play**. For a partial season, select **Review missing**. For a new request, choose **Review movie** or **Review season**.
 3. Read the [permission prompt](docs/screenshots/review.png). Choose **Cancel** if unsure. Otherwise choose **I have permission · Request**.
-4. Check [Activity](docs/screenshots/activity.png). It shows total speeds and each matched transfer’s speed. Time left covers only the download. Import and the Plex scan take longer.
+4. Choose **View downloads** and check [Activity](docs/screenshots/activity.png). It shows total speeds and each matched transfer’s speed. Time left covers only the download. Import and the Plex scan take longer.
+
+**Review missing** runs a one-time search after you confirm. It skips episodes with files and episodes without a past air date. It leaves your season settings alone. If the season already has a transfer, check **Activity** and wait for it to finish first.
 
 To end the session, choose **Stop media apps**. Wait for **Stopped**, then choose **Quit** on Mac or **Quit menu** on Windows. Closing the Plex window leaves transfers running.
 
 ### Follow a title
 
-Open a movie or show in Plex inside Beer Volcano. **Downloads** follows it. This works only with your local Plex Web in the Beer Volcano window, not your browser or other Plex apps.
+Use **Open Plex in Beer Volcano**. The **↓ Download** button appears near Play or the title. It opens a picker over the page. Your TV and other browsers stay unchanged.
 
-While transfers are on and Downloads is visible, Beer Volcano checks the visible title, year and season once a second. It leaves the Plex page unchanged. The automatic lookup asks only the media managers on your computer. Choose **Find** or **Find download** to search outside, then review and confirm as usual. Check the year. If the title is wrong or missing, type it yourself.
+Open **Downloads** in the toolbar for activity and settings. On Mac, **Shift–Command–R** also works. If the button is missing or the title is wrong, type the title in **Downloads** and choose **Find**. This searches outside your computer.
 
 ### Manage a download
 

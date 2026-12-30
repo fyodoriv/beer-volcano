@@ -124,6 +124,7 @@ internal sealed class Desktop : Form
         plex.KeyDown+=(_,e)=>e.Handled=Shortcut(e.KeyCode);
         side.KeyDown+=(_,e)=>e.Handled=Shortcut(e.KeyCode);
         Controls.AddRange([plex,side,toolbar]);
+        Resize+=(_,_)=>PositionPicker();
         settings.Controls.Add(menu);
         FormClosing+=(_,e)=>{if(!quitting && e.CloseReason==CloseReason.UserClosing){e.Cancel=true;playerFull=windowFull=false;Present();Hide();}};
         settings.FormClosing+=(_,e)=>{if(!quitting && e.CloseReason==CloseReason.UserClosing){e.Cancel=true;settings.Hide();}};
@@ -141,6 +142,7 @@ internal sealed class Desktop : Form
                     if(!quitting && !side.Visible) _=Script(side,"dismiss();keepFiles()");
                 };
                 if(test) { await CheckUI(); return; }
+                side.Visible=false;
                 ShowTrayIcon();
                 SystemEvents.UserPreferenceChanged+=ThemeChanged;
                 tray.Text=Text;
@@ -193,22 +195,61 @@ internal sealed class Desktop : Form
         return RegularPlex;
     }
     static string SearchLink(string title)=>RegularPlex+"index.html#!/search?query="+Uri.EscapeDataString(title);
+    // The picker is the same trusted local WebView2 control as Downloads.
+    // Its floating placement lasts only until dismissal or navigation.
+    bool picking;
+    int dockWidth;
+    void PositionPicker()
+    {
+        if(!picking)return;
+        var height=Math.Min(LogicalToDeviceUnits(560),ClientSize.Height-toolbar.Height-32);
+        var width=Math.Min(LogicalToDeviceUnits(420),ClientSize.Width-32);
+        if(width>0 && height>0)side.SetBounds((ClientSize.Width-width)/2,
+            toolbar.Height+(ClientSize.Height-toolbar.Height-height)/2,width,height);
+    }
+    async Task ShowPicker(JsonObject item)
+    {
+        if(!picking)
+        {
+            dockWidth=side.Width;
+            picking=true;
+            side.Dock=DockStyle.None;
+            side.BringToFront();
+            PositionPicker();
+            side.Visible=true;
+        }
+        await Script(side,"picker("+item.ToJsonString()+")");
+        side.Focus();
+    }
+    void Downloads(bool show)
+    {
+        if(picking)
+        {
+            picking=false;
+            _=Script(side,"picker(null)");
+            side.Width=dockWidth;
+            side.Dock=DockStyle.Right;
+            plex.BringToFront();
+        }
+        side.Visible=show;
+    }
     async Task Follow()
     {
-        if(reading || !loaded || !Visible || !side.Visible || WindowState==FormWindowState.Minimized ||
-           status.State!="on" || busy!="")return;
+        if(reading || !loaded || !Visible || WindowState==FormWindowState.Minimized || playerFull)return;
         var page=plex.Source;
         reading=true;
         try
         {
-            // A single read of the local heading. No script registration, no
-            // native messaging from Plex, and no data copied from sign-in pages.
             var title=IsPlex(page) ? await Script(plex,titleReader) : "null";
-            if(page!=plex.Source || !side.Visible || !Visible)return;
+            if(page!=plex.Source || !Visible || playerFull)return;
             var item=title.Length<=2048 ? JsonNode.Parse(title) as JsonObject : null;
-            await Script(side,"followTitle("+(item?.ToJsonString() ?? "null")+")");
+            if(item==null) {if(picking) Downloads(false);return;}
+            var open=(bool?)item["openPicker"]==true;
+            item.Remove("openPicker");
+            if(open) await ShowPicker(item);
+            else if(picking) await Script(side,"checkPicker("+item.ToJsonString()+")");
         }
-        catch(Exception) {await Script(side,"followTitle(null)");}
+        catch(Exception) {if(picking) Downloads(false);}
         finally {reading=false;}
     }
     async Task Watch(JsonObject request)
@@ -255,6 +296,7 @@ internal sealed class Desktop : Form
             ulong navigation=0;
             plex.CoreWebView2.NavigationStarting+=(sender,e)=>{
                 navigation=e.NavigationId;
+                if(picking)Downloads(false);
                 _=Script(side,"plexState('Opening Plex…')");
             };
             plex.CoreWebView2.NavigationCompleted+=(sender,e)=>{
@@ -275,6 +317,7 @@ internal sealed class Desktop : Form
     {
         var full=playerFull || windowFull;
         if(full==(beforeFull!=null)) return;
+        if(picking)Downloads(false);
         if(full)
         {
             beforeFull=(FormBorderStyle,WindowState,side.Visible);
@@ -442,7 +485,7 @@ internal sealed class Desktop : Form
                 case "back": if(plex.CanGoBack) plex.GoBack(); return;
                 case "forward": if(plex.CanGoForward) plex.GoForward(); return;
                 case "reload": plex.CoreWebView2?.Reload(); return;
-                case "downloads": side.Visible=!side.Visible; return;
+                case "downloads": Downloads(picking || !side.Visible); return;
                 case "fullscreen": Shortcut(Keys.F11); return;
                 case "browser": Open(BrowserTarget()); return;
                 case "settings": tools=false; ShowSettings(); await Render(); return;
@@ -608,7 +651,7 @@ internal sealed class Desktop : Form
     async void HandleRequest(JsonObject request)
     {
         var action=(string?)request["action"];
-        if(action=="close"){side.Visible=false;return;}
+        if(action=="close" || action=="downloads"){Downloads(action=="downloads");return;}
         if(action=="reload"){plex.Source=new Uri(RegularPlex);plex.Reload();return;}
         if(action=="watch"){await Watch(request);return;}
         if(action is "start" or "stop" or "setup" or "languages"){Dispatch(action);return;}
@@ -660,9 +703,10 @@ internal sealed class Desktop : Form
                 if(player) await Player(true);
                 else if(!Shortcut(Keys.F11)) throw new InvalidDataException("F11");
                 if(FormBorderStyle!=FormBorderStyle.None || side.Visible || toolbar.Visible) throw new InvalidDataException("Full screen");
+                if(!player) await ShowPicker(new JsonObject { ["title"]="Demo" });
                 if(player) await Player(false);
                 else if(!Shortcut(Keys.Escape)) throw new InvalidDataException("Escape");
-                if(FormBorderStyle!=border || WindowState!=state || side.Visible!=open || !toolbar.Visible)
+                if(picking || side.Dock!=DockStyle.Right || FormBorderStyle!=border || WindowState!=state || side.Visible!=open || !toolbar.Visible)
                     throw new InvalidDataException("Full screen exit");
             }
         }
@@ -704,11 +748,31 @@ internal sealed class Desktop : Form
         var item=JsonNode.Parse(await Script(plex,titleReader));
         if((string?)item?["title"]!="Field Notes" || (int?)item?["season"]!=2)
             throw new InvalidDataException("TV title");
+        await Script(plex,"document.getElementById('bv-title-download').click()");
+        if(JsonNode.Parse(await Script(plex,titleReader))?["openPicker"]!=null)
+            throw new InvalidDataException("Synthetic title click");
+        await ShowPicker(item!.AsObject());
         if(await Script(side,"""
             (()=>{
               sessionState('on','','self-managed');
               followTitle({title:'Field Notes',season:2});
               response('local',{selfManaged:true,results:[{title:'Field Notes',kind:'show',id:7,year:2026,seasons:[1,2],state:'Added'}]});
+              const inventory={1:{have:2,total:10},2:{have:10,total:10}};
+              response('queue',{selfManaged:true,count:0,rows:[],progress:{status:'10 episodes imported',available:true,inventory}});
+              const complete=$('#focus .season');
+              if(!complete.querySelector('.complete')||complete.querySelector('button')||!$('#focus .watch'))return false;
+              $('#focus .request').click();
+              if(!reviewing.missingOnly||reviewing.scope!=='season:1'||pending)return false;
+              return true
+            })()
+            """)!="true")throw new InvalidDataException("Season review");
+        using(var review=File.Create(Path.Combine(dir,"missing.png")))
+            await side.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,review);
+        await Script(side,"dismiss()");
+        using(var seasons=File.Create(Path.Combine(dir,"seasons.png")))
+            await side.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,seasons);
+        if(await Script(side,"""
+            (()=>{
               const row={title:'Field Notes',kind:'show',id:7,season:2,transfer:'sample',paused:false,status:'Downloading',percent:72,rates:{down:8200000,up:124000,eta:121}};
               response('queue',{selfManaged:true,count:1,rows:[row],rates:row.rates,progress:{...row,available:true,episodes:2}});
               if(!$('#focus .watch') || !$('#focus .pause') || tracked?.scope!=='season:2')return false;
@@ -718,9 +782,11 @@ internal sealed class Desktop : Form
               return !$('#remove').open && document.body.scrollWidth<=innerWidth
             })()
             """)!="true")throw new InvalidDataException("Title controls");
+        Downloads(true);
+        await Script(side,"response('queue',{selfManaged:true,count:1,rows:[{title:'Field Notes',kind:'show',id:7,season:2,transfer:'sample',paused:false,status:'Downloading'}]})");
         using var stream=File.Create(Path.Combine(dir,"title.png"));
         await side.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,stream);
-        await Script(side,"$('#focus .remove').click()");
+        await Script(side,"$('#queue .remove').click()");
         side.Visible=false;
         if(await Script(side,"!$('#remove').open && !removing")!="true") throw new InvalidDataException("Hidden delete dialog");
         side.Visible=true;
@@ -823,6 +889,7 @@ internal sealed class Desktop : Form
         var review=await Script(side,"""
             sessionState('on','','nordvpn');
             response('queue',{protected:true,count:0,rows:[]});
+            find('Field Notes');
             response('search',{protected:true,results:[{kind:'movie',id:7,title:'Field Notes',year:2026}]});
             document.querySelector('#results button').click();
             document.querySelector('#approve').click();

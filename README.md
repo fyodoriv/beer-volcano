@@ -25,13 +25,15 @@ Choose the volcano icon in the Mac menu bar or Windows system tray, then **Open 
 | Check the connection | Review a request | Follow the download |
 | --- | --- | --- |
 | [![Menu showing protected downloads with the Mac VPN disconnected](docs/screenshots/session.png)](docs/screenshots/session.png) | [![Permission review for season two of Field Notes](docs/screenshots/review.png)](docs/screenshots/review.png) | [![Activity showing an episode at 72 percent](docs/screenshots/activity.png)](docs/screenshots/activity.png) |
-| Check **Download apps** in Settings. | Open a title in Plex or type it and choose **Find**. Check the year and select one movie or season. | **Activity** refreshes every few seconds while the panel is open. |
+| Check **Download apps** in Settings. | Open a title in Plex and choose **↓ Download**. Check the year and select one movie or season. | **Activity** refreshes every few seconds while the panel is open. |
 
 Select a screenshot to enlarge it. These examples use simulated data. The menu and permission review show the previous layout. Service links now appear under **Advanced tools**.
 
+**Missing episodes?** Open the show in Beer Volcano’s Plex window and choose **↓ Download**. Each season shows how many episodes you have. **Complete** means you can skip the request. Choose **Review missing** to search for aired episodes you still need.
+
 Searching adds nothing. Choose **Review movie** or **Review season** to [check your selection](INSTALL.md#request-a-movie-or-season). Choose **I have permission · Request** to send it, or **Cancel** if unsure.
 
-- **Follow a title.** Open a movie or show in Plex inside Beer Volcano, and **Downloads** [shows it](INSTALL.md#follow-a-title). Choose **Find** or **Find download** to search outside your computer.
+- **Follow a title.** Choose **↓ Download** beside Play to [check a title](INSTALL.md#follow-a-title) in the built-in Plex window. Choose **Find** or **Find download** to search outside your computer.
 - **Watch in Plex.** After an import and a library scan, this opens Plex results for the title. Choose your library copy, then **Play**.
 - **Transfers.** **Pause**, **Resume** or [**Delete download**](INSTALL.md#manage-a-download). **Activity** shows download and upload speeds and, when known, time left.
 - **Folders.** [Choose your download and library folders](INSTALL.md#download-and-library-folders) separately.
