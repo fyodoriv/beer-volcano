@@ -674,8 +674,10 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
           if(!$('#remove').open||pending)return 'synthetic delete';
           $('#keep').click();
           if($('#remove').open)return 'cancel delete';
-          response('queue',{protected:true,rows:[{...row,paused:true}],count:1});
+          response('queue',{protected:true,rows:[{...row,paused:true,canResume:true}],count:1});
           if(!$('#queue .resume')||$('#queue .pause'))return 'resume';
+          response('queue',{protected:true,rows:[{...row,paused:true,remaining:0,canResume:false}],count:1});
+          if($('#queue .resume')||!$('#queue .remove'))return 'resume after completion';
           followTitle({title:'Another movie',year:2023});
           followTitle(null);
           response('local',{protected:true,results:[{title:'Another movie',year:2023,id:1,kind:'movie'}]});
@@ -714,6 +716,14 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
           document.querySelectorAll('#results .request')[1].click();
           if(reviewing?.scope!=='season:2'||!reviewing.missingOnly||reviewing.extend||pending)return 'new season review';
           dismiss();
+          $('#results .episodeLink').click();
+          const shortcuts=document.querySelectorAll('.shortcuts button');
+          shortcuts[0].click();shortcuts[2].click();$('#episodeReview').click();
+          if(reviewing?.episodeNumbers.join()!=='1,3')return 'new show shortcuts';
+          dismiss();
+          chooseEpisodes({kind:'show',title:'Demo',inventory:{2:{total:3}}},2);
+          if(document.querySelectorAll('#choices input').length!==3||!$('#manual').hidden)return 'lookup episode count';
+          closeEpisodes();
           find('Demo');
           if($('#refresh').offsetHeight<44)return 'missing picker refresh';
           const show={kind:'show',id:99,title:'Demo',scope:'season:2'};
@@ -726,7 +736,7 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
           response('search',{protected:true,results:[{title:'Demo',kind:'movie',year:1990,id:123}]});
           if($('#results').textContent||pending)return 'stale picker search';
           showSeeding(false);
-          if($('#seeding').textContent!=='Seeding off')return 'seeding';
+          if($('#seeding').textContent!=='Seeding after completion · off')return 'seeding';
           $('#settings').click();
           $('#library').click();
           const demo={...show,state:'Added',year:1990,inventory};
@@ -748,14 +758,18 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
           response('episodes',{protected:true,episodes:[1,2,3,4].map(number=>({number,have:number===2,aired:number!==4}))});
           const checks=document.querySelectorAll('#choices input');
           if(!checks[1].disabled||!checks[3].disabled)return 'episode eligibility';
-          checks[0].click();checks[2].click();$('#episodeReview').click();
+          checks[0].click();checks[2].click();
+          activity();response('queue',library);
+          if(selectedEpisodes().join()!=='1,3')return 'episode selection lost during refresh';
+          $('#episodeReview').click();
           if(reviewing?.scope!=='season:1'||reviewing.episodeNumbers.join()!=='1,3'||!$('#selection').textContent.includes('1, 3'))return 'exact episode review';
           dismiss();
           const pack={...row,sharedCount:2,priority:0,remaining:1000000,size:2000000,percent:50};
           response('queue',{protected:true,rows:[pack,pack],count:2,progress:pack});
           if(!$('#focus .actions select')||!$('#queue').innerText.includes('1 MB left')||$('#count').innerText!=='1'||!$('#queue .pack'))return 'pack controls';
           if($('#queue .actions select').options.length!==3)return 'priority choices';
-          changeTransfer(pack,'priority',1);
+          const priority=$('#queue .actions select');
+          priority.value='1';priority.onchange({isTrusted:true});
           if(!pending||!$('#queue .actions').hasAttribute('aria-busy'))return 'priority update';
           response('transfer',{protected:true});
           response('queue',{protected:true,rows:[{...pack,priority:1}],count:1,progress:pack});
@@ -767,6 +781,13 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
           if(!titleSummary(page).includes('S2 E3 · Downloaded'))return 'in-window episode status';
           pin(tracked,{...pack,episode:'S02 E01'},[{...pack,episodeNumber:1}]);
           if($('#focus .pause')||$('#focus progress')||$('#focus .row').textContent.includes('E01'))return 'wrong episode controls';
+          updateSummary(tracked,{status:'Downloading'},[{...pack,episodeNumber:1}]);
+          if(titleSummary(page).includes('Downloading'))return 'wrong episode summary';
+          const selection={...tracked,missingOnly:true,episodeNumbers:[1,4]};
+          pin(selection,{status:'Waiting'});
+          if($('#focus .episodeStatus'))return 'episode preview over submission';
+          pin(selection,pack,[{...pack,episodeNumber:1}]);
+          if(!$('#focus .row').textContent.includes('E1 · Downloading')||$('#focus .row').textContent.includes('E4'))return 'transfer scope';
           sessionState('off','');
           if(titleSummary(page)||$('#episodes').open||libraryItems)return 'stale status';
           return !$('#actionError').textContent;
@@ -774,7 +795,7 @@ final class PlexWindow:NSObject, WKScriptMessageHandler, WKUIDelegate, WKNavigat
         """
         side.evaluateJavaScript(script){value,err in
             DispatchQueue.main.asyncAfter(deadline:.now()+0.3){
-                guard value as? Bool==true,self.testMessages==["languages","setup","start","start","stop","search","add","queue","search","search","add","queue","local","queue","local","search","add","local","search","add","local","transfer","local","queue","local","search","search","settings","library","queue","episodes","transfer","queue","local","queue","episodes"] else {print("FAIL request panel",value ?? "nil",self.testMessages,err?.localizedDescription ?? "");exit(4)}
+                guard value as? Bool==true,self.testMessages==["languages","setup","start","start","stop","search","add","queue","search","search","add","queue","local","queue","local","search","add","local","search","add","local","transfer","local","queue","local","search","search","settings","library","queue","episodes","queue","transfer","queue","local","queue","episodes"] else {print("FAIL request panel",value ?? "nil",self.testMessages,err?.localizedDescription ?? "");exit(4)}
                 print("PASS Plex episode status, library selection, entire show, episodes 1 and 3, shared pack and priority")
                 print("PASS Season 2 review within two actions after a local miss")
                 print("PASS complete season, one tap to review missing episodes, refresh and manual search")

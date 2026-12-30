@@ -537,7 +537,18 @@ fn confirmed_controls_touch_only_the_selected_transfer() -> Result<()> {
         ("delete", "torrent-remove"),
     ] {
         let api = Library::default();
-        let request = control(&api, 0, operation)?;
+        let index = if operation == "resume" {
+            api.torrents.lock().unwrap()[0]["status"] = json!(0);
+            dispatch(&api, &json!({"action":"queue"}))?["rows"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .position(|row| row["kind"] == "movie")
+                .unwrap()
+        } else {
+            0
+        };
+        let request = control(&api, index, operation)?;
         assert_eq!(dispatch(&api, &request)?, json!({"ok":true}));
         let mut arguments = json!({"ids":[MOVIE_HASH]});
         if operation == "delete" {
@@ -1047,6 +1058,27 @@ fn whole_season_skips_present_queued_and_future_on_unmonitored_series() -> Resul
             search.1,
             json!({"name":"EpisodeSearch","episodeIds":[21,23]})
         );
+    }
+    Ok(())
+}
+
+#[test]
+fn resume_never_reenables_seeding_on_a_finished_transfer() -> Result<()> {
+    let api = Library::default();
+    api.torrents.lock().unwrap()[0]["status"] = json!(0);
+    let queue = dispatch(&api, &json!({"action":"queue"}))?;
+    let index = queue["rows"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .position(|row| row["kind"] == "movie")
+        .unwrap();
+    let request = control(&api, index, "resume")?;
+    for left in [json!(0), V::Null] {
+        api.torrents.lock().unwrap()[0]["leftUntilDone"] = left;
+        let reply = dispatch(&api, &request)?;
+        assert!(reply["error"].is_string());
+        assert!(api.writes.lock().unwrap().is_empty());
     }
     Ok(())
 }

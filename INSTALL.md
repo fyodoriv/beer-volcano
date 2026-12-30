@@ -138,7 +138,7 @@ On first use, set local logins in the media managers when prompted. Open **Advan
 | One movie | **Review movie** |
 | One season | **Review season**. This searches for missing episodes that have aired. |
 | The rest of a season | **Review missing**. Active downloads are skipped. |
-| A few episodes | Select the season name. Tick the episodes you want. For a new show, enter numbers separated by commas. Check the list before confirming. |
+| A few episodes | Select the season name. Tick the episodes you want. When the episode list is unavailable, tap the number shortcuts or enter numbers separated by commas. Check the list before confirming. |
 | Every regular season | **Review entire show**. Skip specials and future episodes. |
 
 Missing, selected and whole-show requests are one-time searches. They skip files you have, queued episodes and episodes without a past air date. A search targets the selected episodes. A source can bundle other episodes in a pack. Only confirm if you have permission for the files. If a new show is still loading its episode list, check the title again before retrying.
@@ -156,7 +156,7 @@ Open **Downloads** in the toolbar for **Activity**, **My library** and **Setting
 Check the title picker in Plex or **Downloads → Activity**. Each transfer shows its progress, remaining bytes, speed and estimated time when available. These controls appear for transfers that Beer Volcano can match to one movie or season. If multiple episodes share one download, the controls affect the whole pack.
 
 - **Pause** stops the transfer and keeps its files.
-- **Resume** continues it.
+- **Resume** continues a paused download when Transmission confirms there are bytes left. A finished transfer cannot be resumed because it could start seeding.
 - Choose **High**, **Normal** or **Low** priority to change how Transmission shares bandwidth. High priority cannot guarantee a speed.
 - **Delete download** asks you to confirm. It deletes only the transfer files and leaves your library alone. The media manager can still search for the title again.
 

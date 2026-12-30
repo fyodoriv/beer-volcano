@@ -793,21 +793,36 @@ internal sealed class Desktop : Form
               $('#focus .series').click();
               if(reviewing?.scope!=='series')return false;
               dismiss();
-              $('#focus .episodeLink').click();
+              document.querySelectorAll('#focus .episodeLink')[1].click();
               response('episodes',{selfManaged:true,episodes:[1,2,3].map(number=>({number,have:number===2,aired:true}))});
               const checks=document.querySelectorAll('#choices input');
               checks[0].click();checks[2].click();
-              return checks[1].disabled && selectedEpisodes().join()==='1,3'
+              activity();
+              response('queue',{selfManaged:true,count:0,rows:[]});
+              return checks[1].disabled && selectedEpisodes().join()==='1,3' &&
+                $('#episodeReview').offsetHeight>=44 && document.body.scrollWidth<=innerWidth
             })()
             """)!="true")throw new InvalidDataException("Episode selection");
         using(var choices=File.Create(Path.Combine(dir,"episodes.png")))
             await side.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,choices);
-        await Script(side,"closeEpisodes()");
         if(await Script(side,"""
             (()=>{
-              const row={title:'Field Notes',kind:'show',id:7,season:2,transfer:'sample',priority:0,remaining:280000000,size:1000000000,paused:false,status:'Downloading',percent:72,rates:{down:8200000,up:124000,eta:121}};
-              response('queue',{selfManaged:true,count:1,rows:[row],rates:row.rates,progress:{...row,available:true,episodes:2}});
-              if(!$('#focus .actions select') || !$('#focus .watch') || !$('#focus .pause') || tracked?.scope!=='season:2')return false;
+              $('#episodeReview').click();
+              const ok=reviewing?.scope==='season:1' && reviewing.episodeNumbers.join()==='1,3';
+              dismiss();
+              return ok
+            })()
+            """)!="true")throw new InvalidDataException("Exact episode review");
+        await ShowPicker(clicked);
+        if(await Script(side,"""
+            (()=>{
+              response('local',{selfManaged:true,results:[{title:'Field Notes',kind:'show',id:7,year:2026,seasons:[1,2],state:'Added'}]});
+              const row={title:'Field Notes',kind:'show',id:7,season:2,episodeNumber:3,episode:'S02 · E03',transfer:'sample',priority:0,remaining:280000000,size:1000000000,paused:false,status:'Downloading',percent:72,rates:{down:8200000,up:124000,eta:121}};
+              const other={...row,episodeNumber:1,episode:'S02 · E01'};
+              response('queue',{selfManaged:true,count:1,rows:[other],rates:row.rates,progress:other});
+              if($('#focus .pause')||$('#focus progress')||$('#focus .remove'))return false;
+              response('queue',{selfManaged:true,count:1,rows:[row],rates:row.rates,progress:{...row,available:true,episodes:2,inventory:{2:{have:2,total:10}}}});
+              if(!$('#focus .actions select') || !$('#focus .pause') || tracked?.scope!=='season:2'||visibleTitle.episode!==3)return false;
               $('#focus .remove').click();$('#delete').click();
               if(!$('#remove').open||pending)return false;
               $('#keep').click();
@@ -930,7 +945,13 @@ internal sealed class Desktop : Form
         await Script(side,"document.querySelector('#languages').click()");
         await Task.Delay(300);
         if(!received.Contains("languages")) throw new InvalidDataException("Language control");
-        await Script(side,"for(const action of ['settings','library','episodes']) window.chrome.webview.postMessage({action})");
+        await Script(side,"""
+            $('#settings').click();
+            sessionState('on','','nordvpn');
+            $('#library').click();
+            response('library',{protected:true,results:[]});
+            clearBrowse();sessionState('off','')
+            """);
         await Task.Delay(300);
         if(!received.IsSupersetOf(["settings","library","episodes"]))
             throw new InvalidDataException("Settings and read-only request messages");

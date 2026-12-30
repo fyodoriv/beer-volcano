@@ -153,6 +153,9 @@ button:disabled{cursor:default}
 .episodeOption{display:flex;align-items:center;gap:8px;min-height:52px;margin:0;padding:5px 3px;border-top:1px solid var(--edge);cursor:pointer;color:var(--text)}
 .episodeOption input{flex:none;min-height:20px;width:20px;height:20px;border-radius:5px;accent-color:var(--tint,var(--gold))}
 .episodeOption.currentEpisode,.episodeOption:has(:checked){background:color-mix(in srgb,var(--gold) 10%,transparent)}
+.shortcuts{display:grid;grid-template-columns:repeat(auto-fit,minmax(44px,1fr));gap:6px}
+#episodes .shortcuts button{margin:4px 0}
+.shortcuts button[aria-pressed=true],.mac .shortcuts button[aria-pressed=true]{background:var(--tint,var(--gold));color:var(--paper)}
 .episodeOption:has(:enabled):hover{color:var(--gold)}
 .actions select{width:auto;flex:1;min-width:110px;appearance:auto;margin:0;font-size:14px}
 .actions .remove{flex-basis:100%}
@@ -162,7 +165,7 @@ button:disabled{cursor:default}
 <header><div><span>Beer Volcano</span><h1>Downloads</h1></div><button id="settings">Settings</button><button id="close" aria-label="Close downloads">×</button></header>
 <main>
 <p id="player" role="status"></p><button id="reload" hidden>Retry Plex</button>
-<div id="connection" class="row"><div><p id="status" role="status">Checking connection…</p><small id="seeding">Seeding unknown</small></div><button id="session" hidden></button></div>
+<div id="connection" class="row"><div><p id="status" role="status">Checking connection…</p><small id="seeding">Seeding after completion · unknown</small></div><button id="session" hidden></button></div>
 <p id="networkWarning" role="status" hidden>You manage the connection. If your VPN drops, transfers can continue.</p>
 <button id="languages"><b>Audio and subtitles</b><span>Change</span></button>
 <p role="status" id="languageDetail"></p>
@@ -202,7 +205,7 @@ button:disabled{cursor:default}
 <section id="collection" hidden><input type="search" id="filter" aria-label="Filter library" placeholder="Filter library"><div id="shelf"></div></section>
 </div>
 <button id="activityLink" hidden>View downloads</button>
-<p id="policy"><strong>Authorized media only</strong>Use sources that allow downloading and sharing. Transfers can upload to others.</p>
+<p id="policy"><strong>Authorized media only</strong>Use sources that allow downloading and sharing. Active downloads can upload even with seeding off.</p>
 </main>
 <script>
 if(window.webkit?.messageHandlers?.requests)document.documentElement.classList.add('mac');
@@ -213,7 +216,7 @@ const send=obj=>window.chrome?.webview ? window.chrome.webview.postMessage(obj) 
 // selections. Replies from an earlier view cannot populate the next one.
 let transfers=[],episodeView=null,libraryItems=null,libraryPending=false;
 function showSeeding(enabled){
- $('#seeding').textContent='Seeding '+(enabled===true?'on':enabled===false?'off':'unknown')
+ $('#seeding').textContent='Seeding after completion · '+(enabled===true?'on':enabled===false?'off':'unknown')
 }
 $('#settings').onclick=()=>send({action:'settings'});
 function clearBrowse(){
@@ -267,15 +270,33 @@ function chooseEpisodes(item,season){
  if(pending||fetching||reviewing||removing||verificationFailed||currentState!=='on')return;
  const scope='season:'+season;
  const episode=visibleTitle?.title===item.title&&season===visibleTitle.season?visibleTitle.episode:null;
- episodeView={item,scope,season,episode};
+ const total=item.inventory?.[season]?.total;
+ const numbered=!item.state&&Number.isInteger(total)&&total>0&&total<=1000;
+ episodeView={item,scope,season,episode,manual:!item.state&&!numbered};
  $('#episodeTitle').textContent=item.title+' · Season '+season;
  $('#numbers').value=episode||'';
- $('#manual').hidden=!!item.state;
+ $('#manual').hidden=!episodeView.manual;
  $('#choices').replaceChildren();
  $('#episodeHint').textContent=item.state?'Checking episodes…':'Enter episode numbers separated by commas. The app checks availability after you confirm.';
  episodeCount();
  $('#episodes').showModal();
- if(item.state){
+ if(numbered){
+  renderEpisodes(Array.from({length:total},(_,i)=>({number:i+1})));
+  $('#episodeHint').textContent='Select episodes by number. The app checks which have aired after you confirm.'
+ }else if(episodeView.manual){
+  const keys=node('div',null,'shortcuts');
+  for(let i=1;i<=10;i++){
+   const key=command(String(i),'',()=>{
+    const picked=selectedEpisodes();
+    if($('#numbers').value.trim()&&!picked.length){$('#numbers').focus();return}
+    $('#numbers').value=(picked.includes(i)?picked.filter(n=>n!==i):[...picked,i]).join(', ');
+    episodeCount()
+   });
+   key.setAttribute('aria-label','Episode '+i);keys.append(key)
+  }
+  $('#choices').append(node('small','Number shortcuts · episode list unavailable'),keys);
+  episodeCount()
+ }else{
   busy(true);
   send({action:'episodes',kind:'show',id:item.id,title:item.title,year:item.year,scope})
  }
@@ -283,14 +304,15 @@ function chooseEpisodes(item,season){
 function selectedEpisodes(){
  const input=$('#numbers').value.trim();
  if(!episodeView)return [];
- if(!episodeView.item.state){
+ if(episodeView.manual){
   if(!/^[1-9]\d{0,3}(?:\s*,\s*[1-9]\d{0,3})*$/.test(input))return [];
   return [...new Set(input.split(',').map(Number))].sort((a,b)=>a-b)
  }
  return [...document.querySelectorAll('#choices input:checked:not(:disabled)')].map(c=>Number(c.value))
 }
 function episodeCount(){
- const count=selectedEpisodes().length;
+ const picked=selectedEpisodes(),count=picked.length;
+ for(const key of document.querySelectorAll('.shortcuts button'))key.setAttribute('aria-pressed',String(picked.includes(Number(key.textContent))));
  $('#episodeReview').disabled=!count||pending||fetching||verificationFailed;
  $('#episodeReview').textContent=count?'Review '+count+' episode'+(count===1?'':'s'):'Review episodes'
 }
@@ -305,8 +327,11 @@ $('#episodeReview').onclick=()=>{
 function renderEpisodes(episodes){
  if(!episodeView)return;
  const {item,season}=episodeView;
- const previous=episodeView.episode?[episodeView.episode]:selectedEpisodes();
- const list=$('#choices');list.replaceChildren();
+ const first=!episodeView.episodes;
+ const previous=first&&episodeView.episode?[episodeView.episode]:selectedEpisodes();
+ episodeView.episodes=episodes;
+ const list=$('#choices'),scroll=list.scrollTop,focus=list.querySelector('input:focus')?.value;
+ list.replaceChildren();
  const managed=new Set();
  $('#episodeHint').textContent=!episodes.length?'No episode list available yet. Try again later.':
   episodes.every(ep=>ep.have)?'All episodes downloaded.':'Select missing episodes to download.';
@@ -314,10 +339,10 @@ function renderEpisodes(episodes){
   const active=transfers.find(x=>x.kind==='show'&&x.id===item.id&&x.season===season&&x.episodeNumber===ep.number);
   const label=node('label',null,'episodeOption'),check=node('input');
   check.type='checkbox';check.value=ep.number;
-  check.disabled=!!(ep.have||!ep.aired||active);
+  check.disabled=!!(ep.have||ep.aired===false||active);
   check.checked=!check.disabled&&previous.includes(ep.number);
   const text=node('span','E'+ep.number+(ep.title?' · '+ep.title:''));
-  text.append(node('small',active?transferSummary([active]):ep.have?'Downloaded':ep.aired?'Missing':'Not aired or air date unknown'));
+  text.append(node('small',active?transferSummary([active]):ep.have?'Downloaded':ep.aired==null?'Availability unknown':ep.aired?'Missing':'Not aired or air date unknown'));
   if(active){
    const details=node('div');
    transferDetails(details,active);
@@ -329,9 +354,11 @@ function renderEpisodes(episodes){
   }
   if(ep.number===episodeView.episode){
    label.classList.add('currentEpisode');
-   label.scrollIntoView({block:'center'})
+   if(first)label.scrollIntoView({block:'center'})
   }
+  if(check.value===focus)check.focus({preventScroll:true})
  }
+ if(!first)list.scrollTop=scroll;
  episodeCount()
 }
 function amount(bytes){
@@ -405,7 +432,7 @@ let summary='',nextCheck=0,previewEpisode=null;
 function titleSummary(item){
  if(pickerTitle||currentWork||currentState!=='on'||!item)return '';
  const changed=['title','year','season','episode'].some(k=>item[k]!==visibleTitle?.[k]);
- if(changed||!following){
+ if(changed||!following||tracked?.missingOnly){
   summary='';previewEpisode=null;nextCheck=Date.now()+12000;
   visibleTitle=null;followTitle(item)
  }else if(Date.now()>=nextCheck&&!pending&&!fetching){
@@ -428,7 +455,8 @@ function updateSummary(item,progress,rows){
   summary='';
   previewEpisode=visibleTitle;busy(true);
   send({action:'episodes',kind:'show',id:item.id,title:item.title,year:item.year,scope:'season:'+season})
- }else if(counts?.total&&counts.have!=null)summary=prefix+counts.have+' of '+counts.total+' episodes';
+ }else if(episode)summary=prefix+'Status unavailable';
+ else if(counts?.total&&counts.have!=null)summary=prefix+counts.have+' of '+counts.total+' episodes';
  else summary=prefix+(progress.status==='Imported'?'Downloaded':progress.status)
 }
 
@@ -542,6 +570,10 @@ function controls(card,item){
  const row=node('div',null,'actions');row.dataset.transfer=item.transfer;
  const op=item.paused?'resume':'pause';
  row.append(command(item.paused?'Resume':'Pause',op,e=>{if(e.isTrusted)changeTransfer(item,op)}));
+ if(item.paused&&item.canResume!==true){
+  row.firstChild.removeAttribute('class');row.firstChild.hidden=true;
+  card.append(node('p',item.remaining===0?'Download finished. Resume could restart seeding.':'Refresh to verify there is data left to download.'))
+ }
  if(item.sharedCount>1)card.append(node('p','Controls apply to all '+item.sharedCount+' episodes in this transfer.','pack'));
  if([-1,0,1].includes(item.priority)){
   const priority=node('select');
@@ -639,7 +671,7 @@ function pin(item,progress,rows=[]){
  if(!item)return;
  const card=node('article'),row=node('div',null,'row');
  const selected=item.scope==='firstSeason'?1:Number(item.scope?.split(':')[1]);
- const current=following&&visibleTitle?.episode&&visibleTitle.season===selected?visibleTitle.episode:null;
+ const current=following&&!item.missingOnly&&visibleTitle?.episode&&visibleTitle.season===selected?visibleTitle.episode:null;
  const numbers=item.episodeNumbers||(current?[current]:null);
  const matches=distinct(rows.filter(r=>r.kind===item.kind&&r.id===item.id&&(!selected||r.season===selected)&&
   (!numbers||numbers.includes(r.episodeNumber))));
@@ -649,7 +681,10 @@ function pin(item,progress,rows=[]){
  const pct=matches.length>1||detail.percent==null?'':detail.percent+'%';
  if(following)card.append(node('small',['Now in Plex',item.year,visibleTitle?.season?'Season '+visibleTitle.season:''].filter(Boolean).join(' · '),'context'));
  card.append(node('strong',[item.title,pickerTitle&&item.year].filter(Boolean).join(' · ')));
- const scopeLabel=numbers?'S'+selected+' · E'+numbers.join(', E'):detail.episode||(selected?'Season '+selected:'');
+ const selection=numbers?'S'+selected+' · E'+numbers.join(', E'):'';
+ if(numbers?.length>1&&matches.length)card.append(node('p','Requested '+selection));
+ const single=matches.length===1?matches[0]:null;
+ const scopeLabel=single?.episode||(single?.episodeNumber?'S'+single.season+' · E'+single.episodeNumber:selection||detail.episode||(selected?'Season '+selected:''));
  const state=node('small',matches.length>1?transferSummary(matches):[scopeLabel,detail.status].filter(Boolean).join(' · '));
  if(current&&!matches.length)state.className='episodeStatus';
  row.append(state,node('b',pct));card.append(row);
@@ -735,9 +770,9 @@ function busy(state){
  $('form').setAttribute('aria-busy',state);
 }
 function activity(){
- if(reviewing||removing||episodeView||fetching||pending||currentWork||currentState!=='on')return;
+ if(reviewing||removing||episodeView&&!episodeView.item.state||fetching||pending||currentWork||currentState!=='on')return;
  if(document.activeElement?.matches('.actions select:focus')&&document.hasFocus())return;
- fetching=true;syncControls();$('#refresh').disabled=true;$('#refresh').textContent='Checking…';
+ fetching=true;syncControls();if(episodeView)episodeCount();$('#refresh').disabled=true;$('#refresh').textContent='Checking…';
  send({action:'queue',track:tracked?{kind:tracked.kind,id:tracked.id,scope:tracked.scope==='series'?'all':tracked.scope}:null})
 }
 function find(term){
@@ -818,13 +853,14 @@ function showQueue(data){
 }
 function renderQueue(data){
  transfers=data.rows;renderLibrary();
+ if(episodeView?.episodes)renderEpisodes(episodeView.episodes);
  if($('#alerts').textContent==='Updating activity…')$('#alerts').textContent='';
  if(data.progress&&tracked){
   const season=data.progress.inventory?.[tracked.scope?.split(':')[1]];
   if(data.progress.episode||(season?.total&&season.have===season.total))delete tracked.notice;
   $('#alerts').textContent='';
   pin(tracked,data.progress,data.rows);
-  if(following)updateSummary(tracked,data.progress,data.rows)
+  if(following&&!tracked.missingOnly)updateSummary(tracked,data.progress,data.rows)
  }
  showRates($('#rates'),data.rates);
  const key=JSON.stringify([data.count,data.rows]);if(last===key)return;last=key;
@@ -919,7 +955,7 @@ function response(action,data){
    if(!verificationFailed)activity();
    return
   }
-  if(action==='queue'){transfers=[];renderLibrary();clearTimeout(ratesTimer);if(tracked)pin(tracked,{status:'Status unavailable'});last=null;$('#queue').replaceChildren(node('p',data.error));$('#rates').replaceChildren();$('#count').textContent=''}
+  if(action==='queue'){closeEpisodes();transfers=[];renderLibrary();clearTimeout(ratesTimer);if(tracked)pin(tracked,{status:'Status unavailable'});last=null;$('#queue').replaceChildren(node('p',data.error));$('#rates').replaceChildren();$('#count').textContent=''}
   else{$('#results').replaceChildren();$('#alerts').textContent=action==='add'?'':data.error;tracked=null;$('#focus').replaceChildren()}
  }else if(action==='queue')showQueue(data);
  else if(action==='local')showMatch(localRequest,data);

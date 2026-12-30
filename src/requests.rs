@@ -434,6 +434,9 @@ fn downloads(api: &impl Api) -> Result<Downloads> {
         }
         row["transfer"] = json!(token);
         row["paused"] = json!(paused);
+        // A manual restart can override a completed torrent's seeding limit.
+        // Only Transmission can confirm there is still data to download.
+        row["canResume"] = json!(paused && bytes.remaining.is_some_and(|left| left > 0));
     }
     list.sort_by_key(|r| r["status"] != "Downloading");
     Ok(Downloads {
@@ -496,7 +499,11 @@ fn control(api: &impl Api, msg: &V) -> Result<V> {
     // Match again against what the managers and Transmission report now.
     let current = downloads(api)?;
     let shown = current.rows.iter().any(|r| {
-        r["transfer"] == wanted && r["kind"] == k.name() && r["id"] == id && r["season"] == *season
+        r["transfer"] == wanted
+            && r["kind"] == k.name()
+            && r["id"] == id
+            && r["season"] == *season
+            && (method != "torrent-start" || r["canResume"] == true)
     });
     let Some(hash) = current.controls.get(wanted).filter(|_| shown) else {
         return Ok(
