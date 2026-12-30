@@ -52,7 +52,13 @@ impl Services {
 
     // Read only the fields needed by Activity and its controls.
     fn rates(&self) -> Result<Value> {
-        let body = json!({"method":"torrent-get","arguments":{"fields":["hashString","status","rateDownload","rateUpload","eta"]}});
+        let body = json!({
+            "method": "torrent-get",
+            "arguments": {"fields": [
+                "hashString", "status", "rateDownload", "rateUpload", "eta",
+                "bandwidthPriority", "leftUntilDone", "sizeWhenDone", "secondsDownloading"
+            ]}
+        });
         let mut result = self.rpc(&body)?;
         ensure!(result["arguments"]["torrents"].is_array(), "rates");
         Ok(result["arguments"]["torrents"].take())

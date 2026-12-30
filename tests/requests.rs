@@ -391,11 +391,16 @@ struct Library {
     writes: Mutex<Vec<(String, String, V)>>,
     reads: Mutex<Vec<String>>,
     torrents: Mutex<V>,
+    pack_episodes: Mutex<Vec<u64>>,
+    incomplete_queue: bool,
     down: &'static str,
 }
 impl Default for Library {
     fn default() -> Self {
-        let torrent = |hash: &str, status: u64| json!({"hashString":hash,"status":status,"rateDownload":5,"rateUpload":1,"eta":9});
+        let torrent = |hash: &str, status: u64| {
+            json!({"hashString":hash,"status":status,"rateDownload":5,"rateUpload":1,"eta":9,
+                "bandwidthPriority":-1,"leftUntilDone":20,"sizeWhenDone":80,"secondsDownloading":60})
+        };
         Self {
             writes: Mutex::default(),
             reads: Mutex::default(),
@@ -404,6 +409,8 @@ impl Default for Library {
                 torrent(PACK_HASH, 0),
                 torrent(MIXED_HASH, 4)
             ])),
+            pack_episodes: Mutex::new(vec![1, 2]),
+            incomplete_queue: false,
             down: "",
         }
     }
@@ -433,14 +440,18 @@ impl Api for Library {
                     json!({"downloadId":MOVIE_HASH,"movie":{"tmdbId":9,"title":"Sample"},"status":"downloading","size":10,"sizeleft":5}),
                 ]
             } else {
-                vec![
-                    episode(PACK_HASH, 2, 1),
-                    episode(PACK_HASH, 2, 2),
-                    episode(MIXED_HASH, 3, 1),
-                    episode(MIXED_HASH, 4, 1),
-                ]
+                let mut pack: Vec<_> = self
+                    .pack_episodes
+                    .lock()
+                    .unwrap()
+                    .iter()
+                    .map(|&n| episode(PACK_HASH, 2, n))
+                    .collect();
+                pack.extend([episode(MIXED_HASH, 3, 1), episode(MIXED_HASH, 4, 1)]);
+                pack
             };
-            return Ok(json!({"totalRecords":records.len(),"records":records}));
+            let count = records.len() + usize::from(self.incomplete_queue && !movie);
+            return Ok(json!({"totalRecords":count,"records":records}));
         }
         assert!(!path.contains("lookup"), "remote lookup");
         Ok(if movie {
@@ -472,6 +483,19 @@ fn queue_offers_controls_only_for_unambiguous_transfers() -> Result<()> {
     assert_eq!(with(V::Null)["paused"], false);
     assert_eq!(with(json!(2))["paused"], true);
     assert_eq!(with(json!(2))["status"], "Paused");
+    let pack: Vec<_> = rows.iter().filter(|r| r["season"] == 2).collect();
+    assert!(pack[0]["transfer"].is_string());
+    assert_eq!(pack[0]["transfer"], pack[1]["transfer"]);
+    for (index, row) in pack.iter().enumerate() {
+        assert_eq!(row["episodeNumber"], index + 1);
+        assert_eq!(row["sharedCount"], 2);
+        assert_eq!(row["remaining"], 20);
+        assert_eq!(row["size"], 80);
+        assert_eq!(row["percent"], 75);
+        assert_eq!(row["elapsed"], 60);
+        assert_eq!(row["priority"], -1);
+    }
+    assert_eq!(q["rates"], json!({"down":15,"up":3}));
     for season in [3, 4] {
         assert!(with(json!(season))["transfer"].is_null());
         assert!(with(json!(season))["paused"].is_null());
@@ -485,6 +509,19 @@ fn queue_offers_controls_only_for_unambiguous_transfers() -> Result<()> {
     };
     let q = dispatch(&offline, &json!({"action":"queue"}))?;
     assert!(!q.to_string().contains("\"transfer\""));
+    let rows = q["rows"].as_array().unwrap();
+    assert_eq!(rows[0]["size"], 10);
+    assert_eq!(rows[0]["remaining"], 5);
+    for field in [
+        "size",
+        "remaining",
+        "percent",
+        "priority",
+        "elapsed",
+        "rates",
+    ] {
+        assert!(rows[1][field].is_null(), "{field}");
+    }
     Ok(())
 }
 
@@ -508,6 +545,67 @@ fn confirmed_controls_touch_only_the_selected_transfer() -> Result<()> {
             [("transmission".into(), method.into(), arguments)]
         );
     }
+    Ok(())
+}
+
+#[test]
+fn confirmed_priority_controls_require_current_pack_and_integer_priority() -> Result<()> {
+    let api = Library::default();
+    let q = dispatch(&api, &json!({"action":"queue"}))?;
+    let pack = q["rows"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .position(|r| r["season"] == 2)
+        .unwrap();
+    let mut request = control(&api, pack, "priority")?;
+    for priority in [
+        V::Null,
+        json!(2),
+        json!(-2),
+        json!("1"),
+        json!(1.0),
+        json!(true),
+    ] {
+        request["priority"] = priority;
+        assert!(dispatch(&api, &request).is_err());
+    }
+    request["priority"] = json!(1);
+    request["confirmed"] = json!(false);
+    assert!(dispatch(&api, &request).is_err());
+    request["confirmed"] = json!(true);
+    let incomplete = Library {
+        incomplete_queue: true,
+        ..Default::default()
+    };
+    assert!(dispatch(&incomplete, &request)?["error"].is_string());
+    assert!(incomplete.writes.lock().unwrap().is_empty());
+    {
+        let original = api.torrents.lock().unwrap().clone();
+        let mut duplicate = original.clone();
+        duplicate.as_array_mut().unwrap().push(original[1].clone());
+        *api.torrents.lock().unwrap() = duplicate;
+        assert!(dispatch(&api, &request)?["error"].is_string());
+        *api.torrents.lock().unwrap() = original;
+    }
+    *api.pack_episodes.lock().unwrap() = vec![1, 3];
+    assert!(dispatch(&api, &request)?["error"].is_string());
+    assert!(api.writes.lock().unwrap().is_empty());
+
+    request = control(&api, pack, "priority")?;
+    *api.pack_episodes.lock().unwrap() = vec![3, 1];
+    for priority in [-1, 0, 1] {
+        request["priority"] = json!(priority);
+        assert_eq!(dispatch(&api, &request)?, json!({"ok":true}));
+    }
+    let expected = [-1, 0, 1].map(|priority| {
+        (
+            "transmission".into(),
+            "torrent-set".into(),
+            json!({"ids":[PACK_HASH],"bandwidthPriority":priority}),
+        )
+    });
+    assert_eq!(*api.writes.lock().unwrap(), expected);
     Ok(())
 }
 
@@ -585,9 +683,34 @@ fn transfer_rpc_never_widens_the_target() {
         json!({"ids":[MOVIE_HASH, PACK_HASH]}),
         json!({"ids":[MOVIE_HASH],"location":"/movies"}),
     ] {
-        for method in ["torrent-stop", "torrent-start", "torrent-remove"] {
+        for method in [
+            "torrent-stop",
+            "torrent-start",
+            "torrent-remove",
+            "torrent-set",
+        ] {
             assert!(transfer_rpc(method, &arguments).is_err(), "{arguments}");
         }
+    }
+    for priority in [-1, 0, 1] {
+        let args = json!({"ids":[MOVIE_HASH],"bandwidthPriority":priority});
+        assert_eq!(
+            transfer_rpc("torrent-set", &args).unwrap(),
+            json!({"method":"torrent-set","arguments":args})
+        );
+    }
+    for args in [
+        json!({"ids":[],"bandwidthPriority":1}),
+        json!({"ids":[1],"bandwidthPriority":1}),
+        json!({"ids":[MOVIE_HASH,PACK_HASH],"bandwidthPriority":1}),
+        json!({"ids":[MOVIE_HASH]}),
+        json!({"ids":[MOVIE_HASH],"bandwidthPriority":2}),
+        json!({"ids":[MOVIE_HASH],"bandwidthPriority":1.0}),
+        json!({"ids":[MOVIE_HASH],"bandwidthPriority":"1"}),
+        json!({"ids":[MOVIE_HASH],"bandwidthPriority":true}),
+        json!({"ids":[MOVIE_HASH],"bandwidthPriority":1,"files-unwanted":[0]}),
+    ] {
+        assert!(transfer_rpc("torrent-set", &args).is_err(), "{args}");
     }
     assert!(transfer_rpc("torrent-remove", &one).is_err());
     assert!(transfer_rpc("torrent-set-location", &one).is_err());

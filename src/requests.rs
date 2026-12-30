@@ -177,10 +177,56 @@ fn library(api: &impl Api) -> Result<V> {
 struct Transfers {
     measured_at: Option<u64>,
     totals: V,
-    by_id: HashMap<String, V>,
-    // Paused state by hash. None marks a hash that cannot be controlled.
-    paused: HashMap<String, Option<bool>>,
+    // None marks a hash that appears more than once in Transmission.
+    by_id: HashMap<String, Option<Transfer>>,
 }
+
+struct Transfer {
+    rates: V,
+    paused: Option<bool>,
+    bytes: DownloadBytes,
+    elapsed: Option<u64>,
+    priority: Option<i64>,
+}
+
+#[derive(Clone, Copy, Default)]
+struct DownloadBytes {
+    size: Option<u64>,
+    remaining: Option<u64>,
+}
+impl DownloadBytes {
+    fn read(size: &V, remaining: &V) -> Self {
+        // The managers can serialize a byte count as a decimal.
+        fn count(value: &V) -> Option<u64> {
+            value.as_u64().or_else(|| {
+                value
+                    .as_f64()
+                    .filter(|n| *n >= 0. && *n < u64::MAX as f64 && n.fract() == 0.)
+                    .map(|n| n as u64)
+            })
+        }
+        let size = count(size);
+        let remaining = count(remaining).filter(|left| size.is_none_or(|size| *left <= size));
+        Self { size, remaining }
+    }
+
+    fn add_to(self, row: &mut V) {
+        row["size"] = json!(self.size);
+        row["remaining"] = json!(self.remaining);
+        let percent = self
+            .size
+            .zip(self.remaining)
+            .and_then(|(size, left)| (u128::from(size - left) * 100).checked_div(u128::from(size)));
+        row["percent"] = json!(percent);
+    }
+}
+
+fn bandwidth_priority(value: &V) -> Option<i64> {
+    value
+        .as_i64()
+        .filter(|priority| (-1..=1).contains(priority))
+}
+
 fn transfers(api: &impl Api) -> Result<Transfers> {
     let measured_at = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH)?;
     let data = api.get("transmission", "rates")?;
@@ -189,6 +235,7 @@ fn transfers(api: &impl Api) -> Result<Transfers> {
         ..Transfers::default()
     };
     let (mut down, mut up) = (0u64, 0u64);
+    let mut duplicate = false;
     for item in rows(&data)? {
         let id = item["hashString"]
             .as_str()
@@ -200,17 +247,26 @@ fn transfers(api: &impl Api) -> Result<Transfers> {
         up = up.saturating_add(u);
         let eta = item["eta"].as_u64().filter(|_| d > 0);
         let id = id.to_ascii_lowercase();
-        let paused = item["status"].as_u64().map(|status| status == 0);
-        snapshot
-            .paused
-            .entry(id.clone())
-            .and_modify(|seen| *seen = None)
-            .or_insert(paused);
         snapshot
             .by_id
-            .insert(id, json!({"down":d,"up":u,"eta":eta}));
+            .entry(id)
+            .and_modify(|seen| {
+                *seen = None;
+                duplicate = true;
+            })
+            .or_insert_with(|| {
+                Some(Transfer {
+                    rates: json!({"down":d,"up":u,"eta":eta}),
+                    paused: item["status"].as_u64().map(|status| status == 0),
+                    bytes: DownloadBytes::read(&item["sizeWhenDone"], &item["leftUntilDone"]),
+                    elapsed: item["secondsDownloading"].as_u64(),
+                    priority: bandwidth_priority(&item["bandwidthPriority"]),
+                })
+            });
     }
-    snapshot.totals = json!({"down":down,"up":up});
+    if !duplicate {
+        snapshot.totals = json!({"down":down,"up":up});
+    }
     Ok(snapshot)
 }
 fn queue(api: &impl Api, k: Kind) -> Result<(Vec<V>, u64, bool)> {
@@ -222,12 +278,6 @@ fn queue(api: &impl Api, k: Kind) -> Result<(Vec<V>, u64, bool)> {
     for r in rows(&data["records"])? {
         let item = &r[k.route()];
         let ep = &r["episode"];
-        let pct = match (r["size"].as_f64(), r["sizeleft"].as_f64()) {
-            (Some(size), Some(left)) if size > 0. => {
-                Some((100. * (size - left) / size).clamp(0., 100.) as u64)
-            }
-            _ => None,
-        };
         let status = if matches!(
             r["trackedDownloadStatus"].as_str(),
             Some("error" | "warning")
@@ -244,16 +294,23 @@ fn queue(api: &impl Api, k: Kind) -> Result<(Vec<V>, u64, bool)> {
                 _ => "Pending",
             }
         };
-        let episode = match ep["episodeNumber"].as_u64() {
-            Some(n) if !k.movie() => format!("S{:02} · E{n:02}", number(&ep["seasonNumber"])),
+        let episode_number = if k.movie() {
+            None
+        } else {
+            ep["episodeNumber"].as_u64()
+        };
+        let episode = match episode_number {
+            Some(n) => format!("S{:02} · E{n:02}", number(&ep["seasonNumber"])),
             _ => String::new(),
         };
         let mut name = title(item);
         if name.is_empty() {
             name = if k.movie() { "Movie" } else { "Series" }.into()
         }
-        result.push(json!({"kind":k.name(),"id":item[k.id()],"season":r.get("seasonNumber").unwrap_or(&ep["seasonNumber"]),
- "downloadId":r["downloadId"],"title":name,"year":item["year"],"episode":episode,"percent":pct,"status":status}));
+        let mut row = json!({"kind":k.name(),"id":item[k.id()],"season":r.get("seasonNumber").unwrap_or(&ep["seasonNumber"]),
+ "downloadId":r["downloadId"],"title":name,"year":item["year"],"episode":episode,"episodeNumber":episode_number,"status":status});
+        DownloadBytes::read(&r["size"], &r["sizeleft"]).add_to(&mut row);
+        result.push(row);
     }
     let count = data["totalRecords"].as_u64().context("count")?;
     let complete = count <= result.len() as u64;
@@ -262,8 +319,12 @@ fn queue(api: &impl Api, k: Kind) -> Result<(Vec<V>, u64, bool)> {
 fn hash(id: &str) -> bool {
     matches!(id.len(), 40 | 64) && id.bytes().all(|b| b.is_ascii_hexdigit())
 }
-fn token(hash: &str) -> String {
-    crate::sha256_hex(format!("transfer:{hash}").as_bytes())[..32].to_owned()
+
+#[derive(Default)]
+struct QueueTransfer {
+    target: Option<[V; 3]>,
+    episodes: Vec<Option<u64>>,
+    token: Option<String>,
 }
 
 struct Downloads {
@@ -296,41 +357,79 @@ fn downloads(api: &impl Api) -> Result<Downloads> {
         .collect();
     // One transfer must mean one title and season. A hidden queue page or a
     // pack shared by several targets would make pause or delete wider than shown.
-    let mut targets: HashMap<&str, Option<[V; 3]>> = HashMap::new();
+    let mut targets: HashMap<&str, QueueTransfer> = HashMap::new();
     for (row, id) in list.iter().zip(&ids) {
+        if id.is_empty() {
+            continue;
+        }
         let target = ["kind", "id", "season"].map(|key| row[key].clone());
-        targets
-            .entry(id)
-            .and_modify(|seen| {
-                if seen.as_ref() != Some(&target) {
-                    *seen = None
+        let group = targets.entry(id).or_default();
+        if group.episodes.is_empty() {
+            let selected = identify(row).is_ok_and(|(k, _)| {
+                if k.movie() {
+                    row["season"].is_null()
+                } else {
+                    row["season"].is_u64()
                 }
-            })
-            .or_insert(Some(target));
+            });
+            group.target = selected.then_some(target);
+        } else if group.target.as_ref() != Some(&target) {
+            group.target = None;
+        }
+        group.episodes.push(row["episodeNumber"].as_u64());
     }
     let mut controls = HashMap::new();
-    for (row, id) in list.iter_mut().zip(&ids) {
-        if let Some(rates) = totals.by_id.get(id) {
-            row["rates"] = rates.clone();
-        }
-        let selected = identify(row).is_ok_and(|(k, _)| k.movie() || row["season"].is_u64());
-        let unique = targets.get(id.as_str()).is_some_and(Option::is_some);
-        let Some(paused) = totals.paused.get(id).copied().flatten() else {
+    for (&id, group) in &mut targets {
+        let Some(target) = &group.target else {
             continue;
         };
-        if !(all_movies && all_shows && hash(id) && selected && unique) {
+        if !(all_movies
+            && all_shows
+            && hash(id)
+            && totals
+                .by_id
+                .get(id)
+                .and_then(Option::as_ref)
+                .is_some_and(|t| t.paused.is_some()))
+        {
             continue;
         }
+        // Bind approval to the visible scope, even if the torrent hash stays the same.
+        group.episodes.sort_unstable();
+        let identity = json!(["transfer", id, target, group.episodes]);
+        let token = crate::sha256_hex(identity.to_string().as_bytes())[..32].to_owned();
+        controls.insert(token.clone(), id.to_owned());
+        group.token = Some(token);
+    }
+    for (row, id) in list.iter_mut().zip(&ids) {
+        let group = targets.get(id.as_str());
+        let count = group.map_or(1, |group| group.episodes.len());
+        let transfer = totals.by_id.get(id).and_then(Option::as_ref);
+        row["sharedCount"] = json!(count);
+        row["priority"] = json!(transfer.and_then(|t| t.priority));
+        row["elapsed"] = json!(transfer.and_then(|t| t.elapsed));
+        if let Some(transfer) = transfer {
+            row["rates"] = transfer.rates.clone();
+        }
+        let bytes = transfer.map_or_else(DownloadBytes::default, |t| t.bytes);
+        // Manager sizes on pack rows are not reliable as either episode or pack sizes.
+        if count > 1 || bytes.size.is_some() || bytes.remaining.is_some() {
+            bytes.add_to(row);
+        }
+        let (Some(token), Some(paused)) = (
+            group.and_then(|g| g.token.as_ref()),
+            transfer.and_then(|t| t.paused),
+        ) else {
+            continue;
+        };
         let waiting = ["Downloading", "Queued", "Pending", "Waiting"];
         if paused && waiting.iter().any(|s| row["status"] == *s) {
             row["status"] = json!("Paused");
         } else if !paused && row["status"] == "Paused" {
             row["status"] = json!("Pending");
         }
-        let token = token(id);
         row["transfer"] = json!(token);
         row["paused"] = json!(paused);
-        controls.insert(token, id.clone());
     }
     list.sort_by_key(|r| r["status"] != "Downloading");
     Ok(Downloads {
@@ -350,6 +449,9 @@ pub fn transfer_rpc(method: &str, arguments: &V) -> Result<V> {
     let exact = match method {
         "torrent-stop" | "torrent-start" => fields.len() == 1,
         "torrent-remove" => fields.len() == 2 && arguments["delete-local-data"] == true,
+        "torrent-set" => {
+            fields.len() == 2 && bandwidth_priority(&arguments["bandwidthPriority"]).is_some()
+        }
         _ => false,
     };
     ensure!(one && exact, "transfer request");
@@ -364,7 +466,13 @@ fn control(api: &impl Api, msg: &V) -> Result<V> {
         Some("pause" | "stop") => "torrent-stop",
         Some("resume") => "torrent-start",
         Some("delete") => "torrent-remove",
+        Some("priority") => "torrent-set",
         _ => bail!("invalid operation"),
+    };
+    let priority = if method == "torrent-set" {
+        Some(bandwidth_priority(&msg["priority"]).context("invalid priority")?)
+    } else {
+        None
     };
     let (k, id) = identify(msg)?;
     let season = &msg["season"];
@@ -394,6 +502,9 @@ fn control(api: &impl Api, msg: &V) -> Result<V> {
     let mut arguments = json!({"ids":[hash]});
     if method == "torrent-remove" {
         arguments["delete-local-data"] = json!(true);
+    }
+    if let Some(priority) = priority {
+        arguments["bandwidthPriority"] = json!(priority);
     }
     api.write("transmission", method, "POST", &arguments)?;
     Ok(json!({"ok":true}))
