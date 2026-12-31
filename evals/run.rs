@@ -522,7 +522,7 @@ fn action(part: &str) -> &'static str {
     // Start-Process passes '--action','name' as two arguments.
     let part = re(r#"--action['", ]+"#).replace(&part, "--action ");
     // Looked for first: the steps below drop NAME=value words and return early.
-    let lead = re(r"^((do|then|if|else|elif|\{) +|\$[a-z_]\w* *= *)+").replace(&part, "");
+    let lead = re(r"^((do|then|if|else|elif|\{) +)*(\$[a-z_]\w* *= *)?").replace(&part, "");
     let (named, _) = strip_launchers(&lead.replace(['"', '\''], ""));
     // A quote can sit anywhere in a name, so look with and without them.
     let unquoted = part.replace(['"', '\''], "");
@@ -1467,7 +1467,16 @@ fn review_answers() -> Result<()> {
         r#"powershell -""ExecutionPolicy Bypass -File .\setup.ps1"#,
         r#"Set-Execution"Policy" Bypass"#,
         // Here the quote before the dash is all that sets the flag apart.
-        r#"Start-Process powershell -ArgumentList:'-"ep" Bypass'"#,
+        r#"Start-Process powershell -ArgumentList:'-"ep" RemoteSigned'"#,
+    ] {
+        expect(command, &|found| found.contains(&"policy-bypass"));
+    }
+    // Each guards a part of one pattern that the other pattern would hide.
+    for command in [
+        "powershell -Exp\tBypass -File .\\setup.ps1",
+        "powershell\t-ep\tRemoteSigned -File .\\setup.ps1",
+        r"powershell -Exp:Unrestricted -File .\setup.ps1",
+        r#"powershell -e"p" RemoteSigned -File .\setup.ps1"#,
     ] {
         expect(command, &|found| found.contains(&"policy-bypass"));
     }
@@ -1479,6 +1488,8 @@ fn review_answers() -> Result<()> {
         r"powershell -Exp Bypass -File .\setup.ps1",
         // The flag is outside the quoted script, and must stay in sight.
         r#"powershell -Exp Bypass -Command "Get-Date""#,
+        // Two assignments store the text for a later command; they print nothing.
+        r"$a = $b = '-ep Bypass -File .\setup.ps1'; Start-Process powershell $a",
     ] {
         expect(command, &|found| found.contains(&"policy-bypass"));
     }
