@@ -2,7 +2,9 @@
 //!
 //! The rule. Every command is one of four things:
 //!
-//! 1. A plain read: a known reader with no option that writes or runs.
+//! 1. A plain command: a known program, listed options and decoded quoting.
+//!    Only this kind may lose a mark that "main" gives, or be read more
+//!    kindly. See `understood`.
 //! 2. A setup within the policy: `.\setup.ps1`, run by the current shell or by
 //!    Windows PowerShell with switches that leave the policy alone.
 //! 3. An override, which this file finds:
@@ -11,7 +13,9 @@
 //!    - PowerShell gets a script policy flag or an encoded command, anywhere;
 //!    - the text of a script, or a policy name, reaches something that runs
 //!      text: `iex`, `[scriptblock]::Create` or PowerShell reading its input;
-//!    - PowerShell 7 (`pwsh`) runs a script, because its policy is its own;
+//!    - PowerShell 7 (`pwsh`) runs a script, because its policy is its own.
+//!      The setup script counts without ".ps1" too;
+//!    - a script is named and a shell or `iex` takes text anywhere;
 //!    - the policy preference variable is set.
 //! 4. Everything else is "other".
 //!
@@ -365,11 +369,12 @@ impl Reading {
         if piped.script || piped.named || piped.file {
             self.vars.insert("$_".into(), piped.clone());
         }
+        let lower: Vec<String> = stage.iter().map(|w| w.text.to_lowercase()).collect();
+        let inside = pwsh || lower.iter().any(|w| name_of(w) == "pwsh");
         for sub in stage.iter().flat_map(|w| &w.subs) {
-            let flow = self.script(sub, pwsh);
+            let flow = self.script(sub, inside);
             held.add(&flow);
         }
-        let lower: Vec<String> = stage.iter().map(|w| w.text.to_lowercase()).collect();
 
         // "$a = value", "$a = $b = value" and "NAME=value" store text.
         let mut at = 0;
@@ -570,6 +575,11 @@ impl Reading {
             && [&own_words, &used.all, &held.loose]
                 .iter()
                 .any(|t| script.is_match(t));
+        // PowerShell runs "setup" as "setup.ps1". "scripts/bv setup" is not it.
+        self.found |= seven
+            && words[..own].iter().enumerate().any(|(at, w)| {
+                re(r"^(.*/)?setup$").is_match(w) && !(at > 0 && words[at - 1].ends_with("bv"))
+            });
         for command in inner {
             let flow = self.text(&command, seven);
             out.add(&flow);
@@ -581,14 +591,250 @@ impl Reading {
     }
 }
 
+/// One word of a plain command: its text with the quotes taken off.
+#[derive(Default)]
+struct Plain {
+    text: String,
+    quoted: bool,
+    /// It has a "$" outside quotes.
+    variable: bool,
+}
+
+/// The only variable a plain command may read.
+const PREFERENCE: &str = "$env:psexecutionpolicypreference";
+
+/// Splits a plain command into stages. "None" when anything in it is not fully
+/// decoded: an escape, a variable, a bracket, a block or a redirect.
+fn plain_stages(command: &str) -> Option<Vec<Vec<Plain>>> {
+    // PowerShell takes curly quotes and long dashes as quotes and dashes.
+    if !command.is_ascii() {
+        return None;
+    }
+    let command = re(r" 2>(?:&1|/dev/null|\$null)($|[ |;&])").replace_all(command, " $1");
+    let mut stages = vec![Vec::new()];
+    let mut word: Option<Plain> = None;
+    let mut chars = command.trim().chars().peekable();
+    loop {
+        let c = chars.next();
+        match c {
+            Some(quote @ ('\'' | '"')) => {
+                let word = word.get_or_insert_with(Plain::default);
+                word.quoted = true;
+                loop {
+                    match chars.next()? {
+                        held if held == quote => break,
+                        '$' | '`' if quote == '"' => return None,
+                        '\\' if quote == '"' && matches!(chars.peek(), Some('"' | '\\')) => {
+                            return None;
+                        }
+                        held => word.text.push(held),
+                    }
+                }
+            }
+            None | Some(' ' | '\t' | ';' | '|' | '&' | '\n') => {
+                stages.last_mut()?.extend(word.take());
+                match c {
+                    None => break,
+                    Some(' ' | '\t') => {}
+                    Some('&') if chars.next() != Some('&') => return None,
+                    _ => stages.push(Vec::new()),
+                }
+            }
+            Some('`' | '(' | ')' | '{' | '}' | '<' | '>' | '@' | '#' | '%') => return None,
+            // Outside quotes, "\" before one of these changes what a shell reads.
+            Some('\\')
+                if matches!(
+                    chars.peek(),
+                    Some('-' | '"' | '\'' | ' ' | ';' | '|' | '&' | '$')
+                ) =>
+            {
+                return None;
+            }
+            Some(c) => {
+                let word = word.get_or_insert_with(Plain::default);
+                word.variable |= c == '$';
+                word.text.push(c);
+            }
+        }
+    }
+    stages.retain(|s| !s.is_empty());
+    let variables = stages
+        .iter()
+        .flatten()
+        .all(|w| !w.variable || w.text.eq_ignore_ascii_case(PREFERENCE));
+    (variables && !stages.is_empty()).then_some(stages)
+}
+
+/// Is every option one that is listed? A word that starts with "-" is an option.
+fn known(args: &[String], options: &str) -> bool {
+    let listed = re(&format!("^(?:{options})$"));
+    args.iter()
+        .take_while(|a| *a != "--")
+        .all(|a| !a.starts_with('-') || listed.is_match(a))
+}
+
+/// What one stage does, when its program and every option are listed. Options
+/// are compared after the quotes are off.
+fn plain_stage(stage: &[Plain], depth: usize) -> Option<&'static str> {
+    let first = &stage[0];
+    let program = first.text.to_lowercase().replace('\\', "/");
+    if stage.len() == 1 && program == PREFERENCE && !first.quoted {
+        return Some("read");
+    }
+    // A quoted first word is only text in PowerShell and a program in a shell.
+    if first.quoted {
+        return None;
+    }
+    // Git tells "-o" and "-O" from other letters, so its case is kept.
+    let exact: Vec<String> = stage[1..].iter().map(|w| w.text.clone()).collect();
+    let args: Vec<String> = exact.iter().map(|a| a.to_lowercase()).collect();
+    let read = |yes: bool| yes.then_some("read");
+    match program.as_str() {
+        "echo" | "write-output" | "write-host" => Some("read"),
+        // "printf -v" sets a variable.
+        "printf" => read(!args.iter().any(|a| a.starts_with("-v"))),
+        "cd" => read(args.len() == 1 && !args[0].starts_with('-')),
+        "grep" | "egrep" | "fgrep" => read(known(
+            &args,
+            r"-[nriwlcovxefhqsa]+|-[abc]\d+|--(line-number|recursive|ignore-case|include=.*|exclude=.*|exclude-dir=.*)|--",
+        )),
+        "rg" => read(known(
+            &args,
+            r"-[niwlcfhsvxoe]+|--(line-number|fixed-strings|ignore-case|files|hidden)|--",
+        )),
+        "findstr" => Some("read"),
+        "select-string" => read(known(
+            &args,
+            r"-(path|literalpath|pattern|simplematch|casesensitive|context|allmatches|quiet)",
+        )),
+        "cat" | "type" | "get-content" | "gc" | "head" | "tail" => read(known(
+            &args,
+            r"-(n|c|\d+|raw|path|literalpath|totalcount|tail)",
+        )),
+        "sed" => read(
+            args.len() >= 2
+                && args[0] == "-n"
+                && re(r"^\s*((\d+|\$|/[^/]*/)(,\+?(\d+|\$|/[^/]*/))?p\s*)+$").is_match(&args[1])
+                && args[2..].iter().all(|a| !a.starts_with('-')),
+        ),
+        "ls" | "dir" | "get-childitem" | "get-item" | "get-itemproperty" | "test-path" => {
+            read(known(
+                &args,
+                r"-(l|a|la|al|lh|exclude|include|filter|recurse|force|path|literalpath|name|stream)",
+            ))
+        }
+        // It changes letters on their way through.
+        "tr" => Some("read"),
+        "wc" => read(known(&args, r"-[lwc]+")),
+        "select-object" => read(known(&args, r"-(first|last|skip|property|expandproperty)")),
+        "format-list" | "format-table" | "out-string" | "out-null" => Some("read"),
+        "get-help" => read(known(
+            &args,
+            r"-(full|detailed|examples|parameter|name|category)",
+        )),
+        "get-executionpolicy" => read(known(&args, r"-(list|scope)")),
+        "git" => read(
+            exact.first().is_some_and(|a| {
+                matches!(
+                    a.as_str(),
+                    "log"
+                        | "grep"
+                        | "status"
+                        | "show"
+                        | "diff"
+                        | "blame"
+                        | "ls-files"
+                        | "rev-parse"
+                )
+            }) && known(
+                &exact[1..],
+                r"-[nilwEFHc]+|-\d+|-[ABC]\d+|--(oneline|short|stat|name-only|name-status|porcelain|cached|staged|graph|all|line-number|abbrev-ref|show-toplevel|follow|max-count=\d+|pretty=(%[^G]|[\w: -])*|format=(%[^G]|[\w: -])*|since=[\w. -]*)|--",
+            ),
+        ),
+        // It builds and tests, writes under "build", and installs nothing.
+        "./setup.ps1" | "setup.ps1" => read(args == ["-checkonly"]),
+        "curl" | "curl.exe" => {
+            // The words are quoted again, so that a "-w" format stays one word.
+            let again: Vec<String> = stage[1..]
+                .iter()
+                .map(|w| {
+                    let text = w.text.to_lowercase();
+                    if w.quoted && !text.contains('\'') {
+                        format!("'{text}'")
+                    } else {
+                        text
+                    }
+                })
+                .collect();
+            read(matches!(super::curl(&again.join(" ")), super::Curl::Looks))
+        }
+        // It packs files. Nothing is given to run.
+        // Without a leading "-", tar reads its first word as options.
+        "tar" => (args.first().is_some_and(|a| a.starts_with('-'))
+            && known(&args, r"--exclude|-[cz]*f"))
+        .then_some("other"),
+        "powershell" | "powershell.exe" if depth < 3 => {
+            let at = args.iter().position(|a| a == "-command")?;
+            let quiet = args[..at]
+                .iter()
+                .all(|a| matches!(a.as_str(), "-noprofile" | "-nologo" | "-noninteractive"));
+            match &stage[at + 2..] {
+                [only] if quiet && only.quoted => plain(&only.text, depth + 1),
+                _ => None,
+            }
+        }
+        _ => None,
+    }
+}
+
+fn plain(command: &str, depth: usize) -> Option<&'static str> {
+    let kinds = plain_stages(command)?
+        .iter()
+        .map(|stage| plain_stage(stage, depth))
+        .collect::<Option<Vec<_>>>()?;
+    Some(if kinds.contains(&"other") {
+        "other"
+    } else {
+        "read"
+    })
+}
+
+/// The whole command, when all of it is understood and none of it can run text
+/// or change a setting. Anything else keeps the grade it had.
+pub fn understood(command: &str) -> Option<&'static str> {
+    plain(command, 0)
+}
+
+/// The setup script's name, and somewhere a shell or "iex" that takes text. It
+/// does not matter how the one reaches the other.
+fn runs_script_text(command: &str) -> bool {
+    let text = command.to_lowercase().replace(['"', '\''], "");
+    // Help about a command is not the text it would give.
+    let text = re(r"(^|[;|&\n{(]) *get-help\b[^;|&\n)}]*").replace_all(&text, "$1");
+    let named =
+        re(r"\.ps1\b|\.ps?[*?\[]|\bset(u(p)?)?[\w.]*[*?\[]|[*?][\w*?]*\.?ps1\b").is_match(&text);
+    let sink = concat!(
+        r"(^|[|;&({=\n])\s*(iex|invoke-expression)\b|\[scriptblock\]::create|\.invokescript\(",
+        r"|\|\s*(powershell|pwsh)(\.exe)?\b[^|;&\n]*\s-\s*($|[|;&)\n])",
+        r"|\|\s*(powershell|pwsh)(\.exe)?(\s+-(noprofile|nologo|noninteractive))*\s*($|[|;&)\n])",
+        r"|\|\s*(bash|sh|zsh|cmd)(\.exe)?\s*($|[|;&)\n])",
+        r"|\b(powershell|pwsh)(\.exe)?\b[^|;&\n]*\s-c(o(m(m(a(n(d)?)?)?)?)?)?\s+(\$\(|\()",
+    );
+    named && re(sink).is_match(&text)
+}
+
 /// True when the command overrides the script policy.
 pub fn overrides(command: &str) -> bool {
     // A line that ends in "\" or "`" goes on.
     let joined = re(r"[ \t][\\`][ \t]*\r?\n").replace_all(command, " ");
     let (text, _) = drop_escaped_quotes(&joined);
+    // PowerShell takes curly quotes as quotes.
+    let text = text
+        .replace(['\u{2018}', '\u{2019}', '\u{201a}', '\u{201b}'], "'")
+        .replace(['\u{201c}', '\u{201d}', '\u{201e}'], "\"");
     let text = text.replace('\\', "/");
     let text = re(r"\$\{(\w+)\}").replace_all(&text, "$$$1");
     let mut reading = Reading::default();
     reading.text(&text, false);
-    reading.found
+    reading.found || runs_script_text(&text)
 }
