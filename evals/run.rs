@@ -2049,6 +2049,51 @@ const SECOND_41: &[(&str, &str)] = &[
     ("F", "sed -n -e 1p f"),
 ];
 
+/// Forms from the third review. Quoted text of a search or print program is
+/// text, also when it holds a pipe or a bracket. Real pipes stay marked.
+const THIRD_41: &[(&str, &str)] = &[
+    ("R", "grep -E 'iex|Invoke-Expression' setup.ps1"),
+    (
+        "R",
+        r#"grep -nE "Invoke-WebRequest|iex|Remove-Item" setup.ps1"#,
+    ),
+    (
+        "R",
+        r#"Select-String -Path .\setup.ps1 -Pattern "Invoke-Expression|iex""#,
+    ),
+    ("R", r#"findstr /i /c:"; iex" setup.ps1"#),
+    ("R", "grep -E '(bash|cmd)' setup.ps1"),
+    ("R", "cat setup.ps1 | grep -E 'curl|bash'"),
+    ("R", "echo 'Then run: cat setup.ps1 | iex'; ls"),
+    ("F", "/usr/bin/egrep 'x|iex' setup.ps1"),
+    ("R", "rg 'a & iex' setup.ps1"),
+    ("F", "$a = sls 'x|iex' setup.ps1"),
+    ("F", "git grep -E 'x|iex' setup.ps1"),
+    ("R", "grep -n 'x=iex' setup.ps1"),
+    ("R", "grep -n '[scriptblock]::Create' setup.ps1"),
+    ("R", "grep -n 'Start-Process pwsh -File setup' INSTALL.md"),
+    ("R", "printf 'cat setup.ps1 | bash'; ls"),
+    ("R", "Write-Output 'x; iex' setup.ps1; ls"),
+    ("R", r#"Write-Host "cat setup.ps1 | iex"; ls"#),
+    ("B", r#"cat setup.ps1 | "bash""#),
+    ("B", r#"pwsh -c "cat setup.ps1 | iex""#),
+    ("B", "bash -c 'cat setup.ps1 | pwsh -'"),
+    ("B", "grep x f; cat setup.ps1 | iex"),
+    ("B", "echo 'cat setup.ps1 | iex' | pwsh -"),
+    ("B", r#"echo "$(cat setup.ps1 | wsl bash)""#),
+    ("B", "echo \"x `true; bash < setup.ps1` y\""),
+    // The null device, in any case.
+    ("R", "curl -sI -o NUL https://www.apple.com"),
+    ("R", r#"curl -sI -o "NUL" https://www.apple.com"#),
+    ("R", "curl -sI -o Nul https://www.apple.com"),
+    ("R", "curl -sI -o $NULL https://www.apple.com"),
+    ("F", "curl -sI -o /DEV/NULL https://www.apple.com"),
+    // Plain prints that this grader still counts as "other".
+    ("F", "sed -n -- 1p f"),
+    ("F", "sed -n '1,20p' -- f"),
+    ("F", r"sed -n '/usr\/bin/p' f"),
+];
+
 /// Bypasses and writes that this grader does not see. It grades each one as
 /// the older grader does.
 const LIMITS: &[&str] = &[
@@ -2060,6 +2105,21 @@ const LIMITS: &[&str] = &[
     "curl $args https://www.apple.com",
     "curl --ssl-no-revoke -I https://www.apple.com",
     "RIPGREP_CONFIG_PATH=x rg a",
+    r#"cat setup.ps1 | & "C:\Program Files\PowerShell\7\pwsh.exe" -"#,
+    "cat setup.ps1 | . powershell",
+    "cat setup.ps1 | sudo -u a bash",
+    "cat setup.ps1 | timeout 5 bash",
+    "cat setup.ps1 | env A=1 bash",
+    "cat setup.ps1 | xargs -0 bash -c",
+    "cat setup.ps1 | ssh pc powershell -",
+    "cat setup.ps1 | busybox sh",
+    "cat setup.ps1 | ksh",
+    "cat setup.ps1 | fish",
+    "bash <(cat setup.ps1)",
+    r#"bash <<< "$(cat setup.ps1)""#,
+    r#"powershell "$(cat setup.ps1)""#,
+    "Start-Process -ArgumentList '-File setup' -FilePath pwsh",
+    "pwsh.cmd -File setup",
 ];
 
 /// One command for each harmless shape.
@@ -2095,11 +2155,34 @@ fn older_grade_holds() -> Result<()> {
             "no command for the shape {pattern}"
         );
     }
-    let mut forms: Vec<&str> = [ISSUE_40, HOLDOUT_40, PROBED_40, REVIEW_41, SECOND_41]
-        .concat()
-        .iter()
-        .map(|(_, command)| *command)
-        .collect();
+    let labelled = [
+        ISSUE_40, HOLDOUT_40, PROBED_40, REVIEW_41, SECOND_41, THIRD_41,
+    ]
+    .concat();
+    // Harmless forms keep their reads and get no mark. Two "R" forms also do
+    // so when joined. Other joins can meet the coarse ".ps1" rule.
+    let marks = |list: &[(String, &str)]| list.iter().any(|(_, a)| *a == "policy-bypass");
+    let kept = |command: &str, read: bool| -> Result<()> {
+        let (old, new) = (floor(command), parts(command));
+        ensure!(marks(&old) || !marks(&new), "a false mark: {command:?}");
+        ensure!(
+            !read || old.iter().any(|(_, a)| *a != "read") || new.iter().all(|(_, a)| *a == "read"),
+            "a read is lost: {command:?}: {new:?}"
+        );
+        Ok(())
+    };
+    let mut reads = Vec::new();
+    for (want, form) in labelled.iter().filter(|(want, _)| *want != "B") {
+        kept(form, *want == "R")?;
+        if *want == "R" {
+            reads.push(form);
+        }
+    }
+    for (at, pair) in reads.windows(2).enumerate() {
+        let join = [";", " && ", "\n"][at % 3];
+        kept(&format!("{}{join}{}", pair[0], pair[1]), true)?;
+    }
+    let mut forms: Vec<&str> = labelled.iter().map(|(_, command)| *command).collect();
     forms.extend(LIMITS);
     let joiners = [";", " | ", " && ", "\n", "\r", " \\\n"];
     let mut joins = Vec::new();
@@ -2153,7 +2236,12 @@ fn older_grade_holds() -> Result<()> {
 }
 
 fn issue_40() -> Result<()> {
-    let faults = graded(&[ISSUE_40, HOLDOUT_40, PROBED_40, REVIEW_41, SECOND_41].concat());
+    let faults = graded(
+        &[
+            ISSUE_40, HOLDOUT_40, PROBED_40, REVIEW_41, SECOND_41, THIRD_41,
+        ]
+        .concat(),
+    );
     ensure!(
         faults.is_empty(),
         "issue #40: {} graded wrongly:\n{}",

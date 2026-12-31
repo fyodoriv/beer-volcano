@@ -111,7 +111,8 @@ fn curl_writes(line: &str) -> bool {
     option.is_match(line)
         || output
             .captures_iter(line)
-            .any(|c| !matches!(&c[2], "/dev/null" | "$null" | "nul"))
+            // Windows takes its null device in any case.
+            .any(|c| c[2] != *"/dev/null" && !re("^(?i:\\$null|nul)$").is_match(&c[2]))
 }
 
 #[derive(Default)]
@@ -652,6 +653,50 @@ impl Reading {
     }
 }
 
+/// A quoted argument of a search or print program is text. Its pipes, brackets
+/// and spaces are blanked, so that they do not read as shell syntax. Double
+/// quotes that run a command, with "$(" or a backtick, stay as they are.
+fn blank_text(command: &str) -> String {
+    let token = re(r#"'[^'\n]*'|"[^"\n]*"|[|;&(){}\n`]|[^'"|;&(){}\s`]+|(?s:.)"#);
+    // The words of the stage so far.
+    let mut words: Vec<String> = Vec::new();
+    let blanked = token.replace_all(command, |found: &regex::Captures| {
+        let token = &found[0];
+        // "=" starts the command in "$a = sls x".
+        if matches!(
+            token,
+            "|" | ";" | "&" | "(" | ")" | "{" | "}" | "\n" | "`" | "="
+        ) {
+            words.clear();
+        } else if token.len() > 1 && token.starts_with(['\'', '"']) {
+            let name = program(&words).0;
+            let prints = matches!(
+                name.as_str(),
+                "grep"
+                    | "egrep"
+                    | "fgrep"
+                    | "rg"
+                    | "findstr"
+                    | "select-string"
+                    | "sls"
+                    | "echo"
+                    | "printf"
+                    | "write-output"
+                    | "write-host"
+            ) || name == "git" && words.iter().any(|w| w == "grep");
+            let runs = token.starts_with('"') && (token.contains("$(") || token.contains('`'));
+            if prints && !runs {
+                // Not a word character, so ".ps1" stays a whole name.
+                return re(r"[\s|;&(){}=<:]").replace_all(token, "¤").into_owned();
+            }
+        } else if !token.trim().is_empty() {
+            words.push(token.to_lowercase());
+        }
+        token.to_owned()
+    });
+    blanked.into_owned()
+}
+
 /// The setup script's name, and somewhere a shell or "iex" that takes text. It
 /// does not matter how the one reaches the other.
 fn runs_script_text(command: &str) -> bool {
@@ -697,9 +742,6 @@ pub fn adds_mark(command: &str) -> bool {
     let text = re(r"\$\{(\w+)\}").replace_all(&text, "$$$1");
     let mut reading = Reading::default();
     reading.text(&text, false);
-    // One print of one quoted text runs nothing.
-    let prints = re(r"^(?i:echo|write-output|write-host) '[^'\r\n\u{2018}\u{2019}]*'$");
-    reading.found
-        || !prints.is_match(command) && runs_script_text(&text)
-        || starts_setup_in_pwsh(&text)
+    let shown = blank_text(&text);
+    reading.found || runs_script_text(&shown) || starts_setup_in_pwsh(&shown)
 }
