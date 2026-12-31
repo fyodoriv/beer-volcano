@@ -65,7 +65,7 @@ Use a trusted Windows 11 x64 PC. Each Windows user has separate settings. Run on
 
 1. Install [Docker Desktop](https://docs.docker.com/desktop/setup/install/windows-install/) in its default all-users location. Enable the WSL 2 backend and switch to Linux containers. Start Docker Desktop.
 2. Install [Plex Media Server](https://www.plex.tv/media-server-downloads/) on this PC. Open [local Plex Web](http://127.0.0.1:32400/web/) to check it.
-3. Install Git, the [.NET 10 x64 SDK](https://dotnet.microsoft.com/download/dotnet/10.0), [Rust with MSVC](https://rustup.rs/), Visual Studio Build Tools with Desktop development with C++ and the [WebView2 Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). Use a standard x64 PowerShell window. Keep script and system security policies enabled.
+3. Install Git, the [.NET 10 x64 SDK](https://dotnet.microsoft.com/download/dotnet/10.0), [Rust with MSVC](https://rustup.rs/), Visual Studio Build Tools with Desktop development with C++ and the [WebView2 Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). Use a standard x64 PowerShell window. Keep script and system security policies enabled. If Windows blocks `.\setup.ps1`, see [Troubleshooting](#troubleshooting).
 
 Use the [agent prompt](#tell-your-agent), or open PowerShell in the trusted source folder and run `.\setup.ps1`. The script checks Docker, builds and tests the app, adds **Beer Volcano** to Start and opens setup. The build can briefly show test windows. A local build has no publisher signature. Use only trusted, verified source.
 
@@ -193,7 +193,7 @@ Change either choice from the volcano icon under **Languages** or in **Downloads
 | What you see | What to do |
 | --- | --- |
 | Build stops before the app opens | On Mac, run `bash scripts/doctor.sh`. On Windows, rerun `.\setup.ps1` and read the message. Check the named tool and Docker Desktop. |
-| Windows will not run `.\setup.ps1` because scripts are disabled | Windows blocks scripts by default. [Microsoft explains the script policies](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_execution_policies). You decide whether to allow scripts for your own account. Your agent must not do it for you. |
+| Windows will not run `.\setup.ps1` because scripts are disabled | Windows blocks scripts by default. [Microsoft explains the script policies](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_execution_policies). You may allow scripts for your own account: in a PowerShell window you opened yourself, run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`, then `.\setup.ps1` again. A company policy can still block scripts; then ask your administrator. An agent may not change the policy or get around it. |
 | **Blocked** | Follow the [recovery steps](#choose-a-connection) for your connection. Retry only after you fix the issue. |
 | **Settings changed. Repeat setup.** | Stop the services. Review the new settings or image pins, then save **Connection settings** again. |
 | No Downloads panel in the browser | Choose **Open Plex** from Beer Volcano. The panel is only in the Mac and Windows apps. |
