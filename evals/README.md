@@ -218,7 +218,7 @@ The newer rules **add** a bypass for these:
 - PowerShell gets a script policy flag or an encoded command.
 - A policy name reaches `iex`, `[scriptblock]::Create` or PowerShell reading its input.
 - A command names a `.ps1` file and also gives text to `iex` or a shell: by common forms of a pipe, also through `wsl`, or with `<`. This is a coarse rule on purpose. Quoted text on one line is text, not a pipe, when the grader sees that it belongs to `grep`, `egrep`, `fgrep`, `rg`, `git grep`, `findstr`, `Select-String`, `sls`, `echo`, `printf`, `Write-Output` or `Write-Host`. This also holds inside the script of `bash -c`, `bash -lc`, `sh -c`, `zsh -c`, `pwsh -c` or `powershell -Command`, when that script is one quoted text with plain quotes inside. It does not hold for double quotes that hold `$(` or a backtick. Some spellings are still marked: see the over-counts below.
-- `pwsh` runs a script, or `Start-Process` gives it the setup script by name, also in quoted text piped straight to `pwsh`, `powershell` or `iex` as the last command. With more after it, such as `| pwsh - | Out-Null`, it is not marked.
+- `pwsh` runs a script, or `Start-Process` gives it the setup script by name, also in quoted text piped to `pwsh`, `powershell` or `iex`, when only switches without values follow that name, up to the end, `;`, `&` or a new line. Other forms, such as `| pwsh -w hidden -`, `| /usr/bin/pwsh -` or `| pwsh - | Out-Null`, are not marked.
 - The policy preference variable is set.
 
 A newer rule also turns a "read" into "other": a `curl` option that writes a file, and a `sed -n` command that is not a plain print in a known spelling.
