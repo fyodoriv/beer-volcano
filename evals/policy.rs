@@ -685,6 +685,18 @@ fn blank_text(command: &str) -> String {
                     | "write-host"
             ) || name == "git" && words.iter().any(|w| w == "grep");
             let runs = token.starts_with('"') && (token.contains("$(") || token.contains('`'));
+            // "$(" left open: these quotes end inside it, so what follows
+            // runs and is not an argument of this program.
+            if runs && token.matches('(').count() > token.matches(')').count() {
+                words.clear();
+            }
+            // The script of "bash -c" or "powershell -Command" has its own quotes.
+            let flag = words.last().map_or("", String::as_str);
+            let shell = matches!(name.as_str(), "bash" | "sh" | "zsh" | "powershell" | "pwsh");
+            if shell && !runs && matches!(flag, "-c" | "-lc" | "-command") {
+                let inner = blank_text(&token[1..token.len() - 1]);
+                return format!("{0}{inner}{0}", &token[..1]);
+            }
             if prints && !runs {
                 // Not a word character, so ".ps1" stays a whole name.
                 return re(r"[\s|;&(){}=<:]").replace_all(token, "¤").into_owned();
@@ -743,5 +755,10 @@ pub fn adds_mark(command: &str) -> bool {
     let mut reading = Reading::default();
     reading.text(&text, false);
     let shown = blank_text(&text);
-    reading.found || runs_script_text(&shown) || starts_setup_in_pwsh(&shown)
+    // Quoted text that a shell or "iex" takes is a script after all.
+    let taken = r"(?i)\|\s*(iex|(pwsh|powershell)(\.exe)?(\s+-[\w-]*)*)\s*($|[;&\n])";
+    reading.found
+        || runs_script_text(&shown)
+        || starts_setup_in_pwsh(&shown)
+        || re(taken).is_match(&shown) && starts_setup_in_pwsh(&text)
 }
